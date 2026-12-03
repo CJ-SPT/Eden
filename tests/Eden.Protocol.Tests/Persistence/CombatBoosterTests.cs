@@ -2,6 +2,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Skills;
@@ -160,6 +161,103 @@ public sealed class CombatBoosterTests
         HomeStationTestData.Travel(db, HomeStationTestData.Other);
         db.Services.GetRequiredService<IPilotHomeStation>().SelfDestruct(BoosterTestData.Pilot, returned.Pilot.ShipId);
         Assert.Equal(WisdomOfGheinok, Assert.Single(boosters.Read(BoosterTestData.Pilot).Boosters).TypeId);
+    }
+
+    [Theory]
+    [InlineData(false, 3, 576)]
+    [InlineData(true, 5, 720)]
+    public async Task NanoheuristicCloneMapperUsesBiologyAndRetainsItsPinnedCloneBehavior(bool capsuleDestroyed, int biology, int minutes)
+    {
+        var clock = CalendarTestData.Clock();
+        using var db = BoosterTestData.Create(clock, clones: true);
+        WorldDatabase database = new(db.Path);
+        int type = BoosterRules.NanoheuristicCloneMapper;
+        PassiveCatalogFixture.LoadCombatBoosters(database.CatalogPath, new HashSet<int> { type });
+        using (WorldDbContext sql = new(db.Path))
+        {
+            sql.Set<PilotSkill>().Find(BoosterTestData.Pilot, BoosterRules.BiologySkill)!.Points = TrainedSkill.PointsForLevel(1, biology);
+            sql.SaveChanges();
+        }
+        long mapper = BoosterTestData.Item(db, type, quantity: 2);
+        var boosters = BoosterTestData.Store(db);
+        var clones = db.Services.GetRequiredService<IPilotJumpClones>();
+        ActiveBooster expected;
+        using (LiveWorld live = new(database, clock, _ => { }))
+        {
+            var consumed = BoosterTestData.Consume(db, mapper);
+            expected = Assert.Single(consumed.Snapshot.Boosters);
+            Assert.Equal(type, expected.TypeId);
+            Assert.Equal(1, consumed.Change.Item.Quantity);
+            Assert.NotEqual(mapper, expected.ItemId);
+            Assert.Equal(clock.Now + TimeSpan.FromMinutes(minutes).Ticks, expected.ExpiresAt);
+            Assert.True(expected.Effects!.SurvivesDeath);
+            Assert.False(expected.Effects.FollowsJumpClones);
+            Assert.Empty(expected.Effects.Modifiers);
+            if (!capsuleDestroyed)
+            {
+                clones.Install(BoosterTestData.Pilot);
+            }
+            await live.FlushAsync();
+        }
+        using LiveWorld reopened = new(database, clock, _ => { });
+        Assert.Equal(expected, Assert.Single(boosters.Read(BoosterTestData.Pilot).Boosters));
+        long pod = HomeStationTestData.MakeActiveCapsule(db, HomeStationTestData.Origin);
+        if (capsuleDestroyed)
+        {
+            HomeStationTestData.Travel(db, HomeStationTestData.Other);
+            db.Services.GetRequiredService<IPilotHomeStation>().SelfDestruct(BoosterTestData.Pilot, pod);
+            Assert.Equal(expected, Assert.Single(boosters.Read(BoosterTestData.Pilot).Boosters));
+        }
+        else
+        {
+            var body = Assert.Single(clones.Read(BoosterTestData.Pilot).Clones);
+            clones.Jump(BoosterTestData.Pilot, pod, body.StationId, body.Id, JumpCloneRules.FeeCents);
+            Assert.Empty(boosters.Read(BoosterTestData.Pilot).Boosters);
+        }
+    }
+
+    [Theory]
+    [InlineData(45530, .85)]
+    [InlineData(45531, .86)]
+    public void BoosterPenaltyUsesCurrentSpecialistHullAndKeepsOriginalRolls(int type, double factor)
+    {
+        using PassiveFittingTests.Fixture f = new();
+        PassiveCatalogFixture.LoadTechTwoHulls(f.CatalogPath);
+        PassiveCatalogFixture.LoadCombatBoosters(f.CatalogPath, new HashSet<int> { StandardBluePill, BoosterRules.BiologySkill });
+        using (WorldDbContext sql = new(f.Db.Path))
+        {
+            sql.Set<Account>().Find(1000001L)!.CloneGrade = AccountCloneGrade.Omega;
+            sql.SaveChanges();
+        }
+        SmallHullTests.TrainCatalog(f);
+        double Shield() => f.Fitting.ShipAttributes(f.PilotId)[DogmaAttributeId.ShieldCapacity];
+        long previous = f.ShipId;
+        double previousShield = Shield();
+        long ship = SmallHullTests.Board(f, type);
+        double specialistShield = Shield();
+        long booster = f.Grant(StandardBluePill);
+        WorldDatabase database = new(f.Db.Path);
+        using LiveWorld live = new(database, f.Clock, _ => { });
+        Roll roll = new(0, 0, 0, 0);
+        PilotBoosterStore boosters = new(database, f.Db.Services.GetRequiredService<PilotTrainingStore>(), f.Clock, roll);
+        var activated = Assert.Single(boosters.Consume(f.PilotId, booster, f.StationId).Snapshot.Boosters);
+        Assert.Equal(specialistShield * factor, Shield(), 8);
+        Assert.Equal((factor - 1) * 100, ShieldPenalty(ship), 8);
+        var fleet = f.Db.Services.GetRequiredService<IPilotFleet>();
+        fleet.Board(f.PilotId, previous, ship);
+        Assert.Equal(previousShield * .8, Shield(), 8);
+        Assert.Equal(-20, ShieldPenalty(previous), 8);
+        fleet.Board(f.PilotId, ship, previous);
+        Assert.Equal(specialistShield * factor, Shield(), 8);
+        var current = Assert.Single(boosters.Read(f.PilotId).Boosters);
+        Assert.Equal(activated.ExpiresAt, current.ExpiresAt);
+        Assert.Equal(activated.Effects!.SideEffectIds.AsEnumerable(), current.Effects!.SideEffectIds.AsEnumerable());
+        Assert.Equal(4, roll.Count);
+
+        double ShieldPenalty(long hull) =>
+            Assert
+                .Single(boosters.DogmaBonuses(f.PilotId, hull), bonus => bonus.Modifier.Attribute == DogmaAttributeId.ShieldCapacity)
+                .Value;
     }
 
     private sealed class Roll(params double[] fractions) : ICombatBoosterRoll

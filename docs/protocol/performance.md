@@ -142,6 +142,34 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## HostCram probe scan checkpoint memory
+
+On December 2, 2026, HostCram logged repeated managed out-of-memory errors during periodic checkpoints on `150561a7`.
+The cgroup reported zero OOM kills. An EventPipe capture at 05:53:22 UTC traced the checkpoint failure to
+`ResidentEconomy.ProjectProbeScan`, where `Utf8JsonWriter.WriteStringEscapeValue` tried to allocate a temporary array.
+The checkpoint projector wrapped already-serialized `ScanJson` strings in another JSON array. Detached projection now
+binds each scan as a SQLite text parameter inside the existing transaction. This preserves the saved text and avoids
+creating an escaped copy of the scan or a combined JSON payload for the batch. Deletions still batch numeric pilot IDs.
+
+### Automated validation
+
+`ProbeScanningTests.DetachedCheckpointBindsLargePendingScanPayloadsDirectly` passed in 6.60 seconds. It checks exact saved
+text and deadlines after inserting and updating large scans and deleting an earlier row. The affected selection passed all
+74 tests in 60.90 seconds. The solution built with zero warnings or errors in 0.89 seconds. Both Python policy suites and
+formatting in an isolated checkout passed.
+
+```text
+FullyQualifiedName~ProbeScanningTests|FullyQualifiedName~ProbeScanningRuleTests|FullyQualifiedName~AbyssalProbeRecoveryTests|FullyQualifiedName~DetachedCheckpointTests
+```
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Resident retention and checkpoint stall on HostCram
 
 On November 24, 2026, HostCram ran `23a4bca1` with a 7 GiB container limit and a 55% managed heap limit.

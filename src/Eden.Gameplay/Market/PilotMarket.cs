@@ -4,7 +4,7 @@ namespace Eden.Gameplay.Market;
 
 public sealed record MarketOrder(
     long Id,
-    int StationId,
+    long StationId,
     int SystemId,
     int RegionId,
     long OwnerId,
@@ -22,9 +22,11 @@ public sealed record MarketOrder(
 )
 {
     public bool IsNpc { get; init; }
+    public long? IssuerId { get; init; }
+    public int? WalletDivisionKey { get; init; }
 }
 
-public sealed record MarketSale(long ItemId, int StationId, int TypeId, long LimitPriceCents, int Quantity);
+public sealed record MarketSale(long ItemId, long StationId, int TypeId, long LimitPriceCents, int Quantity);
 
 public sealed record MarketPurchase(int TypeId, long LimitPriceCents, int Quantity);
 
@@ -32,7 +34,7 @@ public sealed record MarketTrade(
     long Id,
     long PilotId,
     long OrderId,
-    int StationId,
+    long StationId,
     long CounterpartyId,
     int TypeId,
     bool IsBuy,
@@ -54,7 +56,7 @@ public sealed record MarketResult(
     IReadOnlyList<InventoryChange> Changes,
     int SystemId,
     int RegionId,
-    IReadOnlyDictionary<int, MarketTradeLocation> TradeLocations
+    IReadOnlyDictionary<long, MarketTradeLocation> TradeLocations
 );
 
 public sealed record CorporationMarketPurchase(int CorporationId, int WalletDivisionKey, MarketResult Result);
@@ -65,11 +67,13 @@ public interface ICorporationMarket
 {
     CorporationMarketPurchase BuyForCorporation(
         long pilotId,
-        int stationId,
+        long stationId,
         IReadOnlyList<MarketPurchase> items,
         int range = MarketDefinitions.StationRange
     );
     CorporationMarketSale SellForCorporation(long pilotId, IReadOnlyList<MarketSale> items);
+    void PlaceCorporationBuy(long pilotId, PersonalMarketBuy request);
+    void PlaceCorporationSell(long pilotId, IReadOnlyList<MarketSale> items, int durationDays, decimal? expectedBrokerRate = null);
     IReadOnlyList<MarketTrade> CorporationTransactions(long pilotId, long? fromDate, int? divisionKey);
 }
 
@@ -106,7 +110,7 @@ public interface IPilotMarket
     IReadOnlyList<WalletEntryDefinition> EntryTypes();
     IReadOnlyList<MarketHistoryDay> History(long pilotId, IReadOnlyList<int> typeIds);
     MarketResult Sell(long pilotId, IReadOnlyList<MarketSale> items);
-    MarketResult Buy(long pilotId, int stationId, IReadOnlyList<MarketPurchase> items, int range = MarketDefinitions.StationRange);
+    MarketResult Buy(long pilotId, long stationId, IReadOnlyList<MarketPurchase> items, int range = MarketDefinitions.StationRange);
 }
 
 public enum MarketScope
@@ -153,9 +157,26 @@ public enum WalletEntryType
 
     // Build 3662168 appConst.refDatacoreFee.
     DatacorePurchase = 112,
+
+    // Build 3662168 appConst.refRaffle*.
+    HypernetTicket = 143,
+    HypernetPayout = 144,
+    HypernetTax = 145,
+    HypernetRefund = 146,
+
+    // Build 3662168 appConst.refFreelance*.
+    FreelanceCreationBaseFee = 186,
+    FreelanceCreationBroadcastingFee = 187,
+    FreelanceCreationRewardsDeposit = 188,
+    FreelanceContributionRewards = 189,
+    FreelanceClosingRefunds = 190,
+
     MarketTransaction = 2,
     MarketEscrow = 42,
     BrokersFee = 46,
+
+    // Build 3662168 appConst.refMarketProviderTax used for the Upwell SCC surcharge.
+    MarketProviderTax = 149,
     GmCashTransfer = 3,
     PlayerDonation = 10,
 
@@ -163,6 +184,9 @@ public enum WalletEntryType
     KillRightPurchase = 116,
     SecurityTagProcessingFee = 117,
     CorporationAccountWithdrawal = 37,
+
+    // Build 3662168 appConst.refProjectPayouts.
+    CorporationProjectPayout = 170,
     BountyPrizeCorporationTax = 92,
     CorporationRegistration = 39,
 
@@ -190,6 +214,8 @@ public enum WalletEntryType
     ReleaseOfImpoundedProperty = 41,
     Insurance = 19,
     Manufacturing = 56,
+    IndustryFacilityTax = 120,
+    Reaction = 135,
     PlanetaryImportTax = 96,
     PlanetaryExportTax = 97,
     PlanetaryConstruction = 98,

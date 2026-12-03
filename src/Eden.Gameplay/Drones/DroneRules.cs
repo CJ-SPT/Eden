@@ -38,6 +38,7 @@ public static class DroneRules
         DroneSkill.MinmatarDroneSpecialization,
         DroneSkill.GallenteDroneSpecialization,
         DroneSkill.CaldariDroneSpecialization,
+        DroneSkill.MutatedDroneSpecialization,
     ];
 
     // The local fitting graph applies these owner-required-skill modifiers to the
@@ -135,16 +136,20 @@ public static class DroneRules
         long now
     )
     {
-        double chance = CombatDamage.HitChance(
-            Math.Max(0, drone.Position.DistanceTo(source) - drone.Profile.Radius - sourceRadius),
-            CombatDamage.AngularVelocity(drone.Position - source, drone.Velocity - velocity),
-            signature,
-            weapon.Optimal,
-            weapon.Falloff,
-            weapon.Tracking,
-            weapon.SignatureReference
-        );
-        double quality = CombatDamage.ShotQuality(chance, roll / NpcRetaliationChance);
+        double quality = weapon.ChainLightning is { } warhead
+            ? MissileRules.Application(warhead, signature, drone.Velocity.Length)
+            : CombatDamage.ShotQuality(
+                CombatDamage.HitChance(
+                    Math.Max(0, drone.Position.DistanceTo(source) - drone.Profile.Radius - sourceRadius),
+                    CombatDamage.AngularVelocity(drone.Position - source, drone.Velocity - velocity),
+                    signature,
+                    weapon.Optimal,
+                    weapon.Falloff,
+                    weapon.Tracking,
+                    weapon.SignatureReference
+                ),
+                roll / NpcRetaliationChance
+            );
         return new(CombatDamage.Apply(drone.Health.Remaining, drone.Profile.Defense, weapon.Damage.Scale(quality), drone.Id, now), quality);
     }
 

@@ -24,6 +24,9 @@ public enum InboxNotificationType
     StorylineMissionAvailable = 73,
     ContactAdded = 89,
     ContactEdited = 90,
+    OrbitalAttacked = 93,
+    OrbitalReinforced = 94,
+    StructureOwnershipTransferred = 95,
     MilitiaAllianceStandingWarning = 96,
     MilitiaAllianceStandingRemoval = 97,
     WarMercenaryOffer = 102,
@@ -47,6 +50,7 @@ public enum InboxNotificationType
 
     // Build 3662168 eve.common.script.util.notificationconst.
     StructureItemsDelivered = 199,
+    StructureReinforcementChanged = 209,
     WarMutualInvitation = 229,
     WarMutualRejected = 230,
     WarMutualAccepted = 231,
@@ -55,6 +59,9 @@ public enum InboxNotificationType
     WarRetractedByConcord = 239,
     WarMercenaryOfferRetracted = 241,
     WarOfferToAllyRetracted = 242,
+    HypernetOfferCreated = 243,
+    HypernetOfferExpired = 244,
+    HypernetOfferFinished = 245,
     ExpertSystemExpired = 253,
 
     // Build 3662168 notifications.common.notificationconst.
@@ -92,6 +99,8 @@ public sealed record ContactNotificationContent(double Level, string Message);
 
 public sealed record MissionOfferExpirationContent(string Header, string Body);
 
+public sealed record HypernetInboxContent(int TypeId, string OfferId, long TicketPrice, int TicketCount, long OwnerId, int StationId);
+
 public sealed record KillRightNotificationContent(KillRight Right);
 
 public sealed record MedalAwardNotificationContent(long MedalId, int CorporationId, string Reason);
@@ -126,6 +135,32 @@ public sealed record CorporationWarNotificationContent(
 
 public sealed record StructureDeliveryQuantity(int TypeId, long Quantity);
 
+public sealed record StructureOwnershipTransferContent(
+    long StructureId,
+    int StructureTypeId,
+    int SystemId,
+    int ReceivingCorporationId,
+    int PreviousCorporationId,
+    long ActorId,
+    string StructureName
+);
+
+public sealed record OrbitalCombatNotificationContent(
+    int PlanetId,
+    int PlanetTypeId,
+    int TypeId,
+    int SystemId,
+    long AttackerId,
+    int AttackerCorporationId,
+    int? AttackerAllianceId,
+    double ShieldLevel,
+    long? ReinforceExitTime
+);
+
+public sealed record StructureReinforcementNoticeEntry(long StructureId, string Name, int TypeId);
+
+public sealed record StructureReinforcementNotice(StructureReinforcementNoticeEntry[] Structures, int Weekday, int Hour, long AppliesAt);
+
 public sealed record StructureDeliveryContent(
     long StructureId,
     int StructureTypeId,
@@ -159,6 +194,9 @@ public sealed record InboxNotification(
 )
 {
     public StructureDeliveryContent? StructureDelivery { get; init; }
+    public StructureOwnershipTransferContent? StructureOwnershipTransfer { get; init; }
+    public StructureReinforcementNotice? StructureReinforcement { get; init; }
+    public OrbitalCombatNotificationContent? OrbitalCombat { get; init; }
     public AllianceMaintenanceBillNotificationContent? AllianceMaintenanceBill { get; init; }
     public int? ExpertSystemTypeId { get; init; }
     public CorporationWarNotificationContent? CorporationWar { get; init; }
@@ -166,6 +204,7 @@ public sealed record InboxNotification(
     public MissionOfferExpirationContent? MissionOfferExpiration { get; init; }
     public CorporationApplicationNotificationContent? CorporationApplication { get; init; }
     public OfficeRentalBillNotice? OfficeRentalBill { get; init; }
+    public HypernetInboxContent? Hypernet { get; init; }
 }
 
 public sealed record InboxQuery(long AfterId = 0, InboxGroup? Group = null, bool UnreadOnly = false);
@@ -190,6 +229,9 @@ public static class InboxRules
     public const int MaximumUpdated = 100;
     public const int MaximumMessageLength = 120;
     public const int DeliveryBatchSize = 256;
+
+    public static bool IsHypernet(InboxNotificationType type) =>
+        type is >= InboxNotificationType.HypernetOfferCreated and <= InboxNotificationType.HypernetOfferFinished;
 
     public static bool IsCorporationApplication(InboxNotificationType type) =>
         type

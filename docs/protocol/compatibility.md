@@ -236,6 +236,9 @@ covers the map shape, both sides of the warzone, the point totals and malformed 
 
 ## Corporation goal creation and persistence, November 29, 2026
 
+The later [corporation projects record](corporations.md#corporation-projects-and-freelance-jobs) adds automatic
+contributions, funded rewards and native claims to the original manual lifecycle below.
+
 The pinned client sends `eve_public.goal.api.CreateRequest` when a Project Manager creates a corporation goal. Eden
 now saves goal definitions, progress and lifecycle state in the resident world, with a ten-active-goal limit.
 Authenticated corporation members can read their corporation's goals; active/inactive reads are paged, and goal
@@ -303,6 +306,9 @@ stream, mine toward that goal from another member account, and verify that both 
 list update without reopening the page.
 
 ## Freelance project manager reads, November 29, 2026
+
+The later [corporation projects and freelance jobs record](corporations.md#corporation-projects-and-freelance-jobs)
+documents the persistent gameplay that superseded these compatibility replies.
 
 The pinned client requests `GetAllActiveRequest`, `GetCreationLimitsRequest` and `GetCreationPricesRequest` while updating the corporation project manager. Eden does not persist freelance projects, so it returns an empty active-project list, typed zero-capacity limits and a typed empty prices message instead of 501. No project capacity or fee values are advertised; creation and other freelance mutations remain unsupported.
 

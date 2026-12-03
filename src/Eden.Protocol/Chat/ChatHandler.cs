@@ -71,6 +71,10 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                 ("XmppChatMgr", "CreatePlayerOwnedChannel", [var name]) when name is string or byte[] => XmppWire.Channel(
                     chat.CreatePublic(_session, BlueMarshal.Text(name))
                 ),
+                ("XmppChatMgr", "GrantChannelOwnership", [var room]) when room is string or byte[] => chat.GrantPlayerRoomOwnership(
+                    _session,
+                    XmppWire.ParseChannel(BlueMarshal.Text(room))
+                ),
                 ("XmppChatMgr", "SetMotd", [var room, var text]) when room is string or byte[] && text is string or byte[] => SetMotd(
                     BlueMarshal.Text(room),
                     BlueMarshal.Text(text)
@@ -86,6 +90,7 @@ internal sealed class ChatHandler(IPilotChat chat, IAlliances? alliances = null,
                         or "GetRookieChannel"
                         or "CreatePrivateChannel"
                         or "CreatePlayerOwnedChannel"
+                        or "GrantChannelOwnership"
                         or "AddCharacterToChannel"
                         or "SetMotd",
                     _

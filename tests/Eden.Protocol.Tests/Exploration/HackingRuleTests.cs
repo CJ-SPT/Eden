@@ -136,7 +136,7 @@ public sealed class HackingRuleTests
         var board = Board(
             Tile(0),
             Tile(1),
-            Tile(2, HackingNode.UtilityTile, HackingSubsystem.Shield),
+            Tile(2, HackingNode.UtilityTile, HackingSubsystem.Shield, hidden: true),
             Tile(3),
             Tile(4, HackingNode.Core, HackingSubsystem.LowCore, 40)
         );
@@ -218,7 +218,11 @@ public sealed class HackingRuleTests
         var second = HackingRules.Create(123, difficulty, 90, 25, 3);
         Assert.Equal(first.Tiles, second.Tiles);
         Assert.Single(first.Tiles, t => t.Type == HackingNode.Core);
-        Assert.Equal(HackingRules.Width * HackingRules.Height, first.Tiles.Count);
+        int width = first.Tiles.Max(t => t.Coordinate.X) + 1;
+        int height = first.Tiles.Max(t => t.Coordinate.Y) + 1;
+        Assert.True(first.Tiles.Count < width * height);
+        Assert.Equal(difficulty == 5 ? 1 : 0, first.Tiles.Count(t => t.Subtype == HackingSubsystem.Disruptor));
+        Assert.All(first.Tiles.Where(t => t.Type == HackingNode.Cache), t => Assert.NotEqual(HackingSubsystem.None, t.CacheContents));
         var visited = new HashSet<HackingCoordinate> { new(0, 0) };
         while (true)
         {
@@ -235,11 +239,33 @@ public sealed class HackingRuleTests
     }
 
     [Fact]
-    public void NativeStartMasksUnexploredObjectsAndRoundTripsTheEventList()
+    public void DisruptorRevealedFromCachePreventsNewUtilitiesUntilDestroyed()
+    {
+        var cache = Tile(1, HackingNode.Cache) with { CacheContents = HackingSubsystem.Disruptor };
+        var board = Board(Tile(0), cache) with { Difficulty = 5 };
+        var disrupted = HackingRules.Step(board, new(HackingActionKind.Click, cache.Coordinate));
+        Assert.Equal(HackingSubsystem.Disruptor, disrupted.Tiles[1].Subtype);
+        Assert.Throws<InvalidDataException>(() => HackingRules.Step(disrupted, new(HackingActionKind.UtilityOnVirus, Slot: 2)));
+        while (disrupted.Tiles[1].Type == HackingNode.Defense)
+        {
+            disrupted = HackingRules.Step(disrupted, new(HackingActionKind.Click, cache.Coordinate));
+        }
+        Assert.True(HackingRules.Step(disrupted, new(HackingActionKind.UtilityOnVirus, Slot: 2)).Inventory[2].Active);
+        Assert.Equal(HackingNode.Cache, board.Tiles[1].Type);
+    }
+
+    [Theory]
+    [InlineData(ExplorationKind.Data, 0L)]
+    [InlineData(ExplorationKind.Relic, 1L)]
+    [InlineData(ExplorationKind.Ghost, 0L)]
+    public void NativeStartMasksUnexploredObjectsAndRoundTripsTheEventList(ExplorationKind kind, long style)
     {
         var board = HackingRules.Create(10, 1, 90, 25, 3);
-        HackingContact contact = new(1, 2, 3, 4, ExplorationKind.Relic, new(5, 22177, 10000, 20, 5000, 90, 25, 3), 100, 200, board, 100);
+        HackingContact contact = new(1, 2, 3, 4, kind, new(5, 22177, 10000, 20, 5000, 90, 25, 3), 100, 200, board, 100);
         var decoded = Assert.IsType<List<object?>>(BlueMarshal.Decode(BlueMarshal.Encode(new HackingEvents(contact, board))));
+        var styleEvent = Assert.IsType<Dictionary<string, object?>>(decoded[0]);
+        Assert.Equal(5L, styleEvent["eventID"]);
+        Assert.Equal(style, Assert.IsType<Dictionary<string, object?>>(styleEvent["eventData"])["style"]);
         var tiles = decoded.OfType<Dictionary<string, object?>>().Where(e => (long)e["eventID"]! == 101).ToArray();
         Assert.Equal(board.Tiles.Count, tiles.Length);
         foreach (var entry in tiles)

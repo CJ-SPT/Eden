@@ -1,8 +1,11 @@
+using System.Text.Json;
 using Eden.Data.World.Combat;
+using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Mining;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -10,6 +13,8 @@ using Eden.Gameplay.Market;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Skills;
 using Eden.Protocol.Tests.Persistence;
+using Eden.Protocol.Tests.PilotSessions;
+using Eden.Server;
 using Eden.World.Catalog;
 using Eden.World.Market;
 using Eden.World.Mining;
@@ -44,7 +49,11 @@ public sealed class MiningSkillPointRewardTests
     [Fact]
     public void EveryImplementedIceAndGasDepositHasAPositiveReferenceValue()
     {
-        var resources = MiningSiteCatalog.Sites.SelectMany(s => s.Deposits).Select(d => d.TypeId).Distinct().ToArray();
+        var resources = MiningSiteCatalog
+            .Sites.SelectMany(s => s.Deposits)
+            .Select(d => PhasedMiningRules.HarvestedType(d.TypeId))
+            .Distinct()
+            .ToArray();
         Assert.NotEmpty(resources);
         foreach (int resource in resources)
         {
@@ -113,6 +122,93 @@ public sealed class MiningSkillPointRewardTests
         using WorldDbContext reopened = new(f.Db.Path);
         Assert.Equal(expected, reopened.Set<SavedFreeSkillPoints>().Find(f.PilotId)!.Points);
         Assert.Equal(cost, new WorldDatabase(f.Db.Path).Settings.Progression.MiningIskPerSkillPoint);
+    }
+
+    [Fact]
+    public async Task ResidentMiningCreditsMatchingCorporationProjectAndPaysOnceAfterRestart()
+    {
+        const long accountId = 1000001;
+        const int oreType = 1230;
+        const int corporationId = CorporationRules.FirstCorporationId;
+        const long rewardCents = 125;
+        using Fixture f = Create(483, 601, oreType, out long module);
+        int system = f.Db.Store.FindPilot(accountId)!.SystemId;
+        var details = PlayerCorporationTests.Details();
+        using (WorldDbContext seed = new(f.Db.Path))
+        {
+            seed.Add(
+                new SavedCorporation
+                {
+                    Id = corporationId,
+                    Name = details.Name,
+                    Ticker = details.Ticker,
+                    DetailsJson = JsonSerializer.Serialize(details),
+                    CeoId = f.PilotId,
+                    CreatorId = f.PilotId,
+                    StationId = checked((int)f.StationId),
+                    SystemId = system,
+                    CreatedAt = f.Clock.Now,
+                    MemberLimit = 10,
+                    BalanceCents = 2_000_000,
+                }
+            );
+            seed.Pilots.Find(f.PilotId)!.CorporationId = corporationId;
+            seed.SaveChanges();
+        }
+
+        var owner = new CorporationGoalOwner(accountId, f.PilotId);
+        Guid goalId;
+        ulong units;
+        using (var live = new LiveWorld(new(f.Db.Path), f.Clock))
+        {
+            var goals = f.Db.Services.GetRequiredService<ICorporationGoals>();
+            var criteria = new CorporationGoalCriteria(
+                ProjectContributionKind.MineOre,
+                [new([new([new(CorporationGoalMatchField.Type, oreType)]), new([new(CorporationGoalMatchField.System, system)])])]
+            );
+            var draft = new CorporationGoalDraft(
+                "Mine Veldspar",
+                "Use the designated system.",
+                5_000,
+                0,
+                [],
+                2,
+                null,
+                null,
+                null,
+                null,
+                criteria,
+                rewardCents
+            );
+            goalId = goals.Create(owner, draft).Id;
+            var other = goals.Create(
+                owner,
+                draft with
+                {
+                    Name = "Mine elsewhere",
+                    Criteria = criteria with { Alternatives = [new([new([new(CorporationGoalMatchField.System, system + 1)])])] },
+                }
+            );
+            var mining = f.Db.Services.GetRequiredService<IPilotMining>();
+            mining.Begin(f.PilotId, module, Rock, f.Clock.Now);
+            var result = mining.Collect(f.PilotId, module, Rock, new(1, true, Rolls));
+            units = (ulong)(result.Extracted + result.CriticalBonus);
+            Assert.True(units > 0);
+            Assert.Throws<InvalidDataException>(() => mining.Collect(f.PilotId, module, Rock, new(1, true, Rolls)));
+            Assert.Equal(units, goals.Read(owner, goalId).CurrentProgress);
+            Assert.Equal(0UL, goals.Read(owner, other.Id).CurrentProgress);
+            Assert.Equal(units, Assert.Single(goals.Contributors(owner, goalId)).UnclaimedUnits);
+            await live.FlushAsync();
+        }
+
+        using var reopened = ServerServices.Build(new(f.Db.Path), f.Clock, liveWorld: true);
+        var restoredGoals = reopened.GetRequiredService<ICorporationGoals>();
+        var wallet = reopened.GetRequiredService<IPilotWalletReader>();
+        long before = wallet.Balance(f.PilotId);
+        Assert.Equal(units, restoredGoals.Read(owner, goalId).CurrentProgress);
+        Assert.Equal(new CorporationGoalRedemption(goalId, units), Assert.Single(restoredGoals.Redeem(owner, goalId)));
+        Assert.Empty(restoredGoals.Redeem(owner, goalId));
+        Assert.Equal(before + checked((long)units * rewardCents), wallet.Balance(f.PilotId));
     }
 
     [Theory]

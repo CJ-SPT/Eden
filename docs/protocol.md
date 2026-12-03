@@ -18,7 +18,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 | [Corporations](protocol/corporations.md) | Membership, governance, offices, wallets, shared assets and wars. |
 | [Alliances](protocol/alliances.md) | Membership, governance, bills, diplomacy and shared services. |
 | [Cooperative fleets](protocol/fleets.md) | Membership, command roles, chat, broadcasts, travel and rewards. |
-| [Personal contracts](protocol/contracts.md) | Item exchange, couriers, auctions and bulk offers. |
+| [Contracts](protocol/contracts.md) | Personal and corporate item exchanges, couriers, auctions and bulk offers at stations and Upwell structures. |
 | [Inventory and ship ownership](protocol/inventory.md) | Item transfer, holds, ship ownership, insurance and recovery. |
 
 **Flight and combat**
@@ -67,6 +67,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Abyssal Deadspace
 
+- [Seeded rooms, acquisition and Proving Grounds](protocol/abyssal.md#seeded-rooms-acquisition-and-proving-grounds)
 - [Per-item mutation coverage](protocol/abyssal.md#per-item-mutation-coverage)
 - [Cooperative admission and exact trace expiry](protocol/abyssal.md#cooperative-admission-and-exact-trace-expiry)
 
@@ -338,6 +339,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Standup fighter launch and recall](protocol/capital-logistics.md#standup-fighter-launch-and-recall)
 - [Upwell target locks](protocol/capital-logistics.md#upwell-target-locks)
 - [Rorqual industrial core and shipboard compression](protocol/capital-logistics.md#rorqual-industrial-core-and-shipboard-compression)
+- [Porpoise and Orca fleet compression](protocol/capital-logistics.md#porpoise-and-orca-fleet-compression)
 - [Mobile jump clones](protocol/capital-logistics.md#mobile-jump-clones)
 
 ### Catalog and provenance
@@ -359,6 +361,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Auroral capsule and clone implant](protocol/characters.md#auroral-capsule-and-clone-implant)
 - [Post-creation character appearance](protocol/characters.md#post-creation-character-appearance)
 - [Prepared catalog for appearance saves, December 1, 2026](protocol/characters.md#prepared-catalog-for-appearance-saves-december-1-2026)
 - [In-game New Eden Store account offers](protocol/characters.md#in-game-new-eden-store-account-offers)
@@ -430,6 +433,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Chat, mail and contacts
 
+- [Persistent player channels and moderation](protocol/social.md#persistent-player-channels-and-moderation)
+- [Native chat history](protocol/social.md#native-chat-history)
 - [Chat certificate required for launch, December 1, 2026](protocol/social.md#chat-certificate-required-for-launch-december-1-2026)
 - [Help and Rookie Help chat](protocol/social.md#help-and-rookie-help-chat)
 - [Chat invitation declines](protocol/social.md#chat-invitation-declines)
@@ -460,6 +465,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="persistent-personal-calendar"></a>[Persistent personal calendar](protocol/social.md#persistent-personal-calendar)
 - <a id="persistent-notification-inbox-and-contact-messages"></a>[Persistent notification inbox and contact messages](protocol/social.md#persistent-notification-inbox-and-contact-messages)
 - <a id="persistent-mailing-lists"></a>[Persistent mailing lists](protocol/social.md#persistent-mailing-lists)
+- [Paid mailing-list posts](protocol/social.md#paid-mailing-list-posts)
 - <a id="mail-arrival-notification-arity"></a>[Mail arrival notification arity](protocol/social.md#mail-arrival-notification-arity)
 - <a id="mail-compose-optional-source-defaults"></a>[Mail compose optional source defaults](protocol/social.md#mail-compose-optional-source-defaults)
 - <a id="persistent-personal-eve-mail"></a>[Persistent personal EVE Mail](protocol/social.md#persistent-personal-eve-mail)
@@ -468,6 +474,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Combat and NPC populations
 
+- [Integrated Drifter weapons](protocol/combat.md#integrated-drifter-weapons)
 - [Native duel challenges](protocol/combat.md#native-duel-challenges)
 - [CONCORD squad reuse and pulling](protocol/combat.md#concord-squad-reuse-and-pulling)
 - [Target cancellation, assistance and encounter damage accounting](protocol/combat.md#target-cancellation-assistance-and-encounter-damage-accounting)
@@ -588,6 +595,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Corporations
 
+- [Corporation projects and freelance jobs](protocol/corporations.md#corporation-projects-and-freelance-jobs)
+- [Friendly fire and structure transfer preferences](protocol/corporations.md#friendly-fire-and-structure-transfer-preferences)
 - [Logout session role-mask clearing, November 29, 2026](protocol/social.md#logout-session-role-mask-clearing-november-29-2026)
 - [Corporation and alliance UI audit](protocol/corporations.md#corporation-and-alliance-ui-audit)
 - [Alliance contacts, applications and calendar audit](protocol/alliances.md#alliance-contacts-applications-and-calendar-audit)
@@ -647,6 +656,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Drones
 
+- [Published drone coverage](protocol/drones.md#published-drone-coverage)
 - [Salvage targets and repair drone safety](protocol/drones.md#salvage-targets-and-repair-drone-safety)
 - [abandoned drones](protocol/drones.md#drone-control-on-ship-destruction--november-17-2026)
 - [Utility and mining drones, November 15, 2026](protocol/drones.md#utility-and-mining-drones-november-15-2026)
@@ -684,6 +694,12 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Fitting and module families
 
+- [Published hull completion](protocol/fitting.md#published-hull-completion)
+- [Module consumer coverage](protocol/fitting.md#module-consumer-coverage)
+- [Published module eligibility](protocol/fitting.md#published-module-eligibility)
+- [Published charge coverage](protocol/fitting.md#published-charge-coverage)
+- [Mining Foreman Link conversion](protocol/fitting.md#mining-foreman-link-conversion)
+- [Neutralizers and NPC local repair](protocol/fitting.md#neutralizers-and-npc-local-repair)
 - [Tactical ship modes](protocol/fitting.md#tactical-ship-modes)
 - [Strategic cruiser subsystems](protocol/fitting.md#strategic-cruiser-subsystems)
 - [Capital propulsion and Abyssal siege](protocol/fitting.md#capital-propulsion-and-abyssal-siege)
@@ -788,6 +804,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Probe travel, hacking boards, and rare exploration](protocol/information.md#probe-travel-hacking-boards-and-rare-exploration)
 - [Pending moon survey probes](protocol/information.md#pending-moon-survey-probes)
 - [Automatic scanner probe recovery on travel](protocol/information.md#automatic-scanner-probe-recovery-on-travel)
 - [Scanner probe recovery at flight-time expiry](protocol/information.md#scanner-probe-recovery-at-flight-time-expiry)
@@ -869,6 +886,12 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Mining, industry and markets
 
+- [Corporation jobs, facility pricing and production inputs](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs)
+- [Retired Mining Foreman production](protocol/industry.md#retired-mining-foreman-production)
+- [Resting corporation market orders](protocol/corporation-market.md#resting-corporation-orders)
+- [Upwell order books and profile fees](protocol/upwell-markets.md#orders-and-access)
+- [Loyalty store offer coverage](protocol/loyalty-market.md)
+- [HyperNet Relay](protocol/hypernet.md#native-offer-and-ticket-workflows)
 - [Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
 - [Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
 
@@ -908,6 +931,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [composite reactions](protocol/industry.md#composite-reaction-jobs)
 - [deep-core mining](protocol/industry.md#deep-core-mining-and-morphite)
 - [Fullerite reservoirs](protocol/industry.md#fullerite-reservoirs-and-wormhole-access)
+- [Mining site distribution](protocol/industry.md#mining-site-distribution)
+- [Known-space gas defenders](protocol/industry.md#known-space-gas-defenders)
 - [Ice harvesting and public ice fields, November 9, 2026](protocol/industry.md#ice-harvesting-and-public-ice-fields-november-9-2026)
 - [Gas harvesting and Mykoserocin nebulae, November 9, 2026](protocol/industry.md#gas-harvesting-and-mykoserocin-nebulae-november-9-2026)
 - [AutoMining the current grid](protocol/industry.md#automining-the-current-grid)
@@ -937,6 +962,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Science jobs (November 8, 2026)](protocol/industry.md#science-jobs-november-8-2026)
 - [PLEX history and multibuy structure discovery (November 8, 2026)](protocol/industry.md#plex-history-and-multibuy-structure-discovery-november-8-2026)
 - [Renewable belts and economic service charges (November 6, 2026)](protocol/industry.md#renewable-belts-and-economic-service-charges-november-6-2026)
+- [HostCram belt renewal identity repair](protocol/industry.md#hostcram-belt-renewal-identity-repair)
 - [Tech I starter production chain (November 6, 2026)](protocol/industry.md#tech-i-starter-production-chain-november-6-2026)
 - [Personal buy order minimum volume](protocol/industry.md#personal-buy-order-minimum-volume)
 - [Persistent personal market orders (November 6, 2026)](protocol/industry.md#persistent-personal-market-orders-november-6-2026)
@@ -984,6 +1010,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Peer gate and cloak history](protocol/navigation.md#peer-gate-and-cloak-history)
 - [Peer movement history](protocol/navigation.md#peer-movement-history)
 - [Peer warp and target locks](protocol/navigation.md#peer-warp-and-target-locks)
+- [Preserving rotation during warp alignment](protocol/navigation.md#preserving-rotation-during-warp-alignment)
 - [Distant warping ships](protocol/navigation.md#distant-warping-ships-in-the-overview-november-17-2026)
 - [Gate-arrival cloak](protocol/navigation.md#gate-arrival-cloak-november-17-2026)
 - [observer grid updates](protocol/navigation.md#observing-a-loss-and-a-warp-in-the-same-update--november-17-2026)
@@ -996,6 +1023,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Memory reclamation after runtime churn](protocol/performance.md#memory-reclamation-after-runtime-churn)
 - [Compact resident rows and map history](protocol/performance.md#compact-resident-rows-and-map-history)
 - [Resident retention and checkpoint stall on HostCram](protocol/performance.md#resident-retention-and-checkpoint-stall-on-hostcram)
+- [HostCram probe scan checkpoint memory](protocol/performance.md#hostcram-probe-scan-checkpoint-memory)
 - [Sustained map activity checkpoints](protocol/performance.md#sustained-map-activity-checkpoints)
 - [Native map navigation support](protocol/navigation.md#native-map-navigation-support-november-9-2026)
 - [Personal map visit history](protocol/navigation.md#personal-map-visit-history)
@@ -1047,6 +1075,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Personal contracts
 
+- [Corporation contracts and private assignments](protocol/contracts.md#corporation-contracts-and-private-assignments)
+- [Upwell contract locations and structure departures](protocol/contracts.md#upwell-contract-locations-and-structure-departures)
+- [Courier package subcontracting](protocol/contracts.md#courier-package-subcontracting)
+
 - [NPC station contract hull location](protocol/contracts.md#npc-station-contract-hull-location)
 - [Capsule selection during creation](protocol/contracts.md#capsule-selection-during-creation)
 - [Bulk personal contract cancellation](protocol/contracts.md#bulk-personal-contract-cancellation)
@@ -1066,6 +1098,10 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Planetary industry
 
+- [Corporation customs offices, deployment and taxes](protocol/planetary.md#corporation-customs-offices)
+- [Orbital combat, reinforcement and repair](protocol/planetary-customs-combat.md#pinned-combat-and-presentation)
+- [Native colony templates](protocol/planetary-templates.md#native-colony-templates)
+- [Shared resource depletion and recovery](protocol/planetary-resources.md#shared-depletion-and-recovery)
 - [QA planetary simulation verification](protocol/planetary.md#qa-planetary-simulation-verification)
 - [Customs access, tax quotes and transit routes](protocol/planetary.md#customs-access-tax-quotes-and-transit-routes)
 - [PI customs quantities and transfer refresh](protocol/planetary.md#customs-quantity-parsing-and-staged-transfer-refresh--november-16-2026)
@@ -1084,8 +1120,15 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Player Upwell structures
 
+- [Native structure access profiles](protocol/structures.md#native-structure-access-profiles)
+- [Corporation ownership transfer](protocol/structures.md#corporation-ownership-transfer)
+- [Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)
+- [Fuel jettison and Asset Safety timer controls](protocol/structures.md#fuel-jettison-and-asset-safety-timer-controls)
+- [Pinned anchoring restrictions](protocol/structures.md#pinned-anchoring-restrictions)
+- [Upwell decommissioning and public recovery](protocol/structures.md#upwell-decommissioning-and-public-recovery)
 - [Corporation default reinforcement hour](protocol/structures.md#corporation-default-reinforcement-hour)
 - [Standup fighter mobility](protocol/structures.md#standup-fighter-mobility)
+- [Standup area weapons and fireworks](protocol/structures.md#standup-area-weapons-and-fireworks)
 - [Standup Point Defense Batteries](protocol/structures.md#standup-point-defense-batteries)
 - [Standup Weapon Disruptors](protocol/structures.md#standup-weapon-disruptors)
 - [Standup target painters and sensor dampeners](protocol/structures.md#standup-target-painters-and-sensor-dampeners)
@@ -1118,6 +1161,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Docked structure control and quantum cores](protocol/structures.md#docked-structure-control-and-quantum-core-setup--november-16-2026)
 - [Structure discovery and docked login](protocol/structures.md#structure-discovery-docked-login-and-access-reads--november-16-2026)
 - [Structure compression and gas decompression](protocol/structures.md#structure-compression-and-gas-decompression--november-11-2026)
+- [Metenox moon harvesting](protocol/metenox.md)
 - [Correct moon ore identities](protocol/structures.md#correct-moon-ore-identities--november-16-2026)
 - [Native refinery setup calls](protocol/structures.md#native-refinery-setup-calls--november-16-2026)
 - [Corporation calendar events for moon extractions](protocol/structures.md#corporation-calendar-events-for-moon-extractions)
@@ -1318,11 +1362,13 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Hosted public activities](protocol/agency.md#hosted-public-activities)
 - [Sovereignty ore discovery](protocol/agency.md#sovereignty-ore-discovery)
+- [Bulwark mining reserves](protocol/agency.md#bulwark-mining-reserves)
 - [The Agency](protocol/agency.md#native-agency-directories--november-10-2026)
 - [Agents & Missions browsing](protocol/agency.md#agents-and-missions-browsing-and-actions--november-15-2026)
 
 ### Wormholes
 
+- [Mapped statics and high-class escalations](protocol/wormholes.md#mapped-statics-and-high-class-escalations)
 - [Wormhole travel after NPC undock](protocol/wormholes.md#wormhole-travel-after-npc-undock)
 
 ### World configuration

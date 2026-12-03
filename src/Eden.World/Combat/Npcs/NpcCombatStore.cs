@@ -8,6 +8,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Insurance;
 using Eden.Infrastructure.Registration;
@@ -137,7 +138,8 @@ internal sealed partial class NpcCombatStore(
             var target = targets
                 .Where(t =>
                     (t.Pilot.ActiveShip.Position!.SystemId ?? catalog.RequireStation(t.Pilot.ActiveShip.StationId).SolarSystemId)
-                    == npc.SystemId
+                        == npc.SystemId
+                    && !SleeperRules.IgnoresHull(t.Hull.Id, npc.SystemId, npc.FactionId, npc.TypeId)
                 )
                 .Select(t =>
                 {
@@ -304,6 +306,7 @@ internal sealed partial class NpcCombatStore(
             || npc.RetiredAt.HasValue
             || npc.Role == NpcRole.MissionStructure
             || NpcPopulationRules.IsCivilian(npc.Role)
+            || SleeperRules.IgnoresHull(hull.Id, npc.SystemId, npc.FactionId, npc.TypeId)
             || npc.SystemId != system
         )
         {
@@ -396,20 +399,27 @@ internal sealed partial class NpcCombatStore(
             pilot.AccountId == CapsuleerCommunityStore.MinerAccountId,
             world.Settings.Capsuleers.RatDamageReductionPercent
         );
-        damage = damage.Scale(attributes.GetValueOrDefault(DogmaAttributeId.DamageMultiplier) * reduction);
-        double chance = CombatDamage.HitChance(
+        var spool = NpcDirectWeaponRules.Disintegrator(
+            attributes,
+            aggression.SustainedCycles,
+            aggression.LastTargetId,
+            shipId,
+            aggression.ReadyAt,
+            now
+        );
+        damage = damage.Scale(attributes.GetValueOrDefault(DogmaAttributeId.DamageMultiplier) * reduction * spool.Multiplier);
+        double quality = NpcDirectWeaponRules.Quality(
+            attributes,
             range,
             CombatDamage.AngularVelocity(separation, velocity - NpcMotion.Velocity(npc)),
             target.GetValueOrDefault(DogmaAttributeId.SignatureRadius),
-            attributes.GetValueOrDefault(DogmaAttributeId.MaxRange),
-            attributes.GetValueOrDefault(DogmaAttributeId.AccuracyFalloff),
-            attributes.GetValueOrDefault(DogmaAttributeId.TrackingSpeed),
-            attributes.GetValueOrDefault(DogmaAttributeId.WeaponSignatureResolution)
+            velocity.Length,
+            roll
         );
-        double quality = CombatDamage.ShotQuality(chance, roll);
         var result = ApplyPlayerDamage(world, catalog, npc, pilot, defense, damage.Scale(quality), now);
         aggression.LastShotAt = now;
         aggression.LastTargetId = shipId;
+        aggression.SustainedCycles = spool.Cycles;
         Eden.World.Drones.DroneCombatPersistence.Incoming(world, shipId, npcId, now);
         aggression.ReadyAt = checked(now + (long)Math.Ceiling(duration * TimeSpan.TicksPerMillisecond));
         CrimewatchPersistence.Npc(world, pilotId, system, aggression.ReadyAt);

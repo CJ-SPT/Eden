@@ -39,9 +39,10 @@ public sealed class AbyssalEnvironmentTests
         using (CatalogDbContext catalog = new(f.CatalogPath))
         {
             var saved = transaction.Set<SavedAbyssalRun>().Find(run.Id)!;
-            var field = AbyssalEnvironmentRules.Layout(0, saved.Seed)[2];
+            var field = AbyssalEnvironmentRules.Layout(run.Layout, saved.Seed)[2];
             var target = transaction.Filter<WorldNpc>(n => n.EncounterId == run.Id && n.Role == NpcRole.Pirate).First();
             targetId = target.Id;
+            target.TypeId = 47847;
             target.X = field.Position.X;
             target.Y = field.Position.Y;
             target.Z = field.Position.Z;
@@ -240,7 +241,7 @@ public sealed class AbyssalEnvironmentTests
             change.Commit();
         }
         Assert.Equal(baseline * 1.5, Speed(), 6);
-        var cloud = AbyssalEnvironmentRules.Layout(0, 2)[0];
+        var cloud = AbyssalEnvironmentRules.Layout(abyss.Read(f.PilotId)!.Layout, 2)[0];
         f.Db.Store.SetPosition(f.ShipId, cloud.Position, run.SystemId);
         Assert.Equal(baseline * 6, Speed(), 6);
         _ = Speed();

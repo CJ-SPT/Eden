@@ -15,7 +15,7 @@ internal sealed class StructureTargetingAdapter(IPilotStructureTargeting targeti
 
     internal void Advance(PilotCallContext context)
     {
-        var token = context.StructureControl?.Token;
+        var token = context.Pilot.InStructure ? context.StructureControl?.Token : null;
         if (_token != token)
         {
             Forget(context);

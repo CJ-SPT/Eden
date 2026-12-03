@@ -26,9 +26,13 @@ internal sealed partial class MiningSiteStore
 
     private static void Retire(WorldAction world, SavedMiningSite site, long now)
     {
-        site.ReplaceAt = checked(
-            now + (site.Family == MiningFamily.Ice ? MiningSiteRules.IceReplacementDelay : MiningSiteRules.ReplacementDelay)
-        );
+        long delay = site.Family switch
+        {
+            MiningFamily.Ice => MiningSiteRules.IceReplacementDelay,
+            MiningFamily.Bulwark => MiningSiteRules.BulwarkReplacementDelay,
+            _ => MiningSiteRules.ReplacementDelay,
+        };
+        site.ReplaceAt = checked(now + delay);
         if (site.Family == MiningFamily.Ice)
         {
             IncursionRoamingPopulation.RetireIce(world, site.Id, now);

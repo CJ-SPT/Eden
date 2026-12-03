@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using Eden.Data.Catalog;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Mining;
 using Eden.World.Catalog;
@@ -55,21 +56,53 @@ public sealed class NpcProfileCatalog(bool cache = true)
         var attributes = PilotFittingStore.ReadAttributes(catalog, typeId);
         var effects = FittingCatalog.Effects(catalog, typeId);
         bool missile = effects.Contains(DogmaEffect.MissileLaunchingForEntity);
-        bool turret = effects.Contains(DogmaEffect.LaserFired);
-        if (
-            attributes.GetValueOrDefault(DogmaAttributeId.EntityMissileType) > 0 && !missile
-            || attributes.GetValueOrDefault(DogmaAttributeId.WeaponCycleTime) > 0 && !turret
-        )
+        bool turret =
+            effects.Contains(DogmaEffect.LaserFired)
+            || effects.Contains(DogmaEffect.EntityDisintegratorAttack)
+            || effects.Contains(DogmaEffect.EntityChainLightning);
+        var type = catalog.RequireItem(typeId);
+        bool abyssal = type.GroupId is AbyssalEncounters.AbyssalShipGroup or AbyssalEncounters.AbyssalDroneGroup;
+        bool hiveTurret = turret && NpcIntegratedWeaponCatalog.IsDrifterHiveHost(typeId);
+        bool modernTurret = abyssal || hiveTurret;
+        bool nativeRange = modernTurret && turret && !attributes.ContainsKey(DogmaAttributeId.EntityAttackRange);
+        bool nativeReaction = modernTurret && !attributes.ContainsKey(DogmaAttributeId.EntityAttackDelayMinimum);
+        double? nativeMultiplier =
+            hiveTurret && !attributes.ContainsKey(DogmaAttributeId.DamageMultiplier)
+                ? catalog.Read(CatalogData.Client.Dogmaattributes, (long)DogmaAttributeId.DamageMultiplier)?.DefaultValue
+                : null;
+        bool removeMissiles = !missile && attributes.GetValueOrDefault(DogmaAttributeId.EntityMissileType) > 0;
+        bool removeTurret = !turret && attributes.GetValueOrDefault(DogmaAttributeId.WeaponCycleTime) > 0;
+        if (!nativeRange && !nativeReaction && nativeMultiplier is null && !removeMissiles && !removeTurret)
         {
-            // Some turret-only hulls retain a missile type and a one-millisecond
-            // launch duration; support-only drones can retain turret attributes.
-            // A weapon's declared effect must enable its attributes.
-            return attributes
-                .Where(pair => pair.Key != DogmaAttributeId.EntityMissileType || missile)
-                .Where(pair => pair.Key != DogmaAttributeId.WeaponCycleTime || turret)
-                .ToImmutableDictionary();
+            return attributes;
         }
-        return attributes;
+
+        // Some turret-only hulls retain unused missile attributes and support hulls retain unused turret attributes.
+        var normalized = attributes.ToImmutableDictionary().ToBuilder();
+        if (removeMissiles)
+        {
+            normalized.Remove(DogmaAttributeId.EntityMissileType);
+        }
+        if (removeTurret)
+        {
+            normalized.Remove(DogmaAttributeId.WeaponCycleTime);
+        }
+        if (nativeRange)
+        {
+            // These modern NPC effects supply optimal (54) and falloff, and omit the legacy NPC attack range (247).
+            double optimal = attributes.GetValueOrDefault(DogmaAttributeId.MaxRange);
+            double falloff = attributes.GetValueOrDefault(DogmaAttributeId.AccuracyFalloff);
+            normalized[DogmaAttributeId.EntityAttackRange] = optimal + falloff;
+        }
+        if (nativeReaction)
+        {
+            normalized[DogmaAttributeId.EntityAttackDelayMinimum] = 0;
+        }
+        if (nativeMultiplier is double multiplier)
+        {
+            normalized[DogmaAttributeId.DamageMultiplier] = multiplier;
+        }
+        return normalized.ToImmutable();
     }
 
     internal static NpcStandingThresholds? ReadStandingThresholds(CatalogDbContext catalog, int typeId)

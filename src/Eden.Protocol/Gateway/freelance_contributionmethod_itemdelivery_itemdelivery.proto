@@ -1,0 +1,18 @@
+syntax = "proto3";
+package eve_public.freelance.contributionmethod.itemdelivery;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.ContributionmethodItemdelivery";
+
+// Pinned build 3662168 eve_public/freelance/contributionmethod/itemdelivery/itemdelivery.proto.
+import "freelance_station_station.proto";
+import "freelance_structure_structure.proto";
+
+message Identifier {
+  bytes uuid = 1;
+}
+
+message DeliveryLocation {
+  oneof dockable {
+    .eve_public.station.Identifier station = 1;
+    .eve_public.structure.Identifier structure = 2;
+  }
+}

@@ -1,3 +1,5 @@
+using Eden.Gameplay.Ships;
+
 namespace Eden.Gameplay.Exploration;
 
 public enum WormholeSiteKind
@@ -6,6 +8,7 @@ public enum WormholeSiteKind
     Data,
     Relic,
     Gas,
+    Mining,
 }
 
 public enum SleeperBlueLootType
@@ -33,6 +36,11 @@ public enum SleeperSpawnCondition
 
 public sealed record SleeperSpawnContext(bool Talocan, bool Aggression);
 
+public readonly record struct SleeperSiteClasses(int Minimum, int Maximum)
+{
+    public bool Contains(int siteClass) => siteClass >= Minimum && siteClass <= Maximum;
+}
+
 public static class SleeperRules
 {
     // Build 3662168 labels the native Sleeper dungeon faction "Unknown".
@@ -46,6 +54,23 @@ public static class SleeperRules
     public const int DerelictTalocanFrigate = 30530;
     public const long SiteLifetime = 3 * TimeSpan.TicksPerDay;
     private const int MaximumConditionalHackCount = 3;
+
+    // Build 3662168 typeBonus 2078 specifies Sleeper drones in wormhole systems. Drifters share the faction ID.
+    public static bool IgnoresHull(int hullTypeId, int systemId, int factionId, int npcTypeId) =>
+        hullTypeId == (int)TechOneHullType.Zephyr && IsWormholeDrone(systemId, factionId, npcTypeId);
+
+    public static bool IsWormholeDrone(int systemId, int factionId, int npcTypeId) =>
+        factionId == FactionId && WormholeRules.IsWormholeSystem(systemId) && !SleeperEscalationRules.IsDrifter(npcTypeId);
+
+    // CCP's Thera and the Shattered Wormholes defines the ordinary site classes for these special systems.
+    public static SleeperSiteClasses? SiteClasses(int systemClass) =>
+        systemClass switch
+        {
+            >= 1 and <= 6 => new(systemClass, systemClass),
+            WormholeRules.TheraClass => new(3, 4),
+            WormholeRules.FrigateShatteredClass => new(1, 3),
+            _ => null,
+        };
 
     // Published reports do not provide a Talocan probability. Eden uses one stable roll per site.
     public static bool HasTalocan(long siteId) =>

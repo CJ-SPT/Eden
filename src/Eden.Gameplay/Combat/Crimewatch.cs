@@ -57,7 +57,8 @@ public sealed record AggressionInputs(
     bool TargetOutlaw,
     bool Engagement,
     bool MilitiaWarTarget = false,
-    bool CorporationWarTarget = false
+    bool CorporationWarTarget = false,
+    bool CorporationFriendlyFire = false
 );
 
 public sealed record AggressionDecision(CrimewatchFlag Flag, bool Engagement);
@@ -76,6 +77,7 @@ public static class CrimewatchRules
 {
     // Pinned crimewatch.const and eveuniverse.security.SecurityClassFromLevel.
     public const double HighSecurity = 0.45;
+    public const double SafeSecurity = 0.95;
     public const double OutlawSecurity = -5;
     public static readonly TimeSpan WeaponsDuration = TimeSpan.FromSeconds(60);
     public static readonly TimeSpan PvpDuration = TimeSpan.FromMinutes(15);
@@ -94,7 +96,7 @@ public static class CrimewatchRules
         {
             return new(CrimewatchFlag.None, input.Engagement);
         }
-        if (input.MilitiaWarTarget || input.CorporationWarTarget)
+        if (input.MilitiaWarTarget || input.CorporationWarTarget || input.CorporationFriendlyFire && input.Security < SafeSecurity)
         {
             return new(CrimewatchFlag.None, false);
         }

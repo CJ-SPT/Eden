@@ -40,6 +40,28 @@ internal static class AssaultDamageControlCatalog
     {
         var source = catalog.Read(CatalogData.Client.Types, (long)type);
         var attributes = catalog.FittingAttributes(type);
+        if (FittingCatalog.DefaultEffect(catalog, type) == DogmaEffect.EmergencyHullEnergizer)
+        {
+            return group == AssaultDamageControlRules.Group
+                && source?.Published == 1
+                && attributes.GetValueOrDefault(DogmaAttributeId.MaxGroupFitted) == 1
+                && attributes.GetValueOrDefault(DogmaAttributeId.DisallowRepeatingActivation) == 1
+                && attributes.GetValueOrDefault(DogmaAttributeId.StructureHitPoints) is > 0 and < double.PositiveInfinity
+                && InventoryDefinitions.RequiresSpecificShip(attributes)
+                && FittingCatalog
+                    .Effects(catalog, type)
+                    .SetEquals([DogmaEffect.LowPower, DogmaEffect.Online, DogmaEffect.EmergencyHullEnergizer])
+                && PassiveCatalog.Effects(catalog, type).Count == 3
+                && catalog.Read(CatalogData.Client.Dogmaeffects, (long)DogmaEffect.EmergencyHullEnergizer)
+                    is {
+                        EffectCategory: (int)PassiveEffectPhase.Active,
+                        IsWarpSafe: 1,
+                        DurationAttributeID: (int)DogmaAttributeId.Duration,
+                        DischargeAttributeID: (int)DogmaAttributeId.CapacitorNeed,
+                        ModifierInfo: null or { Length: 0 },
+                    }
+                && ValidateEnergizer(type, attributes);
+        }
         if (type == BreacherRules.CounterType)
         {
             return group == AssaultDamageControlRules.Group
@@ -138,6 +160,19 @@ internal static class AssaultDamageControlCatalog
         try
         {
             _ = AssaultDamageControlRules.Define(0, type, attributes);
+            return true;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+    }
+
+    private static bool ValidateEnergizer(int type, IReadOnlyDictionary<DogmaAttributeId, double> attributes)
+    {
+        try
+        {
+            _ = AssaultDamageControlRules.DefineEnergizer(0, type, attributes);
             return true;
         }
         catch (InvalidDataException)

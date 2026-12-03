@@ -20,4 +20,5 @@ public sealed class SavedAbyssalRun
     public int Seed { get; set; }
     public long EnvironmentAt { get; set; }
     public int DisabledFields { get; set; }
+    public int ContentVersion { get; set; }
 }

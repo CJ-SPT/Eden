@@ -79,6 +79,14 @@ internal sealed partial class PilotDroneStore(
         }
     }
 
+    private static void RequireControlHull(DroneProfile profile, int shipTypeId)
+    {
+        if (!profile.CanControlFrom(shipTypeId))
+        {
+            throw new InvalidDataException("Excavator and Pluto drones require a Rorqual.");
+        }
+    }
+
     private static SpacePosition Position(FlightPosition position) => new(position.X, position.Y, position.Z);
 
     // Ordinary undocks inherit the station's system; explicit IDs are saved by travel.
@@ -131,12 +139,14 @@ internal sealed partial class PilotDroneStore(
         transaction.Commit();
     }
 
-    public DroneProfile? Profile(long pilotId, int typeId)
+    public DroneProfile? Profile(long pilotId, int typeId) => Profile(pilotId, typeId, null);
+
+    public DroneProfile? Profile(long pilotId, int typeId, long? itemId)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
         try
         {
-            return WorldActionScope.Inspect(database, world => DroneCatalog.Skilled(world, catalog, pilotId, typeId));
+            return WorldActionScope.Inspect(database, world => DroneCatalog.Skilled(world, catalog, pilotId, typeId, itemId: itemId));
         }
         catch (InvalidDataException)
         {
@@ -177,15 +187,10 @@ internal sealed partial class PilotDroneStore(
                 if (UtilityDroneRules.Group(catalog.RequireItem(item.TypeId).GroupId))
                 {
                     RequireResident();
-                    if (
-                        UtilityDroneRules.RequiresRorqual(MutationCatalog.BaseType(catalog, item.TypeId))
-                        && ship.TypeId != UtilityDroneRules.Rorqual
-                    )
-                    {
-                        throw new InvalidDataException("Excavator and Pluto drones require a Rorqual.");
-                    }
                 }
-                return (Item: item, Request: request, Profile: DroneCatalog.Skilled(world, catalog, pilotId, item));
+                var profile = DroneCatalog.Skilled(world, catalog, pilotId, item);
+                RequireControlHull(profile, ship.TypeId);
+                return (Item: item, Request: request, Profile: profile);
             })
             .ToArray();
         var active = world
@@ -384,7 +389,7 @@ internal sealed partial class PilotDroneStore(
             }
             var companion =
                 fighter && targetId is long companionId ? FighterTarget(world, catalog, pilot, companionId, systemId, now) : null;
-            var structure = targetId is long structureId ? StructureCombatTargets.Find(world, structureId) : null;
+            var structure = targetId is long structureId ? StructureCombatTargets.Find(world, structureId, now) : null;
             if (companion is not null)
             {
                 if (
@@ -401,14 +406,12 @@ internal sealed partial class PilotDroneStore(
                 StructureCombatTargets.Check(world, catalog, structure, now, pilotId);
                 if (
                     structure.SystemId != systemId
-                    || Position(position).DistanceTo(StructureCombatTargets.Position(structure))
-                        - StructureCatalog.Require(catalog, structure.TypeId).Radius
-                        > range
+                    || Position(position).DistanceTo(structure.Position) - (catalog.RequireItem(structure.TypeId).Radius ?? 0) > range
                 )
                 {
                     throw new InvalidDataException("The structure is outside drone control range.");
                 }
-                StructureCombatTargets.Aggress(world, pilotId, structure.Id, systemId, now, now);
+                StructureCombatTargets.Aggress(world, catalog, pilotId, structure, now, now);
             }
             else if (npc is null)
             {
@@ -962,7 +965,7 @@ internal sealed partial class PilotDroneStore(
             {
                 npc = null;
             }
-            var structure = drone.Activity == DroneActivity.Fighting ? StructureCombatTargets.Find(world, drone.TargetId) : null;
+            var structure = drone.Activity == DroneActivity.Fighting ? StructureCombatTargets.Find(world, drone.TargetId, now) : null;
             if (structure is not null)
             {
                 try
@@ -974,9 +977,7 @@ internal sealed partial class PilotDroneStore(
                     if (
                         structure.SystemId != systemId
                         || drone.DelegationMode != DroneDelegationMode.None
-                            && origin.DistanceTo(StructureCombatTargets.Position(structure))
-                                - StructureCatalog.Require(catalog, structure.TypeId).Radius
-                                > controlRange
+                            && origin.DistanceTo(structure.Position) - (catalog.RequireItem(structure.TypeId).Radius ?? 0) > controlRange
                     )
                     {
                         structure = null;
@@ -1024,7 +1025,7 @@ internal sealed partial class PilotDroneStore(
             }
             var target =
                 companion is not null ? companion.Contact.Position
-                : structure is not null ? StructureCombatTargets.Position(structure)
+                : structure is not null ? structure.Position
                 : npc is null ? victimContact?.Position ?? anchor?.Position ?? origin
                 : NpcMotion.Position(npc);
             float radius =
@@ -1176,7 +1177,7 @@ internal sealed partial class PilotDroneStore(
             {
                 if (host is null)
                 {
-                    StructureCombatTargets.Aggress(world, pilotId, structure.Id, systemId, now, drone.ReadyAt);
+                    StructureCombatTargets.Aggress(world, catalog, pilotId, structure, now, drone.ReadyAt);
                 }
                 var attacker = FighterAttacker(world, pilot, profile.TypeId, host);
                 var result = StructureCombatTargets.Apply(world, catalog, structure, damage, now, attacker);

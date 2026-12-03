@@ -4,7 +4,7 @@ namespace Eden.Gameplay.Chat;
 
 // The host serializes operations and delivers the resulting immutable events.
 // No network callback runs while these membership rules are being evaluated.
-public sealed class ChatWorld(long roomSeed = 0)
+public sealed partial class ChatWorld(long roomSeed = 0, TimeProvider? clock = null, IChatPilotDirectory? pilotDirectory = null)
 {
     private readonly Dictionary<Guid, ChatPilot> _sessions = [];
     private readonly Dictionary<Guid, Guid> _connections = [];
@@ -207,23 +207,19 @@ public sealed class ChatWorld(long roomSeed = 0)
     {
         var pilot = Pilot(session) ?? throw new InvalidDataException("Select a pilot before creating chat.");
         CheckRoomLimit(pilot.Id);
-        name = name.Trim();
-        if (name.Length is < 1 or > ChatRules.MaximumRoomNameLength || name.Any(char.IsControl))
-        {
-            throw new InvalidDataException("Choose a channel name between 1 and 60 characters.");
-        }
-        if (_rooms.Values.Any(r => r.Room.Kind == ChatRoomKind.Player && r.Name.Equals(name, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw new InvalidDataException("A channel with this name already exists.");
-        }
+        name = PlayerChatRoomRules.Name(name);
+        RequirePlayerRoomName(name);
         ChatRoom room = new(ChatRoomKind.Player, ++_nextRoom);
-        _rooms.Add(room, new(room, name, pilot.Id));
+        RestorePlayerRoom(new(room, pilot.Id, name));
         return room;
     }
 
-    private void CheckRoomLimit(long pilotId)
+    public void CheckRoomLimit(long pilotId)
     {
-        if (_rooms.Values.Count(room => room.OwnerId == pilotId) >= ChatRules.MaximumCreatedRooms)
+        if (
+            _rooms.Values.Count(room => room.OwnerId == pilotId) + _playerRooms.Values.Count(room => room.OwnerId == pilotId)
+            >= ChatRules.MaximumCreatedRooms
+        )
         {
             throw new InvalidDataException("Too many created channels.");
         }
@@ -258,7 +254,7 @@ public sealed class ChatWorld(long roomSeed = 0)
             ChatRoomKind.Militia => room.Id == (int?)pilot.WarFaction,
             ChatRoomKind.Fleet => room.Id == pilot.FleetId,
             ChatRoomKind.Private => _privateAccess.TryGetValue(room, out var allowed) && allowed.Contains(pilot.Id),
-            ChatRoomKind.Player => _rooms.ContainsKey(room),
+            ChatRoomKind.Player => AllowPlayerAccess(pilot, room),
             ChatRoomKind.Help => HelpChatChannels.Info(room) is not null,
             _ => false,
         };
@@ -273,26 +269,41 @@ public sealed class ChatWorld(long roomSeed = 0)
         return pilot;
     }
 
-    public IReadOnlyList<ChatDelivery> Join(Guid connection, ChatRoom room, string? correlationId, long now = 0)
+    public IReadOnlyList<ChatDelivery> Join(
+        Guid connection,
+        ChatRoom room,
+        string? correlationId,
+        long now = 0,
+        bool passwordVerified = false
+    )
     {
         var pilot = ConnectedPilot(connection) ?? throw new InvalidDataException("Chat is not authenticated.");
         if (!Eligible(pilot, room))
         {
+            if (PlayerRoom(room) is not null)
+            {
+                throw new ChatRoomAccessException();
+            }
             throw new InvalidDataException("This pilot cannot join that channel.");
         }
-        if (!_members.TryGetValue(room, out var members))
+        bool joined = _members.TryGetValue(room, out var members) && members.Contains(connection);
+        if (!passwordVerified && !joined && PlayerRoomPassword(connection, room) is not null)
         {
-            members = [];
-            _members.Add(room, members);
+            throw new ChatRoomPasswordException();
         }
-        bool joined = members.Contains(connection);
         if (!joined && _members.Count(m => m.Value.Contains(connection)) >= ChatRules.MaximumJoinedRooms)
         {
             throw new InvalidDataException("Too many joined channels.");
         }
         // The native client completes its join/window switch on this acknowledgement.
         // Deliver the roster afterwards, including on retries that repair a cleared UI.
-        List<ChatDelivery> events = [new(connection, new ChatEvent.Presence(room, pilot, true), correlationId)];
+        List<ChatDelivery> events = room.Kind == ChatRoomKind.Player ? [.. ReconcilePlayerOccupants(room)] : [];
+        if (!_members.TryGetValue(room, out members))
+        {
+            members = [];
+            _members.Add(room, members);
+        }
+        events.Add(new(connection, OccupantPresence(room, pilot, true), correlationId));
         members.Add(connection);
         if (!joined)
         {
@@ -315,7 +326,7 @@ public sealed class ChatWorld(long roomSeed = 0)
             events.AddRange(
                 visible
                     .Where(member => member.Id != pilot.Id)
-                    .Select(member => new ChatDelivery(connection, new ChatEvent.Presence(room, member, true)))
+                    .Select(member => new ChatDelivery(connection, OccupantPresence(room, member, true)))
             );
         }
         if (!joined && !ChatRules.Delayed(room))
@@ -323,7 +334,7 @@ public sealed class ChatWorld(long roomSeed = 0)
             events.AddRange(
                 members
                     .Where(member => member != connection)
-                    .Select(member => new ChatDelivery(member, new ChatEvent.Presence(room, pilot, true)))
+                    .Select(member => new ChatDelivery(member, OccupantPresence(room, pilot, true)))
             );
         }
         if (_pendingMessages.TryGetValue(connection, out var pending) && pending.Room == room)
@@ -351,7 +362,7 @@ public sealed class ChatWorld(long roomSeed = 0)
         bool visible = !ChatRules.Delayed(room) || _speakers.GetValueOrDefault(room)?.Contains(connection) == true;
         var events = members
             .Where(member => visible || member == connection)
-            .Select(member => new ChatDelivery(member, new ChatEvent.Presence(room, pilot, false)))
+            .Select(member => new ChatDelivery(member, OccupantPresence(room, pilot, false)))
             .ToArray();
         members.Remove(connection);
         _speakers.GetValueOrDefault(room)?.Remove(connection);
@@ -415,8 +426,16 @@ public sealed class ChatWorld(long roomSeed = 0)
             _pendingMessages[connection] = new(room, text, id, now);
             return [];
         }
-        _ = RequireMember(connection, room);
+        var sender = RequireMember(connection, room);
+        if (room.Kind == ChatRoomKind.Player && PlayerRole(room, sender) == ChatRoomRole.Visitor)
+        {
+            throw new InvalidDataException("You do not have voice in this channel.");
+        }
         CheckSendRate(connection, now);
+        if (room.Kind == ChatRoomKind.Player)
+        {
+            return [.. ReconcilePlayerOccupants(room), .. RefreshExpiredMute(room, sender), .. Broadcast(connection, room, text, id)];
+        }
         return Broadcast(connection, room, text, id);
     }
 
@@ -469,6 +488,13 @@ public sealed class ChatWorld(long roomSeed = 0)
     public IReadOnlyList<ChatDelivery> Invite(Guid connection, ChatRoom room, long target)
     {
         var pilot = RequireMember(connection, room);
+        if (
+            PlayerRoom(room) is { AllowInvites: false }
+            && PlayerAffiliation(room, pilot) is not (ChatRoomAffiliation.Owner or ChatRoomAffiliation.Admin)
+        )
+        {
+            throw new InvalidDataException("Only a channel operator may invite pilots to this channel.");
+        }
         if (!_sessions.Values.Any(p => p.Id == target && Eligible(p, room)))
         {
             throw new InvalidDataException("This pilot cannot be invited to that channel.");
@@ -551,6 +577,10 @@ public sealed class ChatWorld(long roomSeed = 0)
         {
             return help with { PublicOccupantCount = _members.GetValueOrDefault(room)?.Count ?? 0 };
         }
+        if (PlayerRoom(room) is { } settings)
+        {
+            return PlayerRoomInfo(settings);
+        }
         return _rooms.GetValueOrDefault(room)
             ?? new(
                 room,
@@ -562,6 +592,20 @@ public sealed class ChatWorld(long roomSeed = 0)
             );
     }
 
-    public IReadOnlyList<ChatRoomInfo> PublicRooms() =>
-        HelpChatChannels.Rooms.Concat(_rooms.Values.Where(r => r.Room.Kind == ChatRoomKind.Player)).ToArray();
+    public IReadOnlyList<ChatRoomInfo> PublicRooms(Guid? connection = null)
+    {
+        var pilot = connection is { } id ? ConnectedPilot(id) : null;
+        return HelpChatChannels
+            .Rooms.Concat(
+                _playerRooms
+                    .Values.Where(settings => pilot is null ? !settings.MembersOnly : AllowPlayerAccess(pilot, settings.Room))
+                    .Select(settings =>
+                        PlayerRoomInfo(settings) with
+                        {
+                            Affiliation = pilot is null ? null : PlayerAffiliation(settings.Room, pilot),
+                        }
+                    )
+            )
+            .ToArray();
+    }
 }

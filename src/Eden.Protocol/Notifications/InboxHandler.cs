@@ -8,6 +8,7 @@ using Eden.Protocol.Corporations;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Structures;
 
 namespace Eden.Protocol.Notifications;
 
@@ -59,6 +60,7 @@ internal sealed class InboxHandler(IPilotInbox inbox, IPilotInventory inventory)
         HashSet<long>? deliveredItems = null;
         bool decorationChanged = false;
         bool billsChanged = false;
+        bool corporationStructuresChanged = false;
         foreach (var notification in batch.Items)
         {
             if (notification.KillRight is { Right: var right })
@@ -86,6 +88,14 @@ internal sealed class InboxHandler(IPilotInbox inbox, IPilotInventory inventory)
             {
                 billsChanged = true;
             }
+            if (
+                notification.StructureOwnershipTransfer is { } transfer
+                && transfer.ActorId != pilot.PilotId
+                && (pilot.CorpId == transfer.PreviousCorporationId || pilot.CorpId == transfer.ReceivingCorporationId)
+            )
+            {
+                corporationStructuresChanged = true;
+            }
             // Earned and used events also invalidate the target's client cache. The inbox row belongs to the right owner.
             if (notification.ReceiverId == _pilot && !fetched && !notification.Processed && !notification.Deleted)
             {
@@ -109,6 +119,10 @@ internal sealed class InboxHandler(IPilotInbox inbox, IPilotInventory inventory)
         if (billsChanged)
         {
             context.Notifications.Add(new CorporationBillsChanged());
+        }
+        if (corporationStructuresChanged)
+        {
+            context.Notifications.Add(new StructureCorporationDirectoryChanged());
         }
         if (deliveredItems is { Count: > 0 })
         {
@@ -346,7 +360,11 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
         : notification.AllianceId is int alliance ? new InboxAllianceData(alliance, notification.AllianceMaintenanceBill?.DueAt)
         : notification.KillRight is { } killRight ? new InboxKillRightData(notification.Type, notification.SenderId, killRight.Right)
         : notification.StructureDelivery is { } delivery ? new InboxStructureDeliveryData(notification.SenderId, delivery)
+        : notification.StructureOwnershipTransfer is { } transfer ? new InboxStructureOwnershipTransferData(transfer)
+        : notification.StructureReinforcement is { } reinforcement ? new InboxStructureReinforcementData(reinforcement)
+        : notification.OrbitalCombat is { } orbital ? new InboxOrbitalCombatData(orbital)
         : notification.ExpertSystemTypeId is int typeId ? new InboxExpertSystemData(typeId)
+        : notification.Hypernet is { } hypernet ? new InboxHypernetData(hypernet)
         : notification.CorporationWar is { } war ? new InboxCorporationWarData(notification.Type, war, notification.Created)
         : notification.OfficeRentalBill is { } officeBill ? new InboxOfficeRentalBillData(officeBill)
         : notification.MedalAward is { } medal ? new InboxMedalAwardData(medal)
@@ -373,6 +391,20 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
                 ["data"] = Data(Notification),
             }
         );
+}
+
+internal sealed record InboxHypernetData(HypernetInboxContent Offer) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["type_id"] = Offer.TypeId,
+            ["raffle_id"] = Offer.OfferId,
+            ["ticket_price"] = Offer.TicketPrice,
+            ["ticket_count"] = Offer.TicketCount,
+            ["owner_id"] = Offer.OwnerId,
+            ["location_id"] = Offer.StationId,
+        };
 }
 
 internal sealed record InboxOfficeRentalBillData(OfficeRentalBillNotice Bill) : BlueModel
@@ -447,6 +479,53 @@ internal sealed record InboxAllianceData(int AllianceId, long? DueAt) : BlueMode
         }
         return fields;
     }
+}
+
+internal sealed record InboxStructureOwnershipTransferData(StructureOwnershipTransferContent Content) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["structureID"] = Content.StructureId,
+            ["structureTypeID"] = Content.StructureTypeId,
+            ["solarSystemID"] = Content.SystemId,
+            ["newOwnerCorpID"] = Content.ReceivingCorporationId,
+            ["oldOwnerCorpID"] = Content.PreviousCorporationId,
+            ["charID"] = Content.ActorId,
+            ["structureName"] = new BlueUnicode(Content.StructureName),
+        };
+}
+
+internal sealed record InboxStructureReinforcementData(StructureReinforcementNotice Content) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["numStructures"] = Content.Structures.Length,
+            ["allStructureInfo"] = Content
+                .Structures.Select(entry => (object?)new object?[] { entry.StructureId, new BlueUnicode(entry.Name), entry.TypeId })
+                .ToList(),
+            ["weekday"] = Content.Weekday,
+            ["hour"] = Content.Hour,
+            ["timestamp"] = Content.AppliesAt,
+        };
+}
+
+internal sealed record InboxOrbitalCombatData(OrbitalCombatNotificationContent Content) : BlueModel
+{
+    public override object ToBlue() =>
+        new Dictionary<string, object?>
+        {
+            ["planetID"] = Content.PlanetId,
+            ["planetTypeID"] = Content.PlanetTypeId,
+            ["typeID"] = Content.TypeId,
+            ["solarSystemID"] = Content.SystemId,
+            ["aggressorID"] = Content.AttackerId,
+            ["aggressorCorpID"] = Content.AttackerCorporationId,
+            ["aggressorAllianceID"] = Content.AttackerAllianceId,
+            ["shieldLevel"] = Content.ShieldLevel,
+            ["reinforceExitTime"] = Content.ReinforceExitTime,
+        };
 }
 
 internal sealed record InboxStructureDeliveryData(long SenderId, StructureDeliveryContent Content) : BlueModel

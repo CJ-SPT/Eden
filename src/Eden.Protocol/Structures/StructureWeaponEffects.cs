@@ -8,6 +8,11 @@ namespace Eden.Protocol.Structures;
 
 internal sealed record StructureBeam(long SourceId, StructureWeaponCycle Cycle, StructurePointDefensePulse? Pulse = null)
 {
+    private const int ArcingVortonGraphicMilliseconds = 10_000;
+    private bool ArcingVorton => Cycle.Effect == DogmaEffect.StructureArcingVorton;
+    internal long VisualEndsAt =>
+        ArcingVorton ? Cycle.StartedAt + ArcingVortonGraphicMilliseconds * TimeSpan.TicksPerMillisecond : Cycle.ReadyAt;
+
     // Targeted Standup capacitor and tackle effects use the Laser GUID in build 3662168.
     internal DestinyCommand Command(bool active) =>
         new DestinyCommand.TimedSpecialEffect(
@@ -19,8 +24,8 @@ internal sealed record StructureBeam(long SourceId, StructureWeaponCycle Cycle, 
             Cycle.Effect == DogmaEffect.StructurePointDefense ? "effects.PointDefense" : "effects.Laser",
             true,
             active,
-            active,
-            Cycle.DurationMilliseconds,
+            active && !ArcingVorton,
+            ArcingVorton ? ArcingVortonGraphicMilliseconds : Cycle.DurationMilliseconds,
             Cycle.StartedAt,
             Pulse is null
                 ? null

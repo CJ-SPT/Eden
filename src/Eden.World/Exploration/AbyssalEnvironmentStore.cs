@@ -24,13 +24,19 @@ internal static class AbyssalEnvironmentStore
         return run is null ? null : At(run, new(position.X, position.Y, position.Z));
     }
 
-    internal static AbyssalEnvironment At(SavedAbyssalRun run, SpacePosition position) =>
-        new(
+    internal static AbyssalRoomLayout RoomLayout(SavedAbyssalRun run, int room) =>
+        AbyssalRoomLayout.Read(run.ContentVersion, run.Tier, (AbyssalWeather)run.Weather, room, run.Seed);
+
+    internal static AbyssalEnvironment At(SavedAbyssalRun run, SpacePosition position)
+    {
+        int room = AbyssalContent.RoomAt(position);
+        var fields = AbyssalEnvironmentRules.Fields(RoomLayout(run, room), run.Seed, position);
+        return new(
             (AbyssalWeather)run.Weather,
             AbyssalEnvironmentRules.Penalty(run.Tier, run.Seed),
-            AbyssalEnvironmentRules.Fields(AbyssalContent.RoomAt(position), run.Seed, position)
-                & ~AbyssalContent.Disabled(run.DisabledFields, AbyssalContent.RoomAt(position))
+            fields & ~AbyssalContent.Disabled(run.DisabledFields, room)
         );
+    }
 
     internal static IReadOnlyDictionary<DogmaAttributeId, double> NpcAttributes(
         WorldAction world,

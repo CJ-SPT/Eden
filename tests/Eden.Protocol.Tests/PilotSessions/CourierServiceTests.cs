@@ -1,10 +1,12 @@
 using Eden.Gameplay.Contracts;
+using Eden.Gameplay.Inventory;
 using Eden.Protocol.Contracts;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Persistence;
 using Eden.Server;
+using Eden.World.Runtime;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.PilotSessions;
@@ -115,6 +117,93 @@ public sealed class CourierServiceTests
     }
 
     [Fact]
+    public async Task NativeCourierForwardingReturnsTheOriginalSealedPackageAndSettlesBothContracts()
+    {
+        using Fixture f = new(resident: true);
+        f.Select();
+        long original = Created(f.Owner.Call("CreateContract", [Request(f.Item)]));
+        long inner = Assert.IsType<long>(Fields(Reply(f.Hauler.Call("AcceptContract", [original, false])))["crateID"]);
+        var wrap = Fields(Reply(f.Hauler.Call("GetCourierContractFromItemID", [inner])));
+        var originalRow = Fields(Fields(Reply(f.Hauler.Call("GetContract", [wrap["contractID"]])))["contract"]);
+        var request = Request(inner);
+        var fields = Assert.IsType<Dictionary<string, object?>>(request.State);
+        fields["assignedToID"] = CourierTestData.Issuer;
+        fields["destinationID"] = originalRow["endStationID"];
+        fields["itemList"] = new List<object?>
+        {
+            new List<object?> { inner, 1L },
+        };
+
+        long cancelled = Created(f.Hauler.Call("CreateContract", [request]));
+        Assert.Null(Reply(f.Hauler.Call("GetCourierContractFromItemID", [inner])));
+        Assert.True(Assert.IsType<bool>(Reply(f.Hauler.Call("DeleteContract", [cancelled]))));
+        Assert.Equal(original, Fields(Reply(f.Hauler.Call("GetCourierContractFromItemID", [inner])))["contractID"]);
+
+        long forwarded = Created(f.Hauler.Call("CreateContract", [request]));
+        long outer = Assert.IsType<long>(Fields(Reply(f.Owner.Call("AcceptContract", [forwarded, false])))["crateID"]);
+        Assert.NotEqual(inner, outer);
+        Assert.IsType<PilotCallResult.Failure>(f.Hauler.Call("CompleteContract", [original, 4L]));
+        Assert.Empty(Assert.IsType<List<object?>>(Fields(Reply(f.Owner.Call("GetContract", [forwarded])))["items"]));
+        Assert.Equal(35, CourierTestData.Load(f.Db, outer, 1000001).Volume);
+        CourierTestData.Dock(f.Db, 1000001, ContractAssetTestData.RemoteStation);
+        f.Owner.Refresh();
+        Assert.Equal(true, Reply(f.Owner.Call("CompleteContract", [forwarded, 4L])));
+        Assert.Equal(original, Fields(Reply(f.Hauler.Call("GetCourierContractFromItemID", [inner])))["contractID"]);
+        Assert.Null(Reply(f.Owner.Call("GetCourierContractFromItemID", [outer])));
+        Assert.Equal(true, Reply(f.Hauler.Call("CompleteContract", [original, 4L])));
+
+        var live = LiveWorld.Find(f.Db.Path)!;
+        await live.FlushAsync();
+        live.Dispose();
+        using var reopened = ServerServices.Build(new(f.Db.Path), f.Clock);
+        var contracts = reopened.GetRequiredService<IPilotContracts>();
+        Assert.Equal(ContractStatus.Finished, contracts.Details(CourierTestData.Issuer, original).Contract.Status);
+        Assert.Equal(ContractStatus.Finished, contracts.Details(CourierTestData.Hauler, forwarded).Contract.Status);
+        var inventory = reopened.GetRequiredService<IPilotInventory>();
+        long item = Assert.Single(contracts.Details(CourierTestData.Issuer, original).Items).ItemId;
+        Assert.Contains(inventory.List(CourierTestData.Issuer, ContractAssetTestData.RemoteStation), i => i.Id == item && i.Quantity == 7);
+    }
+
+    [Fact]
+    public void NativeItemExchangesHandOffAnIntactWrapAndReturnItAtTheDestination()
+    {
+        using Fixture f = new(resident: true, prepare: db => BulkContractTestData.Skills(db, level: 1, advanced: false));
+        f.Select();
+        long original = Created(f.Owner.Call("CreateContract", [Request(f.Item)]));
+        long package = Assert.IsType<long>(Fields(Reply(f.Hauler.Call("AcceptContract", [original, false])))["crateID"]);
+        long outbound = Created(f.Hauler.Call("CreateContract", [Handoff(CourierTestData.Issuer, ContractAssetTestData.Station)]));
+        Assert.Null(Reply(f.Hauler.Call("GetCourierContractFromItemID", [package])));
+        Assert.NotNull(Reply(f.Owner.Call("AcceptContract", [outbound, false])));
+        var custody = Fields(Reply(f.Owner.Call("GetCourierContractFromItemID", [package])));
+        Assert.Equal(original, custody["contractID"]);
+        Assert.Equal(CourierTestData.Hauler, custody["acceptorID"]);
+        Assert.IsType<PilotCallResult.Failure>(f.Owner.Call("CompleteContract", [original, 4L]));
+
+        CourierTestData.Load(f.Db, package, 1000001);
+        var arrived = CourierTestData.Dock(f.Db, 1000001, ContractAssetTestData.RemoteStation);
+        f.Owner.Refresh();
+        f.Db.Services.GetRequiredService<IPilotInventory>()
+            .Move(CourierTestData.Issuer, [package], arrived.ShipId, arrived.DockedLocationId, (int)InventoryFlag.Hangar, null);
+        long inbound = Created(f.Owner.Call("CreateContract", [Handoff(CourierTestData.Hauler, ContractAssetTestData.RemoteStation)]));
+        Assert.NotNull(Reply(f.Hauler.Call("AcceptContract", [inbound, false])));
+        Assert.Equal(true, Reply(f.Hauler.Call("CompleteContract", [original, 4L])));
+
+        BlueNewObject Handoff(long receiver, long location)
+        {
+            var request = ContractServiceTests.Request(package);
+            var fields = Assert.IsType<Dictionary<string, object?>>(request.State);
+            fields["assignedToID"] = receiver;
+            fields["startStationID"] = location;
+            fields["price"] = 0;
+            fields["itemList"] = new List<object?>
+            {
+                new List<object?> { package, 1L },
+            };
+            return request;
+        }
+    }
+
+    [Fact]
     public void NativePackageBindingReturnsItsVolumeRowAndBreaksThroughTheBoundInventory()
     {
         using Fixture f = new();
@@ -195,10 +284,11 @@ public sealed class CourierServiceTests
         public Client Hauler { get; }
         public long Item { get; }
 
-        public Fixture()
+        public Fixture(bool resident = false, Action<TestWorld>? prepare = null)
         {
-            Db = new(clock: Clock);
+            Db = new(clock: Clock, liveWorld: resident);
             CourierTestData.Prepare(Db);
+            prepare?.Invoke(Db);
             Item = ContractAssetTestData.Stack(Db);
             Owner = new(Db, Clock, 1000001);
             Hauler = new(Db, Clock, 1000002);

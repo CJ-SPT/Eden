@@ -1,9 +1,13 @@
 using System.Text.Json;
 using Eden.Data.World.Corporations;
+using Eden.Data.World.Planetary;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Planetary;
 using Eden.World.Bookmarks;
 using Eden.World.Catalog;
+using Eden.World.Contracts;
 using Eden.World.FactionWarfare;
+using Eden.World.Planetary;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 
@@ -20,7 +24,13 @@ internal sealed partial class CorporationLeadershipStore
         {
             throw new InvalidDataException("Dock and transfer CEO to an eligible successor before leaving this corporation.");
         }
+        if (PilotContractStore.HasUnsettledCorporationContracts(world, corporation.Id))
+        {
+            throw new InvalidDataException("Settle your corporation's contracts before closing it.");
+        }
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        CorporationGoalStore.EndCorporationGoals(world, corporation.Id, now);
+        FreelanceProjectStore.CloseCorporation(world, corporation.Id, now);
         if (
             world is EconomyTransaction
             && world.Set<Eden.Data.World.Alliances.SavedAllianceMember>().Find(corporation.Id) is { } allianceMember
@@ -57,12 +67,21 @@ internal sealed partial class CorporationLeadershipStore
         {
             CorporationStorageStore.Notify(world, new(actorId, office.Snapshot(), true, []));
         }
+        foreach (
+            var orbital in world.Filter<SavedPlanetaryOffice>(row =>
+                row.CorporationId == corporation.Id && row.Stage != PlanetaryOfficeStage.Destroyed
+            )
+        )
+        {
+            PlanetaryOrbitStore.RetireOffice(world, orbital, now);
+        }
         foreach (var member in members)
         {
             int destination = CorporationMembershipStore.OriginalCorporation(world, catalog, member.Id);
             CorporationMembershipStore.Move(world, member, destination, now);
         }
         MilitiaOrganizationStore.OrganizationClosed(world, corporation.Id);
+        market.CancelPlayerCorporationOrders(world, catalog, corporation.Id, now);
         corporation.ClosedAt = now;
         corporation.DetailsJson = JsonSerializer.Serialize(after);
         world.SaveChanges();

@@ -69,7 +69,7 @@ internal sealed partial class PilotMissionStore
             .Entity;
     }
 
-    private static MissionPayment PayParagon(WorldAction world, Pilot pilot, SavedMission mission)
+    private static MissionPayment PayParagon(WorldAction world, Pilot pilot, SavedMission mission, long now)
     {
         const int issuer = CurrencyRewardRules.ParagonCorporation;
         var wallet =
@@ -77,6 +77,18 @@ internal sealed partial class PilotMissionStore
             ?? world.Add(new SavedLoyaltyBalance { PilotId = pilot.Id, IssuerCorporationId = issuer }).Entity;
         long before = wallet.Points;
         wallet.Points = CurrencyRewardRules.Credit(before, mission.LoyaltyPoints);
+        ProjectContributions.Record(
+            world,
+            new(
+                ProjectContributionKind.EarnEverMarks,
+                pilot.Id,
+                mission.LoyaltyPoints,
+                SolarSystemId: mission.SystemId,
+                TargetId: mission.Id,
+                TargetCorporationId: issuer
+            ),
+            now
+        );
         long? corporationPoints = null;
         if (world.Set<SavedCorporation>().Find(pilot.CorporationId) is { } playerCorporation)
         {

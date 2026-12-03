@@ -313,9 +313,31 @@ internal sealed partial class PilotJumpCloneStore(
 
     internal static void ResetActive(WorldAction world, long pilotId)
     {
-        world.RemoveRange(world.Filter<SavedJumpClone>(c => c.PilotId == pilotId && c.Active).ToArray());
+        if (world.Filter<SavedJumpClone>(c => c.PilotId == pilotId && c.Active).SingleOrDefault() is { } body)
+        {
+            var auroral = AuroralImplant(world, body.Id);
+            if (auroral is not null)
+            {
+                var replacement = world.Add(new SavedJumpClone { PilotId = pilotId }).Entity;
+                world.SaveChanges();
+                auroral.CloneId = replacement.Id;
+                world.SaveChanges();
+                world.Remove(body);
+                world.SaveChanges();
+                replacement.Active = true;
+            }
+            else
+            {
+                world.Remove(body);
+            }
+        }
         PilotBoosterStore.RemoveForCloneChange(world, pilotId, capsuleDestroyed: true);
     }
+
+    private static SavedPilotImplant? AuroralImplant(WorldAction world, long cloneId) =>
+        world
+            .Filter<SavedPilotImplant>(implant => implant.CloneId == cloneId && implant.TypeId == ImplantRules.AuroralType)
+            .SingleOrDefault();
 
     public JumpCloneTransfer Jump(long pilotId, long expectedShipId, long stationId, long cloneId, long quotedCents)
     {
@@ -359,12 +381,7 @@ internal sealed partial class PilotJumpCloneStore(
         var timer = world.Set<SavedJumpCloneTimer>().Find(pilotId);
         JumpCloneRules.CheckTimer(sameStation, timer?.Time, Skills(world, catalog, pilot, now), now);
         var payment = Pay(world, pilot, source, JumpClonePaymentKind.Activation, quotedCents, now);
-        var type =
-            (
-                catalog.FittingType(FleetDefinitions.CapsuleType) is { GroupId: FleetDefinitions.CapsuleGroup } replacement
-                    ? replacement
-                    : null
-            ) ?? throw new InvalidDataException("The catalog has no replacement capsule.");
+        var type = CapsuleCatalog.Preferred(world, catalog, pilotId);
         var previous = PilotFleetStore.Read(catalog, old);
         var capsule = world
             .Add(
@@ -409,6 +426,10 @@ internal sealed partial class PilotJumpCloneStore(
                 var outgoing =
                     world.Filter<SavedJumpClone>(c => c.PilotId == pilotId && c.Active).SingleOrDefault()
                     ?? world.Add(new SavedJumpClone { PilotId = pilotId }).Entity;
+                if (AuroralImplant(world, outgoing.Id) is { } auroral)
+                {
+                    auroral.CloneId = incoming.Id;
+                }
                 outgoing.Active = false;
                 outgoing.LocationId = sourceStationId;
                 PilotBoosterStore.RemoveForCloneChange(world, pilotId, capsuleDestroyed: false);

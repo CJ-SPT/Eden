@@ -859,7 +859,7 @@ internal sealed partial class CapsuleerHauler(
         var office =
             Work.CorporationSupply?.FactorySupply?.Planetary is { Phase: PlanetaryVisitPhase.Orbit } visit
             && Work.TargetId == Eden.Gameplay.Planetary.PlanetaryRules.OfficeId(visit.Production.PlanetId)
-                ? CapsuleerIndustry.PlanetaryOffice(world, catalog, visit.Production.PlanetId)
+                ? CapsuleerIndustry.PlanetaryOffice(world, catalog, visit.Production.PlanetId, Now)
                 : null;
         var refinery =
             Work.CorporationSupply?.FactorySupply?.Refinery is { Phase: RefineryVisitPhase.OnGrid } build

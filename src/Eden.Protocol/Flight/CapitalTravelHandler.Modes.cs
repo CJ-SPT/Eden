@@ -4,14 +4,15 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Flight;
 
 internal sealed partial class CapitalTravelHandler
 {
-    private sealed record BastionRepeat(CapitalModeCycle Cycle, long Repeats, bool Stopping = false);
+    private sealed record ModeRepeat(CapitalModeCycle Cycle, long Repeats, bool Stopping = false);
 
-    private BastionRepeat? _bastionRepeat;
+    private ModeRepeat? _modeRepeat;
 
     // Pinned godma effects 6581, 6582 and 6658.
     internal static DogmaEffect? ModeEffect(string name) =>
@@ -21,7 +22,9 @@ internal sealed partial class CapitalTravelHandler
             "moduleBonusTriageModule" => DogmaEffect.CapitalTriage,
             "moduleBonusBastionModule" => DogmaEffect.Bastion,
             "industrialCoreEffect2" => DogmaEffect.CapitalIndustrialCore,
+            "industrialCompactCoreEffect2" => DogmaEffect.CompactIndustrialCore,
             "cloneJumpAccepting" => DogmaEffect.CloneJumpAccepting,
+            "cloneRespawnBay" => DogmaEffect.CloneRespawnBay,
             _ => null,
         };
 
@@ -29,9 +32,9 @@ internal sealed partial class CapitalTravelHandler
     {
         if (method == "Deactivate" && args is [long item, _])
         {
-            if (effect == DogmaEffect.Bastion)
+            if (Repeats(effect))
             {
-                CancelBastionRepeat(context.Pilot, item);
+                CancelModeRepeat(context.Pilot, item);
             }
             // Deactivation prevents the next activation. The paid cycle ends at its deadline.
             return PilotCallResult.None;
@@ -50,9 +53,9 @@ internal sealed partial class CapitalTravelHandler
         try
         {
             var cycle = StartMode(context, module, effect);
-            if (effect == DogmaEffect.Bastion)
+            if (Repeats(effect))
             {
-                _bastionRepeat = repeat > 0 ? new(cycle, repeat) : null;
+                _modeRepeat = repeat > 0 ? new(cycle, repeat) : null;
             }
             Advance(context);
             return PilotCallResult.None;
@@ -81,7 +84,7 @@ internal sealed partial class CapitalTravelHandler
             propulsion?.ClearStoppedCycle(context);
             flight.StopForBastion();
         }
-        else
+        else if (effect != DogmaEffect.CloneRespawnBay)
         {
             flight.StopForCapitalModule();
         }
@@ -104,14 +107,29 @@ internal sealed partial class CapitalTravelHandler
         }
     }
 
-    private CapitalModeCycle? RepeatBastion(PilotCallContext context, CapitalModeCycle? mode)
+    private static bool Repeats(DogmaEffect effect) => effect is DogmaEffect.Bastion or DogmaEffect.CloneRespawnBay;
+
+    private void AdvanceRecloners(PilotCallContext context, long pilotId)
     {
-        if (_bastionRepeat is not { } pending || mode == pending.Cycle)
+        IReadOnlyList<FleetRecloner> current = pilotId == 0 || context.Pilot.Identity.Fleet is null ? [] : travel.FleetRecloners(pilotId);
+        if (!_lastRecloners.SequenceEqual(current))
+        {
+            if (context.Selected)
+            {
+                context.Notifications.Add(new FleetReclonersChanged(current));
+            }
+            _lastRecloners = current;
+        }
+    }
+
+    private CapitalModeCycle? RepeatMode(PilotCallContext context, CapitalModeCycle? mode)
+    {
+        if (_modeRepeat is not { } pending || mode == pending.Cycle)
         {
             return null;
         }
         var cycle = pending.Cycle;
-        _bastionRepeat = null;
+        _modeRepeat = null;
         if (
             pending.Stopping
             || mode is not null
@@ -129,7 +147,7 @@ internal sealed partial class CapitalTravelHandler
             var next = StartMode(context, cycle.ModuleId, cycle.Effect);
             if (pending.Repeats > 1)
             {
-                _bastionRepeat = new(next, pending.Repeats - 1);
+                _modeRepeat = new(next, pending.Repeats - 1);
             }
             return next;
         }
@@ -139,16 +157,16 @@ internal sealed partial class CapitalTravelHandler
         }
     }
 
-    private void CancelBastionRepeat(DockedPilot pilot, long module)
+    private void CancelModeRepeat(DockedPilot pilot, long module)
     {
         if (
-            _bastionRepeat is { Cycle: var cycle } pending
+            _modeRepeat is { Cycle: var cycle } pending
             && cycle.PilotId == pilot.PilotId
             && cycle.ShipId == pilot.ShipId
             && cycle.ModuleId == module
         )
         {
-            _bastionRepeat = pending with { Stopping = true };
+            _modeRepeat = pending with { Stopping = true };
         }
     }
 
@@ -160,7 +178,29 @@ internal sealed partial class CapitalTravelHandler
             null,
             mode.Effect,
             mode.StartedAt,
-            CapitalModeRules.DurationMilliseconds(mode.Effect),
-            _bastionRepeat is { } pending && pending.Cycle == mode ? pending.Repeats : 0
+            CapitalModeRules.DurationMilliseconds(mode.TypeId),
+            _modeRepeat is { } pending && pending.Cycle == mode ? pending.Repeats : 0
+        );
+}
+
+internal sealed record FleetReclonersChanged(IReadOnlyList<FleetRecloner> Recloners) : PilotNotification("OnFleetRespawnPointsUpdate")
+{
+    public override object?[] Arguments =>
+        [new BlueList<FleetReclonerReply>(Recloners.Select(recloner => new FleetReclonerReply(recloner)).ToArray())];
+}
+
+internal sealed record FleetReclonerReply(FleetRecloner Recloner) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueInstance(
+            "util.KeyVal",
+            new Dictionary<string, object?>
+            {
+                ["solarsystemID"] = Recloner.SystemId,
+                ["extraClientState"] = new BlueInstance(
+                    "util.KeyVal",
+                    new Dictionary<string, object?> { ["characterID"] = Recloner.PilotId }
+                ),
+            }
         );
 }

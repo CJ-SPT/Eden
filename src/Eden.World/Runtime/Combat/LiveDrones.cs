@@ -276,7 +276,7 @@ internal sealed partial class LiveCombatRuntime
             if (
                 npc is not null
                 && (
-                    npc.RequiresMissionDamageSettlement
+                    npc.RequiresEncounterDamageSettlement
                     || NpcPopulationRules.IsMining(npc.Role)
                     || npc.Role is NpcRole.Concord or NpcRole.Sentry or NpcRole.MilitiaHub or NpcRole.MilitiaObjective
                 )
@@ -331,7 +331,7 @@ internal sealed partial class LiveCombatRuntime
             if (playerShip is not null)
             {
                 // The resident health transaction records the per-type armor damage for the next hardener cycle.
-                if (owner.Economy.ReactiveHardener(playerShip.ShipId) is not null)
+                if (owner.Economy.ReactiveHardener(playerShip.ShipId) is not null || owner.Economy.TracksProjectDamage(pilotId, now))
                 {
                     return Settle();
                 }
@@ -397,7 +397,7 @@ internal sealed partial class LiveCombatRuntime
         }
         foreach (var target in targets.Values)
         {
-            Hostility(target, ship.ShipId, now);
+            Hostility(target, ship, now);
             SetNpc(RepairNpc(target, now));
             _dirtyNpcs.Add(target.Id);
         }
@@ -492,7 +492,15 @@ internal sealed partial class LiveCombatRuntime
             return true;
         }
         var contact = Eden.Gameplay.Flight.FighterMobilityRules.Apply(drone.Contact, now);
-        var weapon = DroneNpcCombat.Weapon(attributes);
+        var spool = NpcDirectWeaponRules.Disintegrator(
+            attributes,
+            aggression.SustainedCycles,
+            aggression.LastTargetId,
+            contact.Id,
+            aggression.ReadyAt,
+            now
+        );
+        var weapon = DroneNpcCombat.Weapon(attributes, spool.Multiplier);
         if (!double.IsFinite(weapon.CycleMilliseconds) || weapon.CycleMilliseconds <= 0)
         {
             throw new InvalidDataException("Invalid NPC weapon cycle attributes.");
@@ -524,6 +532,7 @@ internal sealed partial class LiveCombatRuntime
             ReadyAt = checked(now + (long)Math.Ceiling(weapon.CycleMilliseconds * TimeSpan.TicksPerMillisecond)),
             LastShotAt = now,
             LastTargetId = contact.Id,
+            SustainedCycles = spool.Cycles,
         };
         _dirtyAggressions.Add(npc.Id);
         owner.ObjectsChanged();

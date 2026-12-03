@@ -326,14 +326,29 @@ internal sealed class PilotCallRouter(
                 or "entity"
                 or "corpStationMgr"
                 or "officeManager"
+                or "structure"
                 or "reprocessingSvc"
                 or "repairSvc"
                 or "charMgr"
                 or "agentMgr"
                 or "planetMgr"
                 or "planetOrbitalRegistryBroker"
+                or "posMgr"
         )
         {
+            if (
+                service == "structure"
+                && method is "MachoResolveObject" or "MachoBindObject"
+                && (
+                    args.Length != (method == "MachoResolveObject" ? 1 : 2)
+                    || context.ControlledStructureId is not long controlled
+                    || !Equals(args[0], controlled)
+                    || keywords is { Count: > 0 }
+                )
+            )
+            {
+                return new PilotCallResult.Failure("Bind the structure you currently control.");
+            }
             if (
                 service is "planetMgr" or "planetOrbitalRegistryBroker"
                 && method is "MachoResolveObject" or "MachoBindObject"
@@ -510,7 +525,7 @@ internal sealed class PilotCallRouter(
                     return PilotCallResult.Unsupported;
                 }
                 if (
-                    service is "beyonce" or "entity"
+                    service is "beyonce" or "entity" or "posMgr"
                     && (context.Pilot.Position is null && !context.Pilot.InStructure || !Equals(args[0], (long)context.Pilot.SystemId))
                 )
                 {

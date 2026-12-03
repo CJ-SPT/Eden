@@ -144,6 +144,7 @@ public sealed record StructureContact(
     public StructureBattle? Battle { get; init; }
     public Combat.HullDamage? DamageFractions { get; init; }
     public StructureDeploymentTimer? DeploymentTimer { get; init; }
+    public MetenoxContact? Metenox { get; init; }
     public long? TimerEnd => Battle?.RepairAt ?? StateEndsAt;
     public long? TimerPausedAt => Battle is { PausedUntil: > 0 } b ? b.PausedUntil - StructureCombatRules.DamageWindow : null;
 }
@@ -173,6 +174,8 @@ public sealed record StructureSnapshot(
 {
     public IReadOnlyList<StructureModule> Equipment { get; init; } = [];
     public double? Capacitor { get; init; }
+    public long AccessProfileId { get; init; } = CorporationId;
+    public StructureReinforcementSchedule? PendingReinforcement { get; init; }
     public double ElectronicCostMultiplier { get; init; } = 1;
     public double EngineeringCostMultiplier { get; init; } = 1;
     public StructureFittingState? Fitting { get; init; }
@@ -195,7 +198,10 @@ public sealed record StructureDeployment(
     int ReinforceWeekday = 0,
     int ReinforceHour = StructureRules.DefaultReinforceHour,
     int? DestinationSystemId = null
-);
+)
+{
+    public long? AccessProfileId { get; init; }
+}
 
 public sealed record StructureResult(StructureSnapshot Structure, IReadOnlyList<Inventory.InventoryChange> Changes);
 
@@ -205,6 +211,7 @@ public sealed record StructureDeploymentTimer(long StartedAt, long EndsAt);
 
 public interface IPilotStructures
 {
+    bool CanManage(long pilotId, long structureId);
     bool CanControl(long pilotId, long structureId);
     StructureSnapshot AuthorizeControl(long pilotId, long structureId);
     IReadOnlyList<StructureSnapshot> List(long pilotId, int? systemId = null);
@@ -215,6 +222,7 @@ public interface IPilotStructures
     StructureResult Describe(long pilotId, long structureId, string description);
     StructureResult SetAccess(long pilotId, long structureId, bool publicAccess, IReadOnlyList<StructureAccess> members);
     bool HasService(long pilotId, long structureId, StructureService service);
+    IReadOnlyList<StructureService> AvailableServices(long pilotId, long structureId);
     IReadOnlyList<Inventory.InventoryItem> Inventory(long pilotId, long structureId);
     StructureResult InstallCore(long pilotId, long structureId, long itemId);
     StructureResult FitService(long pilotId, long structureId, long itemId, int slot);
@@ -222,8 +230,13 @@ public interface IPilotStructures
     StructureResult SetServiceOnline(long pilotId, long structureId, long moduleId, bool online);
     StructureResult RemoveService(long pilotId, long structureId, long moduleId);
     StructureResult DepositFuel(long pilotId, long structureId, long itemId, int? quantity = null);
+    IReadOnlyList<Eden.Gameplay.Inventory.InventoryChange> JettisonFuel(StructureControlToken control, IReadOnlyList<long> itemIds);
     StructureResult Unanchor(long pilotId, long structureId, bool cancel = false);
-    StructureResult Recover(long pilotId, long structureId);
+    StructureResult Recover(
+        long pilotId,
+        long structureId,
+        Inventory.InventoryFlag destination = Eden.Gameplay.Inventory.InventoryFlag.Cargo
+    );
     StructureResult Withdraw(long pilotId, long structureId, long itemId, int quantity, bool toCargo);
     void Advance();
 }

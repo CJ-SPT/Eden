@@ -94,7 +94,7 @@ internal sealed class MarketHandler(
 
     private BlueList<MarketOrderRow> Buy(
         PilotCallContext context,
-        int station,
+        long station,
         IReadOnlyList<MarketPurchase> purchases,
         bool corporation,
         bool multiBuy = false,
@@ -173,8 +173,8 @@ internal sealed class MarketHandler(
                 case "GetCharEscrow" when args.Length == 0:
                     var escrow = personal.Escrow(context.Pilot.PilotId);
                     return new EscrowInfo(Isk(escrow.IskCents), Isk(escrow.ItemsValueCents));
-                case "GetCorporationOrders":
-                    return Rows(personal.CorporationOrders(context.Pilot.PilotId));
+                case "GetCorporationOrders" when args.Length == 0:
+                    return new CorporationMarketOrderRows(personal.CorporationOrders(context.Pilot.PilotId));
                 case "CancelCharOrder" when args is [long cancelId, long cancelRegion]:
                     personal.Cancel(context.Pilot.PilotId, cancelId, checked((int)cancelRegion));
                     monitor.Advance(context);
@@ -199,7 +199,7 @@ internal sealed class MarketHandler(
                             modifyId,
                             MarketRequestWire.Price(newPrice),
                             bid,
-                            checked((int)modifyStation),
+                            modifyStation,
                             checked((int)modifySystem),
                             MarketRequestWire.Price(oldPrice),
                             checked((int)remaining),
@@ -233,8 +233,21 @@ internal sealed class MarketHandler(
                     );
                 // The pinned corporation-wallet checkbox returns Python int 0/1;
                 // windows without that checkbox send a Python bool instead.
-                case "PlaceMultiSellOrder" when args is [List<object?> listedItems, false or 0L, long sellDays, _] && sellDays > 0:
-                    personal.PlaceSell(context.Pilot.PilotId, listedItems.Select(MarketRequestWire.Sale).ToArray(), checked((int)sellDays));
+                case "PlaceMultiSellOrder"
+                    when args is [List<object?> listedItems, var corporationSale, long sellDays, var sellQuote]
+                        && sellDays > 0
+                        && corporationSale is (false or 0L or true or 1L):
+                    var listedSales = listedItems.Select(MarketRequestWire.Sale).ToArray();
+                    decimal? sellBrokerRate = MarketRequestWire.BrokerRate(listedSales.FirstOrDefault()?.StationId ?? 0, sellQuote);
+                    int sellDuration = checked((int)sellDays);
+                    if (corporationSale is true or 1L)
+                    {
+                        corporationMarket.PlaceCorporationSell(context.Pilot.PilotId, listedSales, sellDuration, sellBrokerRate);
+                    }
+                    else
+                    {
+                        personal.PlaceSell(context.Pilot.PilotId, listedSales, sellDuration, sellBrokerRate);
+                    }
                     monitor.Advance(context);
                     return true;
                 case "PlaceBuyOrder"
@@ -247,23 +260,29 @@ internal sealed class MarketHandler(
                             long buyRange,
                             long minimumVolume,
                             long buyDays,
-                            false
-                            or 0L,
-                            _,
+                            var corporationOrder,
+                            var buyQuote,
                         ]
-                        && buyDays > 0:
-                    personal.PlaceBuy(
-                        context.Pilot.PilotId,
-                        new(
-                            checked((int)listedStation),
-                            checked((int)listedType),
-                            MarketRequestWire.Price(listedPrice),
-                            checked((int)listedQuantity),
-                            checked((int)buyDays),
-                            checked((int)minimumVolume),
-                            checked((int)buyRange)
-                        )
+                        && buyDays > 0
+                        && corporationOrder is (false or 0L or true or 1L):
+                    PersonalMarketBuy request = new(
+                        listedStation,
+                        checked((int)listedType),
+                        MarketRequestWire.Price(listedPrice),
+                        checked((int)listedQuantity),
+                        checked((int)buyDays),
+                        checked((int)minimumVolume),
+                        checked((int)buyRange),
+                        MarketRequestWire.BrokerRate(listedStation, buyQuote)
                     );
+                    if (corporationOrder is true or 1L)
+                    {
+                        corporationMarket.PlaceCorporationBuy(context.Pilot.PilotId, request);
+                    }
+                    else
+                    {
+                        personal.PlaceBuy(context.Pilot.PilotId, request);
+                    }
                     monitor.Advance(context);
                     return PilotCallResult.None;
                 case "PlaceMultiSellOrder" when args is [List<object?> entries, false or 0L, 0L, _]:
@@ -278,19 +297,36 @@ internal sealed class MarketHandler(
                     );
                     Changed(context, sale.Result, funding: (sale.CorporationId, sale.WalletDivisionKey));
                     return true;
-                case "PlacePlexSellOrder" when args is [var entry, false or 0L, long plexDays, _] && plexDays >= 0:
+                case "PlacePlexSellOrder"
+                    when args is [var entry, false or 0L or true or 1L, long plexDays, var plexQuote] && plexDays >= 0:
                     var plexSale = MarketRequestWire.Sale(entry);
                     if (plexSale.TypeId != MarketDefinitions.PlexTypeId)
                     {
                         throw new InvalidDataException("Choose a PLEX stack for this market order.");
                     }
-                    if (plexDays == 0)
+                    decimal? plexBrokerRate = plexDays > 0 ? MarketRequestWire.BrokerRate(plexSale.StationId, plexQuote) : null;
+                    if (args[1] is true or 1L && plexDays == 0)
+                    {
+                        corporateWallet.Enter(context);
+                        var plexCorporationSale = corporationMarket.SellForCorporation(context.Pilot.PilotId, [plexSale]);
+                        Changed(
+                            context,
+                            plexCorporationSale.Result,
+                            funding: (plexCorporationSale.CorporationId, plexCorporationSale.WalletDivisionKey)
+                        );
+                    }
+                    else if (args[1] is true or 1L)
+                    {
+                        corporationMarket.PlaceCorporationSell(context.Pilot.PilotId, [plexSale], checked((int)plexDays), plexBrokerRate);
+                        monitor.Advance(context);
+                    }
+                    else if (plexDays == 0)
                     {
                         Changed(context, market.Sell(context.Pilot.PilotId, [plexSale]));
                     }
                     else
                     {
-                        personal.PlaceSell(context.Pilot.PilotId, [plexSale], checked((int)plexDays));
+                        personal.PlaceSell(context.Pilot.PilotId, [plexSale], checked((int)plexDays), plexBrokerRate);
                         monitor.Advance(context);
                     }
                     return true;
@@ -313,7 +349,7 @@ internal sealed class MarketHandler(
                     // Only resting bids enforce a minimum fill. The immediate request still validates its submitted minimum.
                     Buy(
                         context,
-                        checked((int)station),
+                        station,
                         [new(checked((int)buyType), MarketRequestWire.Price(price), checked((int)quantity))],
                         useCorp is true or 1L,
                         range: checked((int)immediateRange)
@@ -321,7 +357,7 @@ internal sealed class MarketHandler(
                     return PilotCallResult.None;
                 case "BuyMultipleItems" when args is [long destination, List<object?> entries, false or 0L or true or 1L]:
                     var purchases = entries.Select(MarketRequestWire.Purchase).ToArray();
-                    return Buy(context, checked((int)destination), purchases, args[2] is true or 1L, multiBuy: true);
+                    return Buy(context, destination, purchases, args[2] is true or 1L, multiBuy: true);
                 case "CharGetTransactions" when args is [null or long]:
                     return new BlueList<MarketTransactionReply>(
                         market
@@ -353,12 +389,19 @@ internal sealed class MarketHandler(
                 case "ModifyCharOrder":
                 case "ModifyPlexCharOrder":
                 case "CancelCharOrder":
-                    return new PilotCallResult.Failure("Choose a supported personal market order.", ShowInformationDialog: true);
+                    return new PilotCallResult.Failure("Choose a supported market order.", ShowInformationDialog: true);
                 case "GetPlexOldPriceHistory" or "GetPlexNewPriceHistory":
                     return new PilotCallResult.Failure("PLEX price history does not accept arguments.");
                 default:
                     return PilotCallResult.Unsupported;
             }
+        }
+        catch (MarketBrokerQuoteChanged error)
+        {
+            return new PilotCallResult.NamedFailure(
+                "MktBrokersFeeUnexpected2",
+                new MarketBrokerQuoteError(error.ActualRate, error.ExpectedRate)
+            );
         }
         catch (InvalidDataException error)
         {

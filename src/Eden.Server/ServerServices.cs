@@ -71,7 +71,8 @@ internal static class ServerServices
                     inventoryEvents: provider.GetRequiredService<Eden.Gameplay.Flight.ICapitalInventoryEvents>(),
                     bountyPayoutEvents: provider.GetRequiredService<Eden.Gameplay.Combat.IBountyPayoutEvents>(),
                     jumpCloneLossEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IJumpCloneLossEvents>(),
-                    homeStationMoveEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IHomeStationMoveEvents>()
+                    homeStationMoveEvents: provider.GetRequiredService<Eden.Gameplay.Characters.IHomeStationMoveEvents>(),
+                    combatPresence: provider.GetRequiredService<Eden.Gameplay.Combat.IPilotCombatPresence>()
                 )
             );
         }

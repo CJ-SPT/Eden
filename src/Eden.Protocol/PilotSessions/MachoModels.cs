@@ -62,6 +62,8 @@ internal sealed record AccountSessionState(
             ["userid"] = AccountId,
             ["role"] = Roles,
             ["languageID"] = LanguageId,
+            // Local accounts have no billing or IP-derived country. The HyperNet client needs a nonempty session value.
+            ["countryCode"] = "ZZ",
             ["userType"] = 1,
         };
 }

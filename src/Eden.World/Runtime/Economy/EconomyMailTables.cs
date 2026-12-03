@@ -55,6 +55,7 @@ internal sealed record EconomySavedMailingList(
     string Name,
     MailingListAccess DefaultAccess,
     MailingListRole DefaultRole,
+    long MailCostIsk,
     bool Deleted,
     string? WelcomeTitle,
     string? WelcomeBody
@@ -312,6 +313,7 @@ internal sealed partial class ResidentEconomy
                         row.Name,
                         row.DefaultAccess,
                         row.DefaultRole,
+                        row.MailCostIsk,
                         row.Deleted,
                         row.WelcomeTitle,
                         row.WelcomeBody
@@ -324,12 +326,13 @@ internal sealed partial class ResidentEconomy
                     Name = state.Name,
                     DefaultAccess = state.DefaultAccess,
                     DefaultRole = state.DefaultRole,
+                    MailCostIsk = state.MailCostIsk,
                     Deleted = state.Deleted,
                     WelcomeTitle = state.WelcomeTitle,
                     WelcomeBody = state.WelcomeBody,
                 },
                 ProjectSavedMailingList,
-                "Id,OwnerId,Key,Name,DefaultAccess,DefaultRole,Deleted,WelcomeTitle," + "WelcomeBody",
+                "Id,OwnerId,Key,Name,DefaultAccess,DefaultRole,MailCostIsk,Deleted,WelcomeTitle,WelcomeBody",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -338,9 +341,10 @@ internal sealed partial class ResidentEconomy
                         reader.GetString(4),
                         (MailingListAccess)reader.GetInt32(5),
                         (MailingListRole)reader.GetInt32(6),
-                        reader.GetBoolean(7),
-                        reader.IsDBNull(8) ? null : reader.GetString(8),
-                        reader.IsDBNull(9) ? null : reader.GetString(9)
+                        reader.GetInt64(7),
+                        reader.GetBoolean(8),
+                        reader.IsDBNull(9) ? null : reader.GetString(9),
+                        reader.IsDBNull(10) ? null : reader.GetString(10)
                     ),
                 state => new(state.Id),
                 indexes: [new("Key", row => row.Key), new("OwnerId", row => row.OwnerId)],
@@ -636,17 +640,19 @@ internal sealed partial class ResidentEconomy
             world.Database.ExecuteSql(
                 $"""
                 INSERT INTO WorldMailingList(
-                        Id,OwnerId,"Key",Name,DefaultAccess,DefaultRole,Deleted,
+                        Id,OwnerId,"Key",Name,DefaultAccess,DefaultRole,MailCostIsk,Deleted,
                         WelcomeTitle,WelcomeBody
                 )
                 SELECT
                         json_extract(value,'$.Id'),json_extract(value,'$.OwnerId'),json_extract(value,'$.Key'),
                         json_extract(value,'$.Name'),json_extract(value,'$.DefaultAccess'),json_extract(value,'$.DefaultRole'),
-                        json_extract(value,'$.Deleted'),json_extract(value,'$.WelcomeTitle'),json_extract(value,'$.WelcomeBody')
+                        json_extract(value,'$.MailCostIsk'),json_extract(value,'$.Deleted'),
+                        json_extract(value,'$.WelcomeTitle'),json_extract(value,'$.WelcomeBody')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET
                         OwnerId=excluded.OwnerId,"Key"=excluded."Key",Name=excluded.Name,
-                        DefaultAccess=excluded.DefaultAccess,DefaultRole=excluded.DefaultRole,Deleted=excluded.Deleted,
+                        DefaultAccess=excluded.DefaultAccess,DefaultRole=excluded.DefaultRole,
+                        MailCostIsk=excluded.MailCostIsk,Deleted=excluded.Deleted,
                         WelcomeTitle=excluded.WelcomeTitle,WelcomeBody=excluded.WelcomeBody
                 """
             );

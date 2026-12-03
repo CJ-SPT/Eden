@@ -35,7 +35,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Eden.World.Mining;
 
 [Injectable]
-internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvider clock) : IPilotMining
+internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvider clock, MiningPollutionStore hazards) : IPilotMining
 {
     private sealed record ValidatedMining(
         Pilot Pilot,
@@ -138,6 +138,7 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
         var ore = catalog.FittingType(asteroid.TypeId);
         var moduleAttributes = catalog.FittingAttributes(module.TypeId);
         var family = MiningDefinitions.Family(module.GroupId, moduleAttributes);
+        bool phased = PhasedMiningRules.IsAsteroid(asteroid.TypeId);
         bool missionDeposit = MissionMiningRules.IsDeposit(asteroid.Id);
         if (missionDeposit)
         {
@@ -148,13 +149,14 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
                 ? ore?.CategoryId == MiningDefinitions.GasCloudCategory
                     && ore.GroupId == MiningDefinitions.GasCloudGroup
                     && (missionDeposit || MiningSiteCatalog.SupportsGas(ore.Id))
-                : ore?.CategoryId == AsteroidDefinitions.Category
-                    && (
-                        family == MiningFamily.Ice
-                            ? ore.GroupId == MiningDefinitions.IceGroup
-                                && PilotInventoryStore.Volume(catalog, ore.Id) == MiningDefinitions.IceBlockVolume
-                            : MiningDefinitions.MatchesOre(ore.GroupId, moduleAttributes)
-                    );
+            : phased ? family == MiningFamily.Ore
+            : ore?.CategoryId == AsteroidDefinitions.Category
+                && (
+                    family == MiningFamily.Ice
+                        ? ore.GroupId == MiningDefinitions.IceGroup
+                            && PilotInventoryStore.Volume(catalog, ore.Id) == MiningDefinitions.IceBlockVolume
+                        : MiningDefinitions.MatchesOre(ore.GroupId, moduleAttributes)
+                );
         if (!compatible)
         {
             throw new InvalidDataException("The mining module does not match this resource.");
@@ -201,7 +203,7 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
             module.TypeId,
             range,
             attributes.GetValueOrDefault(DogmaAttributeId.Duration),
-            attributes.GetValueOrDefault(DogmaAttributeId.MiningAmount),
+            attributes.GetValueOrDefault(DogmaAttributeId.MiningAmount) * (phased ? PhasedMiningRules.UnanchoredYield : 1),
             attributes.GetValueOrDefault(DogmaAttributeId.CapacitorNeed),
             missionDeposit || family == MiningFamily.Gas ? 0 : attributes.GetValueOrDefault(DogmaAttributeId.MiningCriticalChance),
             family == MiningFamily.Gas ? 0 : attributes.GetValueOrDefault(DogmaAttributeId.MiningCriticalBonusYield),
@@ -336,7 +338,8 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
             moduleId,
             asteroidId,
             collection,
-            clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()
+            clock.GetUtcNow().UtcDateTime.ToFileTimeUtc(),
+            hazards
         );
         transaction.Commit();
         return result;
@@ -376,7 +379,8 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
         }
         var hold = OreHold(catalog, pilot.ActiveShip.TypeId, laser.Family);
         double capacity = ShipHoldRules.Capacity((int)hold, attributes);
-        double oreVolume = PilotInventoryStore.Volume(catalog, asteroid.TypeId);
+        int product = PhasedMiningRules.HarvestedType(asteroid.TypeId);
+        double oreVolume = PilotInventoryStore.Volume(catalog, product);
         if (!(oreVolume > 0))
         {
             throw new InvalidDataException("Invalid ore volume.");
@@ -409,7 +413,7 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
                 pilotId,
                 pilot.ActiveShipId,
                 (int)hold,
-                asteroid.TypeId,
+                product,
                 checked(extracted + bonus)
             );
         }
@@ -428,7 +432,7 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
                 now
             );
             // Use the pinned reference quote, never player orders or the testing market price.
-            var quote = MarketSnapshotCatalog.Quotes.GetValueOrDefault(asteroid.TypeId);
+            var quote = MarketSnapshotCatalog.Quotes.GetValueOrDefault(product);
             decimal value = quote is null ? 0 : MarketValuationRules.EstimateIsk(quote.BuyCents, quote.SellCents) ?? 0;
             long points = ActivitySkillPointRewards.FromValue(
                 value,
@@ -465,7 +469,7 @@ internal sealed partial class PilotMiningStore(WorldDatabase database, TimeProvi
         }
         return new(
             change,
-            asteroid.TypeId,
+            product,
             extracted,
             bonus,
             collected.Residue,

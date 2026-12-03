@@ -76,6 +76,7 @@ public enum InventoryFlag
     AmmoHold = 143,
     CommandCenterHold = 148,
     PlanetaryCommoditiesHold = 149,
+    SpecializedMaterialBay = 151,
     QuafeBay = 154,
     FleetHangar = 155,
     HiddenModifiers = 156,
@@ -91,6 +92,7 @@ public enum InventoryFlag
     AsteroidHold = 182,
     MobileDepotHold = 183,
     InfrastructureHold = 185,
+    MoonMaterialBay = 186,
     ExpeditionHold = 188,
 }
 
@@ -113,9 +115,14 @@ public enum DogmaEffect
     AnchorLift = 650,
     CynosuralGeneration = 2857,
     CloneJumpAccepting = 2858,
+    CloneRespawnBay = 8093,
+    NetworkedSensorArray = 6567,
+    IntegratedSensorArray = 12597,
+    MassEntangler = 7142,
     FighterTackle = 6464,
     FighterBombLaunch = 6485,
     CapitalIndustrialCore = 4575,
+    CompactIndustrialCore = 8119,
     IndustrialInvulnerability = 6719,
     IndustrialItemCompression = 8364,
     CapitalTriage = 6581,
@@ -177,6 +184,7 @@ public enum DogmaEffect
     BehaviorTrackingDisrupt = 6747,
     BehaviorPaint = 6754,
     BehaviorDamp = 6755,
+    BehaviorNeutralizer = 6756,
     BehaviorEcm = 6757,
     PlayerEcm = 6470,
     SensorDampener = 6422,
@@ -205,6 +213,7 @@ public enum DogmaEffect
     AncillaryRemoteArmorRepair = 6651,
     AncillaryRemoteShieldBoost = 6652,
     MutadaptiveRemoteArmorRepair = 7166,
+    EmergencyHullEnergizer = 6484,
     AssaultDamageControl = 7012,
     EnergyNeutralizer = 6187,
     StructureEnergyNeutralizer = 6216,
@@ -213,6 +222,7 @@ public enum DogmaEffect
     StructureTargetPainter = 6683,
     StructureSensorDampener = 6684,
     StructurePointDefense = 6443,
+    StructureArcingVorton = 6447,
     StructureEcm = 6685,
     StructureWeaponDisruption = 6686,
     EnergyNosferatu = 6197,
@@ -226,6 +236,8 @@ public enum DogmaEffect
     AmmoSpeedMultiplier = 598,
     SnowballLaunching = 2413,
     LaserFired = 10,
+    EntityDisintegratorAttack = 6995,
+    EntityChainLightning = 8088,
     UseMissiles = 101,
     AutoTargetingMissile = 104,
     TrackingComputer = 4559,
@@ -337,8 +349,10 @@ public static class InventoryDefinitions
     public const int ModulatedMinerGroup = 483;
     public const int GasScoopGroup = 737;
     public const int GasHarvesterGroup = 4138;
+    public const int CitizenMiningLaserGroup = 2004;
 
-    public static bool IsOreMiningGroup(int groupId) => groupId is MiningLaserGroup or StripMinerGroup or ModulatedMinerGroup;
+    public static bool IsOreMiningGroup(int groupId) =>
+        groupId is MiningLaserGroup or StripMinerGroup or ModulatedMinerGroup or CitizenMiningLaserGroup;
 
     public static bool IsMiningGroup(int groupId) => IsOreMiningGroup(groupId) || groupId is GasScoopGroup or GasHarvesterGroup;
 

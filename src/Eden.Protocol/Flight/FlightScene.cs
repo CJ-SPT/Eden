@@ -10,6 +10,7 @@ using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
+using Eden.Protocol.Combat;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Targeting;
 using ZLinq;
@@ -192,7 +193,10 @@ internal sealed class FlightScene(
         {
             return new(id, drone.Profile.TypeId, drone.Position, drone.Profile.Radius);
         }
-        if (_wrecks.FirstOrDefault(w => w.Id == id) is { } wreck)
+        if (
+            _wrecks.FirstOrDefault(w => w.Id == id) is { } wreck
+            && wreck.Orbital?.State != Eden.Gameplay.Planetary.PlanetaryOrbitalState.ShieldReinforce
+        )
         {
             return new(id, wreck.TypeId, wreck.Position, wreck.Radius);
         }
@@ -502,7 +506,18 @@ internal sealed class FlightScene(
                 }
                 else
                 {
-                    update(new DestinyCommand.OnSlimItemChange(wreck.Id, Ballpark.WreckSlim(wreck)));
+                    if (
+                        previous with { Orbital = wreck.Orbital } != wreck
+                        || previous.Orbital?.State != wreck.Orbital?.State
+                        || previous.Orbital?.EndsAt != wreck.Orbital?.EndsAt
+                    )
+                    {
+                        update(new DestinyCommand.OnSlimItemChange(wreck.Id, Ballpark.WreckSlim(wreck)));
+                    }
+                    if (wreck.Orbital?.Health is { } health && previous.Orbital?.Health != health)
+                    {
+                        update(new DestinyCommand.OnDamageStateChange(wreck.Id, health.DamageState()));
+                    }
                     bool fixedInSpace = CargoContainerAnchorRules.IsFixed(wreck.AnchorState);
                     if (fixedInSpace != CargoContainerAnchorRules.IsFixed(previous.AnchorState))
                     {
@@ -616,7 +631,7 @@ internal sealed class FlightScene(
 
     internal void RefreshDoomsdayFields(FlightSceneContext context, IReadOnlyList<DoomsdayFieldContact> current)
     {
-        if (!context.InBallpark || context.Pilot.Position is not { } observer)
+        if (!context.InBallpark || context.Position is not { } observer)
         {
             return;
         }
@@ -641,7 +656,10 @@ internal sealed class FlightScene(
             .ToArray();
         foreach (var field in removed)
         {
-            DoomsdayFieldEffect(field, now, false);
+            if (!field.BeaconOnly)
+            {
+                DoomsdayFieldEffect(field, now, false);
+            }
             if (field.Beacon is { } oldBeacon)
             {
                 update(new DestinyCommand.RemoveBall(oldBeacon.Id, false));
@@ -654,7 +672,10 @@ internal sealed class FlightScene(
         }
         foreach (var field in added)
         {
-            DoomsdayFieldEffect(field, now, true);
+            if (!field.BeaconOnly)
+            {
+                DoomsdayFieldEffect(field, now, true);
+            }
         }
     }
 
@@ -910,8 +931,8 @@ internal sealed class FlightScene(
         long id = ship.Pilot.ShipId;
         if (ship.AlignTo is { } end)
         {
+            // Destiny keeps the existing motion and turn history when it starts alignment.
             Send(new DestinyCommand.SetSpeedFraction(id, 1d));
-            Send(new DestinyCommand.SetBallVelocity(id, ship.Velocity.X, ship.Velocity.Y, ship.Velocity.Z));
             Send(new DestinyCommand.WarpTo(id, end.X, end.Y, end.Z, 0d, ship.WarpFactor));
             return;
         }
@@ -1171,7 +1192,8 @@ internal sealed class FlightScene(
                 notify?.Invoke(new PeerSelfDestructMessage(change, ship.Pilot.PilotId, ship.Pilot.ShipTypeId, Math.Max(0, deadline - now)));
             }
             if (
-                ship.DirtTime != previous.DirtTime
+                ship.Pilot.ShipTypeId != previous.Pilot.ShipTypeId
+                || ship.DirtTime != previous.DirtTime
                 || ship.TacticalStance != previous.TacticalStance
                 || selfDestructChanged
                 || ship.Pilot.CorpId != previous.Pilot.CorpId
@@ -1200,7 +1222,14 @@ internal sealed class FlightScene(
             long latest = orders.Sequence;
             bool missing = orders.MissingOrders(after) || ship.Stamp - previous.Stamp > SharedSpace.MovementHistoryTicks;
             bool changedWarp = ship.Warp != previous.Warp;
-            bool refreshCourse = missing || orders.Restarted(after) || changedWarp || ship.AlignTo != previous.AlignTo;
+            bool changedAlignment = ship.AlignTo != previous.AlignTo;
+            bool reconcileMotion =
+                missing
+                || orders.Restarted(after)
+                || changedWarp
+                || changedAlignment
+                    && orders.Orders.Any(order => order.Sequence > after && order.Update.Command is DestinyCommand.SetBallPosition);
+            bool refreshCourse = reconcileMotion || changedAlignment;
             if (refreshCourse && ship.Warp is not null)
             {
                 // Native AddBalls resynchronizes the existing ball with the authoritative warp stamp.
@@ -1208,7 +1237,10 @@ internal sealed class FlightScene(
             }
             else if (refreshCourse)
             {
-                CorrectPosition(ship.Pilot.ShipId, ship.Pilot.Position!, ship.Velocity, ship.Stamp);
+                if (reconcileMotion)
+                {
+                    CorrectPosition(ship.Pilot.ShipId, ship.Pilot.Position!, ship.Velocity, ship.Stamp);
+                }
                 ApplyCourse(context, ship.ForObserver());
             }
             if (!missing && after < latest)

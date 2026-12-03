@@ -14,6 +14,7 @@ using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
 using Eden.World.Mail;
 using Eden.World.Maps;
+using Eden.World.Market;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
 using Eden.World.Storage;
@@ -100,9 +101,17 @@ internal sealed class CharacterDeletionStore(WorldDatabase database, TimeProvide
         {
             throw new InvalidDataException("Leave your player corporation before preparing for biomass.");
         }
-        if (world.Filter<SavedPersonalOrder>(o => o.PilotId == pilotId && o.Status == PersonalOrderStatus.Open).Any())
+        if (
+            world
+                .Filter<SavedPersonalOrder>(o => o.PilotId == pilotId)
+                .Any(o => o.CorporationId == null && o.Status == PersonalOrderStatus.Open)
+        )
         {
             throw new InvalidDataException("Close your market orders before preparing for biomass.");
+        }
+        if (HypernetStore.HasOutstandingObligation(world, pilotId))
+        {
+            throw new InvalidDataException("Settle your HyperNet offers and tickets before preparing for biomass.");
         }
         if (
             world

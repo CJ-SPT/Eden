@@ -30,7 +30,8 @@ public sealed record MiningRolls(
     double CriticalYield,
     double Residue,
     double ResidueYield,
-    double Crystal = .5
+    double Crystal = .5,
+    double GasBlast = .5
 );
 
 public sealed record MiningCollection(double Fraction, bool Completed, MiningRolls Rolls);
@@ -45,8 +46,9 @@ public sealed record MiningYield(
     bool CargoFull,
     Magazine? Crystal = null,
     MiningHoldFill HoldFill = default,
-    IReadOnlyList<CorporationGoalProgressUpdate>? GoalProgress = null
-);
+    IReadOnlyList<CorporationGoalProgressUpdate>? GoalProgress = null,
+    bool ShipDestroyed = false
+  );
 
 public interface IPilotMining
 {
@@ -74,6 +76,8 @@ public enum MiningLaserType
     Civilian = 3651,
     DeepCoreMiningLaserI = 12108,
     StripMinerI = 17482,
+    ModulatedStripMinerII = 17912,
+    ModulatedDeepCoreStripMinerII = 24305,
 }
 
 public sealed record MiningSkillModifier(MiningSkill Skill, DogmaAttributeId Attribute, double PerLevel);
@@ -88,7 +92,8 @@ public static class MiningDefinitions
     public const double IceBlockVolume = 1000;
 
     public static bool IsResource(int category, int group) =>
-        category == AsteroidDefinitions.Category || category == GasCloudCategory && group == GasCloudGroup;
+        category == AsteroidDefinitions.Category
+        || category == GasCloudCategory && group is GasCloudGroup or PhasedMiningRules.AsteroidGroup;
 
     public static bool MatchesFamily(MiningFamily family, int category, int group) =>
         family switch

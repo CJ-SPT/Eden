@@ -136,6 +136,9 @@ internal static class HullCatalog
         )
         || source.SkillTypeID == (int)HullBonusSkill.CapitalMicroJumpDriveOperation
             && source.ModifiedAttributeID is (int)DogmaAttributeId.Duration or (int)DogmaAttributeId.MicroJumpPassengerLimit
+        || source.SkillTypeID == (int)HullBonusSkill.InfomorphPsychology
+            && source.ModifiedAttributeID == (int)DogmaAttributeId.EntosisCpuAddition
+        || Eden.World.Characters.CombatBoosterCatalog.HullPenaltyModifier(source)
         || FighterHullModifier(source)
         || HullBonusRules.Operational(
             Capability(source),

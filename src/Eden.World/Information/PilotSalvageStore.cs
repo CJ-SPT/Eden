@@ -4,11 +4,13 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Inventory;
 using Eden.World.Agents;
 using Eden.World.Catalog;
+using Eden.World.Corporations;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
@@ -72,6 +74,12 @@ internal sealed partial class PilotInformationStore
             PilotMissionStore.RequireCareerSalvage(world, pilot.Id, wreck.Id, now).ObjectiveComplete = true;
         }
         wreck.SalvagedAt = now;
+        ProjectContributions.Record(
+            world,
+            catalog,
+            new(ProjectContributionKind.SalvageWreck, pilot.Id, 1, TypeId: wreck.TypeId, SolarSystemId: wreck.SystemId, TargetId: wreck.Id),
+            now
+        );
         bool occupied = world.Set<OwnedItem>().Any(i => i.LocationId == wreck.Id) || world.Ships.Any(s => s.StoredInId == wreck.Id);
         if (occupied)
         {

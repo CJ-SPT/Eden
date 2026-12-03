@@ -29,7 +29,10 @@ public static class PlanetaryResources
     public const int ReactiveGas = 2311;
     public const int MaximumBands = 30;
     private const double ConstantHarmonic = 0.28209479177387814;
-    private const double LinearHarmonic = 0.4886025119029199;
+    private const long NuggetPeriod = TimeSpan.TicksPerDay;
+    private const long RecoveryHalfLife = 2 * TimeSpan.TicksPerDay;
+    public const long RecoveryWindow = 7 * RecoveryHalfLife;
+    private static readonly double[] s_harmonicNormalization = HarmonicNormalization();
 
     public static int Proximity(int remoteSensing, PlanetarySurveyAccess access)
     {
@@ -60,7 +63,9 @@ public static class PlanetaryResources
         int typeId,
         int bands,
         PlanetarySurveySkills skills,
-        PlanetarySurveyAccess access
+        PlanetarySurveyAccess access,
+        long now = 0,
+        IReadOnlyList<PlanetaryExtraction>? extractions = null
     )
     {
         if (
@@ -78,7 +83,7 @@ public static class PlanetaryResources
         int[] maximum = [6, 10, 15, 20, 30];
         int resolution = minimum[proximity] + skills.Planetology + 2 * skills.AdvancedPlanetology;
         int actualBands = Math.Min(bands, Math.Min(maximum[proximity], resolution));
-        return new(actualBands, proximity, Coefficients(planet.Id, typeId, actualBands));
+        return new(actualBands, proximity, Coefficients(planet, typeId, actualBands, now, extractions));
     }
 
     public static IReadOnlyList<int> Types(int planetType) =>
@@ -95,40 +100,167 @@ public static class PlanetaryResources
             _ => [],
         };
 
-    // Eden's reproducible resource field uses real spherical harmonics. These exact
-    // float32 coefficients drive both the native scan bytes and authoritative yield.
-    // No proprietary Tranquility resource distribution or depletion model is claimed.
-    public static float[] Coefficients(int planetId, int typeId, int bands)
+    // The real spherical-harmonic coefficients drive both native scan bytes and server yield.
+    public static float[] Coefficients(
+        PlanetaryPlanet planet,
+        int typeId,
+        int bands,
+        long now = 0,
+        IReadOnlyList<PlanetaryExtraction>? extractions = null
+    )
     {
         if (bands is < 1 or > MaximumBands)
         {
             throw new InvalidDataException("Choose between one and thirty resource bands.");
         }
-        var values = new float[bands * bands];
-        uint seed = unchecked((uint)planetId * 2654435761u ^ (uint)typeId * 2246822519u);
-        values[0] = (float)((0.45 + (seed % 101) / 1000.0) / ConstantHarmonic);
-        for (int i = 1; i < Math.Min(4, values.Length); i++)
+        Span<double> values = stackalloc double[bands * bands];
+        values.Clear();
+        uint seed = unchecked((uint)planet.Id * 2654435761u ^ (uint)typeId * 2246822519u);
+        double richness = planet.Security is double security ? 1.15 - 0.4 * Math.Clamp(security, 0, 1) : 1;
+        values[0] = richness * (0.37 + 0.10 * Next(ref seed)) / ConstantHarmonic;
+        for (int peak = 0; peak < 5; peak++)
         {
-            seed = unchecked(seed * 1664525u + 1013904223u);
-            values[i] = (float)(((seed % 2001) / 1000.0 - 1) * 0.22);
+            double latitude = Math.Acos(2 * Next(ref seed) - 1);
+            double longitude = Math.Tau * Next(ref seed);
+            double abundance = richness * (0.22 + 0.18 * Next(ref seed));
+            AddPatch(values, bands, latitude, longitude, 8 + 4 * peak, abundance);
         }
-        return values;
+        if (now > 0)
+        {
+            uint nuggetSeed = seed ^ unchecked((uint)(now / NuggetPeriod) * 3266489917u);
+            double latitude = Math.Acos(2 * Next(ref nuggetSeed) - 1);
+            double longitude = Math.Tau * Next(ref nuggetSeed);
+            double intensity = Math.Sin(Math.PI * (now % NuggetPeriod) / NuggetPeriod);
+            AddPatch(values, bands, latitude, longitude, 48, richness * 0.18 * intensity);
+        }
+        foreach (var extraction in extractions ?? [])
+        {
+            if (extraction.TypeId != typeId || !Recovering(extraction, now))
+            {
+                continue;
+            }
+            long elapsed = Math.Max(0, Math.Min(now, extraction.EndsAt) - extraction.InstalledAt);
+            long extractedTicks = elapsed / extraction.CycleTicks * extraction.CycleTicks;
+            double fraction = (double)extractedTicks / extraction.DurationTicks;
+            double hours = (double)extraction.DurationTicks / TimeSpan.TicksPerHour;
+            double regrowth = Math.Pow(0.5, (double)Math.Max(0, now - extraction.EndsAt) / RecoveryHalfLife);
+            double pressure = richness * fraction * regrowth * (0.11 + 0.08 * (1 - Math.Exp(-hours / 8)));
+            if (pressure == 0)
+            {
+                continue;
+            }
+            int power = checked(
+                (int)
+                    Math.Round(
+                        130
+                            - 90
+                                * (extraction.HeadRadius - PlanetaryRules.MinimumHeadRadius)
+                                / (PlanetaryRules.MaximumHeadRadius - PlanetaryRules.MinimumHeadRadius)
+                    )
+            );
+            foreach (var head in extraction.Heads)
+            {
+                AddPatch(values, bands, head.Latitude, head.Longitude, power, -pressure);
+            }
+        }
+        var coefficients = new float[values.Length];
+        for (int i = 0; i < values.Length; i++)
+        {
+            coefficients[i] = (float)values[i];
+        }
+        return coefficients;
     }
 
-    // The constant spherical-harmonic term is the surface mean; the linear terms integrate to zero.
-    public static double MeanDensity(int planetId, int typeId) => Coefficients(planetId, typeId, 1)[0] * ConstantHarmonic;
+    public static bool Recovering(PlanetaryExtraction extraction, long now) =>
+        now - extraction.EndsAt < RecoveryWindow && extraction.EndsAt - extraction.InstalledAt >= extraction.CycleTicks;
 
-    public static double Density(int planetId, int typeId, double latitude, double longitude)
+    // Only the constant harmonic contributes to the spherical mean.
+    public static double MeanDensity(PlanetaryPlanet planet, int typeId, long now, IReadOnlyList<PlanetaryExtraction> extractions) =>
+        Math.Clamp(Coefficients(planet, typeId, 1, now, extractions)[0] * ConstantHarmonic, 0, 1);
+
+    public static double Density(ReadOnlySpan<float> coefficients, double latitude, double longitude)
     {
-        var values = Coefficients(planetId, typeId, 2);
-        double sin = Math.Sin(latitude);
-        return Math.Clamp(
-            values[0] * ConstantHarmonic
-                + LinearHarmonic
-                    * (-values[1] * sin * Math.Sin(longitude) + values[2] * Math.Cos(latitude) - values[3] * sin * Math.Cos(longitude)),
-            0,
-            1
-        );
+        int bands = (int)Math.Sqrt(coefficients.Length);
+        if (bands is < 1 or > MaximumBands || bands * bands != coefficients.Length)
+        {
+            throw new InvalidDataException("A planetary resource field must contain a complete set of harmonic bands.");
+        }
+        Span<double> harmonics = stackalloc double[coefficients.Length];
+        FillHarmonics(harmonics, bands, latitude, longitude);
+        double density = 0;
+        for (int i = 0; i < coefficients.Length; i++)
+        {
+            density += coefficients[i] * harmonics[i];
+        }
+        return Math.Clamp(density, 0, 1);
+    }
+
+    private static double Next(ref uint seed)
+    {
+        seed = unchecked(seed * 1664525u + 1013904223u);
+        return seed / 4294967296.0;
+    }
+
+    // Expand ((1 + dot) / 2)^power in Legendre polynomials. The addition theorem rotates
+    // this positive lobe to the requested coordinates in the same real basis as the client.
+    private static void AddPatch(Span<double> coefficients, int bands, double latitude, double longitude, int power, double amplitude)
+    {
+        int patchBands = Math.Min(bands, power + 1);
+        Span<double> harmonics = stackalloc double[patchBands * patchBands];
+        FillHarmonics(harmonics, patchBands, latitude, longitude);
+        double weight = amplitude * (4 * Math.PI) / (power + 1);
+        for (int degree = 0; degree < patchBands; degree++)
+        {
+            for (int i = degree * degree; i < (degree + 1) * (degree + 1); i++)
+            {
+                coefficients[i] += weight * harmonics[i];
+            }
+            weight *= (double)(power - degree) / (power + degree + 2);
+        }
+    }
+
+    private static void FillHarmonics(Span<double> values, int bands, double latitude, double longitude)
+    {
+        double polarCos = Math.Cos(latitude);
+        double polarSin = Math.Sin(latitude);
+        double diagonal = 1;
+        for (int order = 0; order < bands; order++)
+        {
+            // Native SH samples extractor heads at (2*pi - theta, phi).
+            double cosine = Math.Cos(order * longitude);
+            double sine = Math.Sin(-order * longitude);
+            double previous = 0;
+            double legendre = diagonal;
+            for (int degree = order; degree < bands; degree++)
+            {
+                int center = degree * (degree + 1);
+                double value = legendre * s_harmonicNormalization[center + order];
+                values[center + order] = value * cosine;
+                values[center - order] = order == 0 ? value : value * sine;
+                (previous, legendre) = (
+                    legendre,
+                    ((2 * degree + 1) * polarCos * legendre - (degree + order) * previous) / (degree - order + 1)
+                );
+            }
+            diagonal *= -(2 * order + 1) * polarSin;
+        }
+    }
+
+    private static double[] HarmonicNormalization()
+    {
+        var values = new double[MaximumBands * MaximumBands];
+        for (int degree = 0; degree < MaximumBands; degree++)
+        {
+            int center = degree * (degree + 1);
+            double factor = (2 * degree + 1) / (4 * Math.PI);
+            values[center] = Math.Sqrt(factor);
+            for (int order = 1; order <= degree; order++)
+            {
+                factor /= (degree - order + 1) * (degree + order);
+                values[center + order] = Math.Sqrt(2 * factor);
+            }
+        }
+        return values;
     }
 
     public static double AngularDistance(double latitude, double longitude, double otherLatitude, double otherLongitude) =>

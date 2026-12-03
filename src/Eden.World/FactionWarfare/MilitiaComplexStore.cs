@@ -8,6 +8,7 @@ using Eden.Data.World.Inventory;
 using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Fleets;
@@ -17,6 +18,7 @@ using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
+using Eden.World.Corporations;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -360,6 +362,22 @@ internal sealed partial class MilitiaComplexStore(
             var pilot = ordered[i].Pilot;
             long vp = MilitiaProgressionRules.Share(gained, i, ordered.Length);
             MilitiaProgressionStore.Record(world, pilot, faction, new(0, vp), now);
+            ProjectContributions.Record(
+                world,
+                catalog,
+                new(
+                    offense ? ProjectContributionKind.CaptureComplex : ProjectContributionKind.DefendComplex,
+                    pilot.Id,
+                    1,
+                    TypeId: site.Profile.Variant.BeaconType,
+                    SolarSystemId: system.SystemId,
+                    TargetId: site.Id,
+                    TargetFactionId: (int)faction,
+                    VariantId: site.Profile.Archetype,
+                    PreviousFactionId: (int)system.Occupier
+                ),
+                now
+            );
             List<MissionStandingChange> standings = [];
             MilitiaProgressionStore.AdjustStanding(
                 world,

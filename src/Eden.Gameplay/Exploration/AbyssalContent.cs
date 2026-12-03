@@ -2,7 +2,7 @@ namespace Eden.Gameplay.Exploration;
 
 public sealed record AbyssalFilament(int TypeId, int Tier, AbyssalWeather Weather);
 
-public sealed record AbyssalReward(int TypeId, int Quantity);
+public sealed record AbyssalReward(int TypeId, int Quantity, int? BlueprintRuns = null);
 
 public static class AbyssalContent
 {
@@ -51,6 +51,19 @@ public static class AbyssalContent
             _ => throw new ArgumentOutOfRangeException(nameof(weather)),
         };
 
+    // Integer mixing makes seeded authored choices independent of process, time and platform.
+    internal static uint Roll(int seed, int tier, AbyssalWeather weather, int room, int stream) =>
+        Mix((uint)seed ^ ((uint)(tier + 7 * (int)weather + 35 * room) << 20) ^ unchecked(0x9E3779B9u * (uint)stream));
+
+    internal static uint Mix(uint value)
+    {
+        value ^= value >> 16;
+        value = unchecked(value * 0x7FEB352Du);
+        value ^= value >> 15;
+        value = unchecked(value * 0x846CA68Bu);
+        return value ^ (value >> 16);
+    }
+
     public static int RoomAt(Eden.Gameplay.Flight.SpacePosition position) =>
         Math.Clamp((int)Math.Round(position.X / AbyssalRules.RoomSeparation), 0, AbyssalRules.RoomCount - 1);
 
@@ -89,5 +102,16 @@ public static class AbyssalContent
         return rewards;
     }
 
-    public static int? DataSiteFilament(int seed) => seed % 4 == 0 ? s_filaments[(seed / 4) % 5][0] : null;
+    public static int FilamentType(int tier, AbyssalWeather weather) => s_filaments[(int)weather][tier];
+
+    public static int? DataSiteFilament(int seed)
+    {
+        uint roll = (uint)seed;
+        if (roll % 4 != 0)
+        {
+            return null;
+        }
+        uint choice = roll / 4 % 10;
+        return FilamentType((int)(choice / 5), (AbyssalWeather)(choice % 5));
+    }
 }

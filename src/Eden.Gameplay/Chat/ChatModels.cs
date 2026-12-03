@@ -29,11 +29,30 @@ public sealed record ChatPilot(
     long? FleetId = null,
     int? AllianceId = null,
     MilitiaFaction? WarFaction = null
+)
+{
+    public ChatUserMetadata UserMetadata => new(Id, Name, CorporationId, GenderId, Roles, AllianceId, WarFaction);
+}
+
+public sealed record ChatUserMetadata(
+    long Id,
+    string Name,
+    int CorporationId,
+    int GenderId,
+    long Roles = 0,
+    int? AllianceId = null,
+    MilitiaFaction? WarFaction = null
 );
+
+public interface IChatPilotDirectory
+{
+    ChatUserMetadata? Read(long pilotId);
+}
 
 public sealed record ChatRoomInfo(ChatRoom Room, string Name, long? OwnerId = null)
 {
     public int? PublicOccupantCount { get; init; }
+    public ChatRoomAffiliation? Affiliation { get; init; }
 }
 
 public enum ChatInviteDeclineReason
@@ -45,13 +64,23 @@ public enum ChatInviteDeclineReason
 
 public abstract record ChatEvent
 {
-    public sealed record Presence(ChatRoom Room, ChatPilot Pilot, bool Available) : ChatEvent;
+    public sealed record Presence(ChatRoom Room, ChatPilot Pilot, bool Available) : ChatEvent
+    {
+        public ChatRoomAffiliation Affiliation { get; init; } = ChatRoomAffiliation.Member;
+        public ChatRoomRole? Role { get; init; }
+        public ChatRemovalStatus? Status { get; init; }
+        public string Reason { get; init; } = "";
+    }
 
     public sealed record Roster(ChatRoom Room, IReadOnlyList<ChatPilot> Pilots) : ChatEvent;
 
     public sealed record Message(ChatRoom Room, ChatPilot Sender, string Text, string Id) : ChatEvent;
 
+    public sealed record ArchivedMessage(ChatRoom Room, ChatArchiveEntry Entry) : ChatEvent;
+
     public sealed record Subject(ChatRoom Room, string Text) : ChatEvent;
+
+    public sealed record RoomConfigurationChanged(ChatRoom Room) : ChatEvent;
 
     public sealed record Invitation(ChatRoom Room, ChatPilot Sender) : ChatEvent;
 
@@ -60,7 +89,10 @@ public abstract record ChatEvent
     public sealed record Closed : ChatEvent;
 }
 
-public sealed record ChatDelivery(Guid Recipient, ChatEvent Event, string? CorrelationId = null);
+public sealed record ChatDelivery(Guid Recipient, ChatEvent Event, string? CorrelationId = null)
+{
+    public long ArchiveSequence { get; init; }
+}
 
 public sealed record ChatEndpoint(string Domain, string Address);
 
@@ -72,6 +104,7 @@ public interface IPilotChat
     IReadOnlyList<ChatRoom> SystemChannels(Guid session);
     ChatRoom CreatePrivate(Guid session, long otherPilot);
     ChatRoom CreatePublic(Guid session, string name);
+    bool GrantPlayerRoomOwnership(Guid session, ChatRoom room);
     void AllowPrivate(Guid session, ChatRoom room, long pilotId);
     void SetMotd(Guid session, ChatRoom room, string text);
 }

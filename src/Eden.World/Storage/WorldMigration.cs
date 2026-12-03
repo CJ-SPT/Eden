@@ -3,6 +3,7 @@ using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Configuration;
+using Eden.World.Contracts;
 using Eden.World.Corporations;
 using Eden.World.Docking;
 using Eden.World.Drones;
@@ -24,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = ConcordSchema.SquadVersion;
+    internal const int CurrentVersion = RetiredMiningForemanLinkMigration.Version;
 
     public static void Open(
         WorldDbContext world,
@@ -50,12 +51,21 @@ internal static class WorldMigration
         }
         // Every step receives the original version, even after historical PRAGMA writes.
         LegacyWorldMigration.Initialize(world, version);
+        // Historical inventory queries use the model's current escrow filter.
+        if (version is >= 6 and < HypernetSchema.Version)
+        {
+            HypernetSchema.Upgrade(world);
+        }
         if (version < AccountEntitlementSchema.Version)
         {
             AccountEntitlementSchema.UpgradeAccounts(world);
         }
         // An approved setup can resume after the first migration transaction has already committed.
         InitialEconomyMigration.Initialize(world, version, setup is { NewWorld: true } && version != 0 ? null : economy, economics);
+        if (version < PersonalMarketSchema.CorporationWalletDivisionVersion)
+        {
+            PersonalMarketSchema.UpgradeCorporationWalletDivision(world);
+        }
         Eden.World.Market.StandardMarketSchema.Upgrade(world);
         WorldVersions06To20.Apply(world, catalog, version);
         CharacterAppearanceStore.Upgrade(world);
@@ -77,10 +87,11 @@ internal static class WorldMigration
         ModuleConditionSchema.Upgrade(world);
         ShipHeatSchema.Upgrade(world);
         NaniteRepairSchema.Upgrade(world);
-        if (version < CurrentVersion)
+        if (version < ContractPersistence.OrganizationVersion)
         {
             WorldVersions35To49.Apply(world, version);
             WorldVersions50To68.Apply(world, version);
+            ContractPersistence.UpgradeOrganizations(world);
         }
         if (version < CombatBoosterSchema.Version)
         {
@@ -148,6 +159,14 @@ internal static class WorldMigration
         {
             StructureOfficeFeeSchema.Upgrade(world);
         }
+        if (version < StructureMarketFeeSchema.Version)
+        {
+            StructureMarketFeeSchema.Upgrade(world);
+        }
+        if (version < StructureIndustryFeeSchema.Version)
+        {
+            StructureIndustryFeeSchema.Upgrade(world);
+        }
         Eden.World.Propulsion.StructureTackleSchema.Upgrade(world);
         SavedWorldValidation.ReconcileAndCheck(world, catalog);
         WorldVersions69To84.Apply(world, version);
@@ -177,6 +196,7 @@ internal static class WorldMigration
         CorporationStorageSchema.Upgrade(world);
         CorporationCalendarSchema.Upgrade(world);
         CorporationGoalSchema.Upgrade(world);
+        FreelanceProjectSchema.Upgrade(world);
         RemoteRepairSchema.Upgrade(world);
         WorldConfigurationSchema.Upgrade(world);
         Eden.World.Modding.ModStateSchema.Upgrade(world);
@@ -198,7 +218,7 @@ internal static class WorldMigration
         }
         DroneCombatPersistence.Upgrade(world);
         DroneDelegationPersistence.Upgrade(world);
-        NpcEnergySchema.Upgrade(world);
+        NpcEnergySchema.Upgrade(world, version);
         RemoteAssistanceSchema.Upgrade(world);
         JetcanSchema.Upgrade(world);
         SpaceLootRights.Upgrade(world);
@@ -220,7 +240,7 @@ internal static class WorldMigration
             Eden.World.Capsuleers.CapsuleerNameMigration.Apply(world);
         }
         Eden.World.Market.RegionalMarketSchema.Upgrade(world);
-        if (version < 152)
+        if (version < ContractPersistence.OrganizationVersion)
         {
             Eden.World.Market.MarketProgressionStore.RetirePlayerSuppliedInputs(world, catalog);
         }
@@ -231,11 +251,15 @@ internal static class WorldMigration
         Eden.World.Agents.MissionSchema.Upgrade(world);
         ConcordSchema.Upgrade(world);
         ProbeScanningSchema.Upgrade(world);
+        if (version < ProbeScanningSchema.TransitVersion)
+        {
+            ProbeScanningSchema.UpgradeTransit(world);
+        }
         if (version < ProbeScanningSchema.ActivityVersion)
         {
             ProbeScanningSchema.UpgradeActivity(world);
         }
-        if (version < 150)
+        if (version < ContractPersistence.OrganizationVersion)
         {
             Eden.World.Economy.EconomicStore.ReconcileIndustryPrices(world, catalog);
         }
@@ -243,11 +267,16 @@ internal static class WorldMigration
         Eden.World.Exploration.WormholeTravelSchema.Upgrade(world);
         Eden.World.Flight.TravelFilamentSchema.Upgrade(world);
         Eden.World.Exploration.SleeperSiteSchema.Upgrade(world);
+        if (version < SleeperSiteSchema.EscalationVersion)
+        {
+            SleeperSiteSchema.UpgradeEscalations(world);
+        }
         Eden.World.Exploration.IncursionSchema.Upgrade(world, version);
         CorporationWarSchema.Upgrade(world);
         WarReportSchema.Upgrade(world);
         CorporationMedalSchema.Upgrade(world);
         Eden.World.Mail.MailContactPolicySchema.Upgrade(world);
+        Eden.World.Mail.MailingListCostSchema.Upgrade(world);
         MiningPollutionSchema.Upgrade(world);
         Eden.World.Inventory.MutationSchema.Upgrade(world);
         Eden.World.Inventory.CargoContainerSchema.Upgrade(world);
@@ -260,6 +289,7 @@ internal static class WorldMigration
             StructureSchema.UpgradeSafetyDeliveryFlag(world);
         }
         Eden.World.Exploration.AbyssalSchema.Upgrade(world);
+        ProvingSchema.Upgrade(world);
         Eden.World.Mining.MiningSiteSchema.Upgrade(world);
         Eden.World.Propulsion.SpatialNavigationSchema.Upgrade(world);
         ShipSharingSchema.Upgrade(world);
@@ -279,7 +309,7 @@ internal static class WorldMigration
                 """
             );
         }
-        Eden.World.Planetary.PlanetarySchema.Upgrade(world);
+        Eden.World.Planetary.PlanetarySchema.Upgrade(world, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         if (version < 141)
         {
             ResidentFitSchema.UpgradeShipChanges(world);
@@ -293,6 +323,18 @@ internal static class WorldMigration
         if (version < StructureReinforcementDefaultsSchema.Version)
         {
             StructureReinforcementDefaultsSchema.Upgrade(world);
+        }
+        if (version < StructureAccessProfileSchema.Version)
+        {
+            StructureAccessProfileSchema.Upgrade(world);
+        }
+        if (version < StructureSchema.ReinforcementScheduleVersion)
+        {
+            StructureSchema.UpgradeReinforcementSchedule(world);
+        }
+        if (version < StructureSchema.ProtectedLootVersion)
+        {
+            StructureSchema.UpgradeProtectedLoot(world);
         }
         Eden.World.Alliances.AllianceSchema.Upgrade(world);
         Eden.World.Alliances.AllianceMembershipSchema.Upgrade(world);
@@ -336,9 +378,13 @@ internal static class WorldMigration
         KillRightSchema.Upgrade(world);
         LauncherSchema.Upgrade(world);
         Eden.World.Characters.PersonalSettingsSchema.Upgrade(world);
+        Eden.World.Chat.PlayerChatRoomSchema.Upgrade(world);
+        Eden.World.Chat.ChatModerationSchema.Upgrade(world);
+        Eden.World.Chat.ChatHistorySchema.Upgrade(world);
         Eden.World.Skills.PersonalSkillPlanSchema.Upgrade(world);
         Eden.World.Skills.ExpertSystemSchema.Upgrade(world);
         Eden.World.Docking.ShipSkinLicenseSchema.Upgrade(world);
+        Eden.World.Market.LoyaltyStoreSchema.Upgrade(world);
         Eden.World.Docking.AppliedShipSkinSchema.Upgrade(world);
         if (version < 155)
         {
@@ -381,6 +427,10 @@ internal static class WorldMigration
         if (version < DevelopmentMarketOrderMigration.Version)
         {
             DevelopmentMarketOrderMigration.RemoveUnusedAsks(world);
+        }
+        if (version < RetiredMiningForemanLinkMigration.Version)
+        {
+            RetiredMiningForemanLinkMigration.Convert(world, catalog, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
         }
         if (version < RetiredNpcTrafficMigration.Version)
         {

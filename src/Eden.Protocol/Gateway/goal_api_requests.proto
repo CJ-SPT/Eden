@@ -13,7 +13,7 @@ message CreateRequest {
   uint64 initial_progress = 5;
   uint32 career = 6;
   repeated bytes rewards = 7;
-  repeated bytes reward_pools = 8;
+  repeated eve_public.goal.GoalRewardPool reward_pools = 8;
   oneof expiry {
     bool no_expiry = 9;
     google.protobuf.Timestamp timestamp = 10;

@@ -110,7 +110,10 @@ internal sealed class PilotUpdateCoordinator(
     Eden.Protocol.Exploration.ProbeScanningHandler? probes = null,
     HomeStationMoveMonitor? homeStations = null,
     AccountEntitlementMonitor? entitlements = null,
-    Eden.Protocol.Flight.TravelFilamentHandler? filaments = null
+    Eden.Protocol.Flight.TravelFilamentHandler? filaments = null,
+    Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
+    HypernetMonitor? hypernet = null,
+    Eden.Protocol.Structures.StructureProfileMonitor? structureProfiles = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -143,13 +146,14 @@ internal sealed class PilotUpdateCoordinator(
         || implants.IsMonitoring
         || boosters.IsMonitoring
         || bountyPayouts.IsMonitoring
+        || hypernet?.IsMonitoring == true
         || crimewatch.IsMonitoring
         || naniteRepairs.IsMonitoring
         || assetSafety?.IsMonitoring == true;
 
     internal bool AdoptConduit(PilotCallContext context)
     {
-        if (capital?.AdoptConduit(context) != true && filaments?.AdoptPassenger(context) != true)
+        if (proving?.Adopt(context) != true && capital?.AdoptConduit(context) != true && filaments?.AdoptPassenger(context) != true)
         {
             return false;
         }
@@ -170,6 +174,7 @@ internal sealed class PilotUpdateCoordinator(
         crimewatch.Enter(context);
         corporations.Enter(context);
         corporationWallet.Enter(context);
+        structureProfiles?.Enter(context);
         fleets.Advance(context);
         capital?.Advance(context);
         filaments?.Advance(context);
@@ -192,6 +197,7 @@ internal sealed class PilotUpdateCoordinator(
         boosters.Enter(context);
         walletBalance.Enter(context);
         personalMarket.Enter(context);
+        hypernet?.Enter(context);
         repairs.Enter(context);
         npcCombat.Enter(context);
         missionTracker.Advance(context);
@@ -205,6 +211,7 @@ internal sealed class PilotUpdateCoordinator(
 
     public void Leave(PilotCallContext context)
     {
+        hypernet?.Reset();
         sovereigntyGateway?.Forget(context.AccountId);
         bountyPayouts.Reset();
         ApplyPlayerDamage(context);
@@ -212,6 +219,7 @@ internal sealed class PilotUpdateCoordinator(
         context.ActiveFlight?.PrepareDisconnect();
         bookmarks.Reset();
         accessGroups.Reset();
+        structureProfiles?.Reset();
         savedFittings.Reset();
         incursionAgency?.Reset();
         corporationWars?.Reset();
@@ -362,6 +370,7 @@ internal sealed class PilotUpdateCoordinator(
             corporations.Advance(context);
             corporationWars?.Poll(context);
             structureControl?.Advance(context);
+            structureProfiles?.Advance(context);
             assetSafety?.Advance(context);
             corporationWallet.Advance(context);
             bookmarks.Advance(context);
@@ -393,6 +402,7 @@ internal sealed class PilotUpdateCoordinator(
             implants.Advance(context);
             boosters.Advance(context);
             personalMarket.Advance(context);
+            hypernet?.Advance(context);
             walletBalance.Advance(context);
         }
         return beforeAttack;

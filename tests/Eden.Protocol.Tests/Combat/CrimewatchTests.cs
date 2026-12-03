@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Alliances;
 using Eden.Data.World.Characters;
@@ -9,6 +10,7 @@ using Eden.Data.World.Propulsion;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -21,6 +23,7 @@ using Eden.Protocol.Notifications;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.Ammunition;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.Protocol.Tests.Propulsion;
 using Eden.World.Catalog;
 using Eden.World.Characters;
@@ -329,6 +332,59 @@ public sealed partial class CrimewatchTests
 
         fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(ends - fixture.Clock.Now));
         Assert.Contains("safety", Assert.Throws<InvalidDataException>(() => Attack(fixture, module)).Message);
+    }
+
+    [Theory]
+    [InlineData(0.8, true)]
+    [InlineData(0.95, false)]
+    public void CorporationFriendlyFireUsesCommittedDeadlinesAndSafeSecurity(double security, bool allowed)
+    {
+        using Fixture f = TackleTests.Prepare(526);
+        long module = f.Fit(526);
+        Security(f, security);
+        Space(f);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        using ResidentFitCache fits = new(new(f.Db.Path));
+        live.Economy.Warm();
+        const int corporation = 98000001;
+        using (var world = live.Economy.Begin(new(pilots: [f.PilotId, WingPilot])))
+        {
+            world.Pilots.Find(f.PilotId)!.CorporationId = corporation;
+            world.Pilots.Find(WingPilot)!.CorporationId = corporation;
+            world.Add(
+                new SavedCorporation
+                {
+                    Id = corporation,
+                    Name = "Same Corporation",
+                    Ticker = "SAME",
+                    CeoId = f.PilotId,
+                    CreatorId = f.PilotId,
+                    DetailsJson = JsonSerializer.Serialize(PlayerCorporationTests.Details() with { FriendlyFireEnabled = false }),
+                }
+            );
+            world.Commit();
+        }
+
+        var settings = f.Db.Services.GetRequiredService<ICorporationAdministration>();
+        settings.SetFriendlyFire(f.PilotId, true);
+        Assert.Contains("safety", Assert.Throws<InvalidDataException>(() => Attack(f, module)).Message);
+        f.Clock.AdvanceWallTime(CorporationAggressionSettings.ChangeDelay);
+        Assert.Contains("safety", Assert.Throws<InvalidDataException>(() => Attack(f, module)).Message);
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        if (!allowed)
+        {
+            Assert.Contains("safety", Assert.Throws<InvalidDataException>(() => Attack(f, module)).Message);
+            return;
+        }
+
+        _ = Attack(f, module);
+        var state = Store(f).Read(f.PilotId, SystemId);
+        Assert.Equal(CrimewatchFlag.None, state.Timers.Flag(f.Clock.Now));
+        Assert.True(state.Timers.Weapons.Running(f.Clock.Now));
+        Assert.Empty(state.Engagements);
+        settings.SetFriendlyFire(f.PilotId, false);
+        f.Clock.AdvanceWallTime(CorporationAggressionSettings.ChangeDelay + TimeSpan.FromTicks(1));
+        Assert.Contains("safety", Assert.Throws<InvalidDataException>(() => Attack(f, module)).Message);
     }
 
     [Fact]

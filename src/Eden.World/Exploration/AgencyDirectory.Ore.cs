@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using Eden.Data.World.Mining;
 using Eden.Data.World.Sovereignty;
 using Eden.Gameplay.Exploration;
@@ -18,6 +19,18 @@ internal sealed partial class AgencyDirectory
     // The build 3662168 tracker uses a zero-argument request. EVE.js supplies the five-jump range from the session.
     private const int OreMapRange = 5;
     private static readonly AgencyOreDirectory s_emptyOre = new([], []);
+    private static readonly CatalogDefinition<FrozenSet<(int SystemId, int Slot)>> s_ordinaryOreSlots = new(
+        "agency-ordinary-ore-slots",
+        (catalog, _) =>
+            catalog
+                .FirstCelestialPositions()
+                .Keys.SelectMany(system =>
+                    MiningSiteCatalog
+                        .Eligible(catalog, system, 0, MiningFamily.Ore)
+                        .Select(profile => (system, MiningSiteCatalog.SlotDungeon(profile.DungeonId)))
+                )
+                .ToFrozenSet()
+    );
 
     public AgencyOreDirectory Ore(long now)
     {
@@ -51,9 +64,9 @@ internal sealed partial class AgencyDirectory
                 .AsEnumerable()
                 .Select(row => (row.SystemId, row.TypeId))
                 .ToHashSet();
-            var generations = world
-                .Filter<SavedMiningSite>(site => site.Family == MiningFamily.Ore)
-                .AsEnumerable()
+            var oreGenerations = world.Filter<SavedMiningSite>(site => site.Family == MiningFamily.Ore).AsEnumerable().ToArray();
+            var generations = oreGenerations
+                .Where(site => MiningSiteCatalog.Find(site.DungeonId) is null)
                 .GroupBy(site => (site.SystemId, TypeId: site.DungeonId))
                 .ToDictionary(group => group.Key, group => group.MaxBy(site => site.Id)!);
 
@@ -88,10 +101,70 @@ internal sealed partial class AgencyDirectory
                 }
             }
 
+            var ordinary = oreGenerations
+                .Where(site => MiningSiteCatalog.Find(site.DungeonId) is { Family: MiningFamily.Ore })
+                .GroupBy(site => (site.SystemId, MiningSiteCatalog.SlotDungeon(site.DungeonId)))
+                .ToDictionary(group => group.Key, group => group.MaxBy(site => site.Id)!);
+            var ordinarySlots = catalog.GlobalDefinition(s_ordinaryOreSlots);
+            foreach (var slot in ordinarySlots.Union(ordinary.Keys))
+            {
+                var site = ordinary.GetValueOrDefault(slot);
+                if (site is { ReplaceAt: null } && site.ExpiresAt > now && MiningSiteCatalog.Find(site.DungeonId) is { } profile)
+                {
+                    known.Add(
+                        new(
+                            site.Id,
+                            ScannerTargetIds.FromMiningSequence(site.Id - MiningSiteRules.FirstSiteId),
+                            slot.SystemId,
+                            site.DungeonId,
+                            profile.NameId,
+                            profile.Difficulty,
+                            new(site.X, site.Y, site.Z),
+                            true,
+                            [],
+                            FactionId: 0,
+                            Mining: MiningFamily.Ore
+                        )
+                    );
+                    deadline = Math.Min(deadline, site.ExpiresAt);
+                    available.Add(slot.SystemId);
+                }
+                else if (ordinarySlots.Contains(slot))
+                {
+                    long? due = site?.ReplaceAt ?? (site is null ? null : checked(site.ExpiresAt + MiningSiteRules.ReplacementDelay));
+                    if (due > now)
+                    {
+                        deadline = Math.Min(deadline, due.Value);
+                    }
+                    else
+                    {
+                        available.Add(slot.SystemId);
+                    }
+                }
+            }
+
+            foreach (var reserve in BulwarkSlots(catalog, world))
+            {
+                if (reserve.Site is { ReplaceAt: null } site && site.ExpiresAt > now)
+                {
+                    known.Add(MiningSiteStore.BulwarkContact(site, reserve.Profile));
+                    available.Add(site.SystemId);
+                    deadline = Math.Min(deadline, site.ExpiresAt);
+                }
+            }
+
             return new AgencyOreView(
                 new(
-                    known.GroupBy(site => site.SystemId).Select(group => new AnomalySystemSites(group.Key, group.ToArray())).ToArray(),
-                    available.GroupBy(id => id).Select(group => new AgencySystemCount(group.Key, group.Count())).ToArray()
+                    known
+                        .GroupBy(site => site.SystemId)
+                        .OrderBy(g => g.Key)
+                        .Select(group => new AnomalySystemSites(group.Key, group.ToArray()))
+                        .ToArray(),
+                    available
+                        .GroupBy(id => id)
+                        .OrderBy(g => g.Key)
+                        .Select(group => new AgencySystemCount(group.Key, group.Count()))
+                        .ToArray()
                 ),
                 deadline
             );

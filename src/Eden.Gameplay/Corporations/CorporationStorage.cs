@@ -12,7 +12,13 @@ public sealed record CorporationOffice(
     int TypeId = 0
 );
 
-public sealed record CorporationDeliveryAssetLocation(int StationId, int SystemId, int TypeId, int ItemCount);
+public sealed record CorporationDeliveryAssetLocation(long StationId, int SystemId, int TypeId, int ItemCount);
+
+public enum CorporationDeliveryBucket
+{
+    Market,
+    Capsuleer,
+}
 
 public sealed record CorporationOfficeAssetSearch(int CategoryId, int GroupId, int TypeId, long MinimumQuantity)
 {
@@ -25,7 +31,8 @@ public sealed record CorporationStorageChange(
     bool RentalChanged,
     IReadOnlyList<InventoryChange> Items,
     bool MarketDelivery = false,
-    bool ContainerContents = false
+    bool ContainerContents = false,
+    bool CapsuleerDelivery = false
 );
 
 public sealed record CorporationMemberDelivery(
@@ -68,13 +75,20 @@ public interface ICorporationStorage
     IReadOnlyList<CorporationDeliveryAssetLocation> DeliveryAssetLocations(
         long actorId,
         int corporationId,
-        CorporationOfficeAssetSearch? search = null
+        CorporationOfficeAssetSearch? search = null,
+        CorporationDeliveryBucket bucket = CorporationDeliveryBucket.Market
     );
-    IReadOnlyList<InventoryItem> DeliveryAssets(long actorId, int corporationId, int stationId);
+    IReadOnlyList<InventoryItem> DeliveryAssets(
+        long actorId,
+        int corporationId,
+        long stationId,
+        CorporationDeliveryBucket bucket = CorporationDeliveryBucket.Market
+    );
     IReadOnlyList<InventoryChange> Move(long actorId, long destinationId, InventoryMoveRequest request);
     IReadOnlyList<InventoryChange> Stack(long actorId, long officeId, int flag);
     bool CanObserve(long actorId, long officeId, int flag);
-    IReadOnlyList<InventoryItem> Deliveries(long actorId);
+    IReadOnlyList<InventoryItem> Deliveries(long actorId, CorporationDeliveryBucket bucket = CorporationDeliveryBucket.Market);
+    IReadOnlyList<InventoryChange>? TryWithdrawCapsuleerDeliveries(long actorId, long destination, InventoryMoveRequest request);
     IReadOnlyList<InventoryChange> DeliverToMember(long actorId, CorporationMemberDelivery request);
     IReadOnlyList<InventoryChange> DeliverToHangar(long actorId, CorporationHangarDelivery request);
 }
@@ -90,8 +104,13 @@ public static class CorporationStorageRules
     public const int GoalDeliveriesFlag = 184;
     public const int MarketDeliveriesContainer = 10012;
     public const int MarketDeliveriesFlag = 62;
+
+    // Build 3662168 inventorycommon.const.flagCapsuleerDeliveries and containerCapsuleerDeliveries.
+    public const int CapsuleerDeliveriesContainer = 10015;
+    public const int CapsuleerDeliveriesFlag = 187;
     public const int MaximumBatch = 1000;
     public const long FirstOfficeId = 66000000;
+    public const int OfficeTypeId = 27;
     public const long LastOfficeId = 67999999;
 
     // Explicit Eden fallback policy: the catalog does not contain the live station rental quote.
@@ -102,6 +121,9 @@ public static class CorporationStorageRules
     public static bool IsDivision(int flag) => flag is >= FirstFlag and <= LastFlag;
 
     public static bool IsHangarFlag(int flag) => IsDivision(flag) || flag == GoalDeliveriesFlag;
+
+    public static int DeliveryFlag(CorporationDeliveryBucket bucket) =>
+        bucket == CorporationDeliveryBucket.Capsuleer ? CapsuleerDeliveriesFlag : MarketDeliveriesFlag;
 
     public static bool CanReadOfficeAssetReport(CorporationMemberAccess member) =>
         member.Roles.Has(CorporationRole.Director | CorporationRole.Accountant | CorporationRole.JuniorAccountant);

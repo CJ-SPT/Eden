@@ -125,6 +125,16 @@ public static class CapacitorWarfareRules
         double distance,
         double signature,
         double resistance
+    ) => Apply(module, source, target, distance, signature, resistance, out _);
+
+    public static CapacitorApplication Apply(
+        CapacitorModule module,
+        CapacitorPool source,
+        CapacitorPool target,
+        double distance,
+        double signature,
+        double resistance,
+        out double neutralizationEffectiveness
     )
     {
         Validate(module);
@@ -147,6 +157,7 @@ public static class CapacitorWarfareRules
         {
             throw new InvalidDataException("Invalid capacitor application amount.");
         }
+        neutralizationEffectiveness = module.Kind == CapacitorModuleKind.Neutralizer ? amount / module.Amount : 0;
         if (module.Kind == CapacitorModuleKind.Transfer)
         {
             double added = Math.Min(amount, target.Capacity - target.Charge);

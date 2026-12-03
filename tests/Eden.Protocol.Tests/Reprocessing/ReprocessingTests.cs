@@ -10,6 +10,7 @@ using Eden.Gameplay.Skills;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.Fixtures;
 using Eden.Protocol.Tests.Industry;
 using Eden.Protocol.Tests.Persistence;
 using Eden.Server;
@@ -25,6 +26,54 @@ namespace Eden.Protocol.Tests.Reprocessing;
 
 public sealed class ReprocessingTests
 {
+    [Fact]
+    public async Task PrismaticiteReprocessingRollsOneMaterialPerBatchAndKeepsTheRemainder()
+    {
+        const int Prismaticite = 90041;
+        using Fixture f = new();
+        WorldDatabase database = new(f.Db.Path);
+        using (CatalogDbContext catalog = new(database.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT INTO ItemGroup VALUES (4915,'Prismaticite',4);
+                INSERT INTO ItemType(Id,Name,GroupId) VALUES (90041,'Prismaticite',4915);
+                INSERT INTO SourceRecord VALUES
+                    ('client/types','90041','{{"published":1,"volume":0.15,"portionSize":100}}'),
+                    ('client/typematerials','90041',
+                        '{{"materials":[],"randomizedMaterials":[{{"materialTypeID":34,"quantityMin":368000,"quantityMax":496800}},
+                            {{"materialTypeID":35,"quantityMin":89464,"quantityMax":111830}}]}}');
+                """
+            );
+        }
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Set<OwnedItem>().Find(OreId)!.TypeId = Prismaticite;
+            world.SaveChanges();
+        }
+        using (LiveWorld live = new(database, TimeProvider.System, _ => { }))
+        {
+            var quote = Assert.Single(f.Quote().Items);
+            Assert.Equal((100, 33, 1), (quote.QuantityToProcess, quote.LeftOvers, quote.Portions));
+            Assert.Empty(quote.Recoverables);
+            Assert.Equal(2, quote.Randomized.Count);
+            var output = Assert.Single(f.Run().Output);
+            if (output.Key == TritaniumType)
+            {
+                Assert.InRange(output.Value, 184000, 248400);
+            }
+            else
+            {
+                Assert.Equal(PyeriteType, output.Key);
+                Assert.InRange(output.Value, 44732, 55915);
+            }
+            Assert.Throws<InvalidDataException>(() => f.Run());
+            await live.FlushAsync();
+        }
+        using WorldDbContext saved = new(f.Db.Path);
+        Assert.Equal(33, saved.Set<OwnedItem>().Find(OreId)!.Quantity);
+    }
+
     [Fact]
     public void ReprocessingHardwiringRaisesOreQuotesAndCommittedYieldWithoutAffectingScrapmetal()
     {
@@ -74,6 +123,81 @@ public sealed class ReprocessingTests
         Assert.Equal(330, result.Output[PyeriteType]);
         using WorldDbContext saved = new(f.Db.Path);
         Assert.Equal(33, saved.Set<OwnedItem>().Find(OreId)!.Quantity);
+    }
+
+    [Fact]
+    public async Task ReprocessingAnOwnedMutationReturnsPinnedResidueAndRetiresItsMetadata()
+    {
+        const int stabilizer = 9944;
+        const int mutator = 49723;
+        const int resultType = 49722;
+        const int upgradeResidue = 85395;
+        const int smallResidue = 85397;
+        using Fixture f = new();
+        WorldDatabase database = new(f.Db.Path);
+        PassiveCatalogFixture.LoadExpandedMutations(database.CatalogPath);
+        var pilot = f.Pilot;
+        var service = f.Db.Services.GetRequiredService<IMutaplasmids>();
+        long mutationId;
+        using (LiveWorld live = new(database, TimeProvider.System, _ => { }))
+        {
+            long donorId;
+            long mutatorId;
+            using (var action = live.Economy.Begin(new(pilots: [pilot.PilotId])))
+            {
+                donorId = Insert(stabilizer);
+                mutatorId = Insert(mutator);
+                action.Commit();
+
+                long Insert(int type)
+                {
+                    return action
+                        .Add(
+                            new OwnedItem
+                            {
+                                Id = InventoryPersistence.NextId(action),
+                                OwnerId = pilot.PilotId,
+                                LocationId = pilot.StationId,
+                                FlagId = (int)InventoryFlag.Hangar,
+                                TypeId = type,
+                                Quantity = 1,
+                            }
+                        )
+                        .Entity.Id;
+                }
+            }
+            var created = service.Create(pilot.PilotId, mutatorId, donorId).Item;
+            Assert.Equal(resultType, created.TypeId);
+            mutationId = created.ItemId;
+            var quote = Assert.Single(f.Quote(mutationId).Items);
+            Assert.Equal(1, quote.QuantityToProcess);
+            Assert.Equal(5, Assert.Single(quote.Recoverables, material => material.TypeId == upgradeResidue).Quantity);
+            Assert.Equal(5, Assert.Single(quote.Recoverables, material => material.TypeId == smallResidue).Quantity);
+
+            var result = f.Store.Reprocess(
+                pilot.PilotId,
+                pilot.StationId,
+                [mutationId],
+                pilot.StationId,
+                pilot.PilotId,
+                pilot.StationId,
+                (int)InventoryFlag.Hangar
+            );
+            Assert.Equal(5, result.Output[upgradeResidue]);
+            Assert.Equal(5, result.Output[smallResidue]);
+            Assert.Null(service.Read(mutationId));
+            Assert.Null(live.Economy.Inspect(world => world.Set<SavedMutatedItem>().Find(mutationId)));
+            Assert.Throws<InvalidDataException>(() => f.Quote(mutationId));
+            await live.FlushAsync();
+        }
+        using (LiveWorld reopened = new(database, TimeProvider.System, _ => { }))
+        {
+            Assert.Null(reopened.Economy.Inspect(world => world.Set<SavedMutatedItem>().Find(mutationId)));
+            var items = f.Inventory.List(pilot.PilotId, pilot.StationId);
+            Assert.DoesNotContain(items, item => item.Id == mutationId);
+            Assert.Equal(5, Assert.Single(items, item => item.TypeId == upgradeResidue).Quantity);
+            Assert.Equal(5, Assert.Single(items, item => item.TypeId == smallResidue).Quantity);
+        }
     }
 
     private const long OreId = InventoryDefinitions.FirstOwnedItemId + 100;

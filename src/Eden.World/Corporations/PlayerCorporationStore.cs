@@ -28,13 +28,19 @@ internal sealed class PlayerCorporationStore(WorldDatabase database, TimeProvide
             ? resident.Corporation(corporationId, () => ReadCorporation(corporationId))
             : ReadCorporation(corporationId);
 
-    public IReadOnlyDictionary<int, bool> ReadFriendlyFire(IReadOnlyList<int> corporationIds) =>
+    public IReadOnlyDictionary<int, CorporationAggressionSettings> ReadAggressionSettings(IReadOnlyList<int> corporationIds) =>
         WorldActionScope.Inspect(
             database,
             world =>
             {
                 var records = world.Set<SavedCorporation>();
-                return corporationIds.ToDictionary(id => id, id => records.Find(id)?.Snapshot(0).Details.FriendlyFireEnabled ?? false);
+                return corporationIds.ToDictionary(
+                    id => id,
+                    id =>
+                        CorporationAggressionSettings.From(
+                            records.Find(id) is { ClosedAt: null } corporation ? corporation.Snapshot(0).Details : null
+                        )
+                );
             }
         );
 

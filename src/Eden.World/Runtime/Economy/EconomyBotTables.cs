@@ -804,7 +804,16 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<Eden.Data.World.Combat.NpcAggression, EconomyNpcAggression>(
                 "WorldNpcAggression",
                 row => new(row.NpcId),
-                row => new(row.NpcId, row.LastShotAt, row.LastTargetId, row.MissileReadyAt, row.ReadyAt, row.TargetShipId),
+                row =>
+                    new(
+                        row.NpcId,
+                        row.LastShotAt,
+                        row.LastTargetId,
+                        row.MissileReadyAt,
+                        row.ReadyAt,
+                        row.TargetShipId,
+                        row.SustainedCycles
+                    ),
                 state => new Eden.Data.World.Combat.NpcAggression
                 {
                     NpcId = state.NpcId,
@@ -813,9 +822,10 @@ internal sealed partial class ResidentEconomy
                     MissileReadyAt = state.MissileReadyAt,
                     ReadyAt = state.ReadyAt,
                     TargetShipId = state.TargetShipId,
+                    SustainedCycles = state.SustainedCycles,
                 },
                 ProjectNpcAggression,
-                "NpcId,LastShotAt,LastTargetId,MissileReadyAt,ReadyAt,TargetShipId",
+                "NpcId,LastShotAt,LastTargetId,MissileReadyAt,ReadyAt,TargetShipId,SustainedCycles",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -823,7 +833,8 @@ internal sealed partial class ResidentEconomy
                         reader.IsDBNull(3) ? null : reader.GetInt64(3),
                         reader.GetInt64(4),
                         reader.GetInt64(5),
-                        reader.GetInt64(6)
+                        reader.GetInt64(6),
+                        reader.GetInt32(7)
                     ),
                 state => new(state.NpcId),
                 indexes:
@@ -1095,16 +1106,25 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<Eden.Data.World.Combat.Npcs.WorldNpcEnergy, EconomyWorldNpcEnergy>(
                 "WorldNpcEnergy",
                 row => new(row.NpcId),
-                row => new(row.NpcId, row.Charge, row.UpdatedAt),
+                row => new(row.NpcId, row.Charge, row.UpdatedAt, row.RepairLevel, row.RepairLevelAt),
                 state => new Eden.Data.World.Combat.Npcs.WorldNpcEnergy
                 {
                     NpcId = state.NpcId,
                     Charge = state.Charge,
                     UpdatedAt = state.UpdatedAt,
+                    RepairLevel = state.RepairLevel,
+                    RepairLevelAt = state.RepairLevelAt,
                 },
                 ProjectWorldNpcEnergy,
-                "NpcId,Charge,UpdatedAt",
-                reader => new(reader.GetInt64(1), reader.GetDouble(2), reader.GetInt64(3)),
+                "NpcId,Charge,UpdatedAt,RepairLevel,RepairLevelAt",
+                reader =>
+                    new(
+                        reader.GetInt64(1),
+                        reader.GetDouble(2),
+                        reader.GetInt64(3),
+                        reader.IsDBNull(4) ? null : reader.GetDouble(4),
+                        reader.GetInt64(5)
+                    ),
                 state => new(state.NpcId),
                 indexes: [new("NpcId", row => row.NpcId)],
                 primaryColumn: "NpcId"
@@ -2158,7 +2178,17 @@ internal sealed partial class ResidentEconomy
                 reader => new(reader.GetInt32(1), reader.GetBoolean(2), reader.GetDecimal(3), reader.GetBoolean(4), reader.GetInt32(5)),
                 state => new(state.Id),
                 indexes: [new("Id", row => row.Id)],
-                changed: (_, _) => _industryMapCosts = null,
+                changed: (before, after) =>
+                {
+                    Volatile.Write(ref _industryCostsEnabled, after?.ChargeServiceCosts == true);
+                    if (
+                        before?.DefaultManufacturingIndex != after?.DefaultManufacturingIndex
+                        || before?.ChargeServiceCosts != after?.ChargeServiceCosts
+                    )
+                    {
+                        IndustryCostSettingsChanged();
+                    }
+                },
                 primaryColumn: "Id"
             )
         );
@@ -2846,7 +2876,8 @@ internal sealed partial class ResidentEconomy
                         row.GateCloakUntil,
                         row.FieldScrambledUntil,
                         row.CloakStartedAt,
-                        row.CloakStabilizedUntil
+                        row.CloakStabilizedUntil,
+                        row.TacticalRecloneUntil
                     ),
                 state => new Eden.Data.World.Propulsion.SpatialNavigationState
                 {
@@ -2856,6 +2887,7 @@ internal sealed partial class ResidentEconomy
                     FieldScrambledUntil = state.FieldScrambledUntil,
                     CloakStartedAt = state.CloakStartedAt,
                     CloakStabilizedUntil = state.CloakStabilizedUntil,
+                    TacticalRecloneUntil = state.TacticalRecloneUntil,
                     CloakReactivationMilliseconds = state.CloakReactivationMilliseconds,
                     CloakTargetingMilliseconds = state.CloakTargetingMilliseconds,
                     HeadingX = state.HeadingX,
@@ -2872,7 +2904,7 @@ internal sealed partial class ResidentEconomy
                 ProjectSpatialNavigationState,
                 "ShipId,CloakModuleId,CloakReactivationMilliseconds,CloakTargetingMilliseconds,HeadingX,HeadingY,"
                     + "HeadingZ,JumpEndsAt,JumpModuleId,JumpStartedAt,TargetingReadyAt,VelocityX,VelocityY,VelocityZ,"
-                    + "GateCloakUntil,FieldScrambledUntil,CloakStartedAt,CloakStabilizedUntil",
+                    + "GateCloakUntil,FieldScrambledUntil,CloakStartedAt,CloakStabilizedUntil,TacticalRecloneUntil",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -2892,7 +2924,8 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(15),
                         reader.GetInt64(16),
                         reader.GetInt64(17),
-                        reader.GetInt64(18)
+                        reader.GetInt64(18),
+                        reader.GetInt64(19)
                     ),
                 state => new(state.ShipId),
                 indexes:
@@ -3190,7 +3223,10 @@ internal sealed partial class ResidentEconomy
                         row.Z,
                         row.DeployStartedAt,
                         row.DeployEndsAt,
-                        row.AbandonAt
+                        row.AbandonAt,
+                        row.NextReinforceWeekday,
+                        row.NextReinforceHour,
+                        row.NextReinforceApply
                     ),
                 state => new Eden.Data.World.Structures.SavedStructure
                 {
@@ -3218,11 +3254,14 @@ internal sealed partial class ResidentEconomy
                     DeployStartedAt = state.DeployStartedAt,
                     DeployEndsAt = state.DeployEndsAt,
                     AbandonAt = state.AbandonAt,
+                    NextReinforceWeekday = state.NextReinforceWeekday,
+                    NextReinforceHour = state.NextReinforceHour,
+                    NextReinforceApply = state.NextReinforceApply,
                 },
                 ProjectSavedStructure,
                 "Id,CorporationId,DeployedAt,Description,HasCore,LowPowerAt,MoonId,Name,PublicAccess,ReinforceHour,"
                     + "ReinforceWeekday,State,StateEndsAt,StateStartedAt,SystemId,TypeId,UnanchorAt,X,Y,Yaw,Z,"
-                    + "DeployStartedAt,DeployEndsAt,AbandonAt",
+                    + "DeployStartedAt,DeployEndsAt,AbandonAt,NextReinforceWeekday,NextReinforceHour,NextReinforceApply",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -3248,7 +3287,10 @@ internal sealed partial class ResidentEconomy
                         reader.GetDouble(21),
                         reader.IsDBNull(22) ? null : reader.GetInt64(22),
                         reader.IsDBNull(23) ? null : reader.GetInt64(23),
-                        reader.IsDBNull(24) ? null : reader.GetInt64(24)
+                        reader.IsDBNull(24) ? null : reader.GetInt64(24),
+                        reader.IsDBNull(25) ? null : reader.GetInt32(25),
+                        reader.IsDBNull(26) ? null : reader.GetInt32(26),
+                        reader.IsDBNull(27) ? null : reader.GetInt64(27)
                     ),
                 state => new(state.Id),
                 indexes:
@@ -3929,7 +3971,7 @@ internal sealed partial class EconomyTransaction
         }
         foreach (var row in Retained<Eden.Data.World.Combat.Npcs.WorldNpcEnergy>())
         {
-            if (!double.IsFinite(row.Charge) || !(row.Charge >= 0))
+            if (!double.IsFinite(row.Charge) || !(row.Charge >= 0) || row.RepairLevel is double level && !(level is >= 0 and <= 1))
             {
                 throw new InvalidDataException("Invalid resident WorldNpcEnergy values.");
             }
@@ -4359,6 +4401,7 @@ internal sealed partial class EconomyTransaction
         {
             if (
                 row.GateCloakUntil < 0
+                || row.TacticalRecloneUntil < 0
                 || row.FieldScrambledUntil < 0
                 || !double.IsFinite(row.CloakReactivationMilliseconds)
                 || !double.IsFinite(row.CloakTargetingMilliseconds)
@@ -4462,9 +4505,14 @@ internal sealed partial class EconomyTransaction
             {
                 throw new InvalidDataException("Missing resident Ship reference.");
             }
-            if (Set<Eden.Data.World.Inventory.Ship>().FindUnfiltered(new(row.TargetId)) is null)
+            bool missing = Eden.Gameplay.Planetary.PlanetaryRules.IsOffice(row.TargetId)
+                ? Set<Eden.Data.World.Planetary.SavedPlanetaryOffice>()
+                    .FindUnfiltered(new(Eden.Gameplay.Planetary.PlanetaryRules.OfficePlanet(row.TargetId)))
+                    is null
+                : Set<Eden.Data.World.Inventory.Ship>().FindUnfiltered(new(row.TargetId)) is null;
+            if (missing)
             {
-                throw new InvalidDataException("Missing resident Ship reference.");
+                throw new InvalidDataException("Missing resident remote repair target reference.");
             }
         }
         foreach (var row in Retained<Eden.Data.World.Skills.SavedFreeSkillPoints>())

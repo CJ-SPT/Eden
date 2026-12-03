@@ -101,6 +101,7 @@ internal static partial class Ballpark
             .Concat(npcs.Select(n => n.Health))
             .Concat((drones ?? []).Select(d => d.Health))
             .Concat(objects.Select(body => body.CynoDeployable?.Health).OfType<ShipHealth>())
+            .Concat((wrecks ?? []).Select(wreck => wreck.Orbital?.Health).OfType<ShipHealth>())
             .ToDictionary(s => s.ShipId, s => s.DamageState());
         foreach (var body in objects)
         {
@@ -226,8 +227,13 @@ internal static partial class Ballpark
         using BinaryWriter writer = new(buffer.AsStream());
         writer.Write((byte)0);
         writer.Write(stamp);
-        var slims = wrecks.Select(w => WriteWreck(writer, w)).ToList();
-        return new(buffer.WrittenSpan.ToArray(), slims, new Dictionary<long, ShipDamageState>());
+        var contacts = wrecks.ToArray();
+        var slims = contacts.Select(w => WriteWreck(writer, w)).ToList();
+        var damage = contacts
+            .Select(wreck => wreck.Orbital?.Health)
+            .OfType<ShipHealth>()
+            .ToDictionary(health => health.ShipId, health => health.DamageState());
+        return new(buffer.WrittenSpan.ToArray(), slims, damage);
     }
 
     internal static BallparkAddition AddMissiles(IEnumerable<MissileContact> missiles, int stamp)

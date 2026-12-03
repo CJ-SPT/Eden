@@ -10,6 +10,7 @@ using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Economy;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Mining;
 using Eden.Gameplay.Reprocessing;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
@@ -24,7 +25,33 @@ using Eden.World.Storage;
 
 namespace Eden.World.Reprocessing;
 
-internal sealed record ReprocessingFacility(long OwnerId, double Efficiency, double ScrapmetalEfficiency, double Tax);
+internal sealed record ReprocessingFacility(
+    long OwnerId,
+    double Efficiency,
+    double ScrapmetalEfficiency,
+    decimal Tax,
+    IReadOnlyDictionary<DogmaAttributeId, double>? Yields = null
+)
+{
+    internal double EfficiencyFor(int group, bool scrapmetal)
+    {
+        if (scrapmetal)
+        {
+            return ScrapmetalEfficiency;
+        }
+        var attribute = group switch
+        {
+            MiningDefinitions.IceGroup => ReprocessingRigCatalog.IceYield,
+            (int)MiningResourceGroup.UbiquitousMoonOre
+            or (int)MiningResourceGroup.CommonMoonOre
+            or (int)MiningResourceGroup.UncommonMoonOre
+            or (int)MiningResourceGroup.RareMoonOre
+            or (int)MiningResourceGroup.ExceptionalMoonOre => ReprocessingRigCatalog.MoonOreYield,
+            _ => ReprocessingRigCatalog.OreYield,
+        };
+        return Yields?.GetValueOrDefault(attribute, Efficiency) ?? Efficiency;
+    }
+}
 
 [Injectable]
 internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvider? clock = null) : IPilotReprocessing
@@ -51,22 +78,26 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             {
                 throw new InvalidDataException("The structure reprocessing service is offline or access is denied.");
             }
-            const int OreRefiningYield = 2444;
-            const int RefineryYieldBonus = 2722;
             var module = snapshot.Modules.Single(m =>
                 m.Online
                 && Eden.World.Structures.StructureCatalog.Service(catalog, m.TypeId)
                     .Services.Contains(Eden.Gameplay.Structures.StructureService.Reprocessing)
             );
             var moduleAttributes = catalog.FittingAttributes(module.TypeId);
-            double efficiency =
-                moduleAttributes.GetValueOrDefault((DogmaAttributeId)OreRefiningYield)
-                * (1 + catalog.FittingAttributes(snapshot.Profile.TypeId).GetValueOrDefault((DogmaAttributeId)RefineryYieldBonus) / 100);
+            var yields = ReprocessingRigCatalog.Read(catalog, snapshot, module.TypeId);
+            decimal tax =
+                Eden.World.Structures.UpwellIndustryFees.Rate(
+                    world,
+                    structure,
+                    pilot.Id,
+                    Eden.Gameplay.Structures.StructureService.Reprocessing
+                ) ?? throw new InvalidDataException("Your access lists do not allow reprocessing at the facility.");
             return new(
                 structure.CorporationId,
-                efficiency,
+                yields[ReprocessingRigCatalog.OreYield],
                 moduleAttributes.GetValueOrDefault(DogmaAttributeId.RefiningYieldMultiplier),
-                0
+                tax,
+                yields
             );
         }
         var station = catalog.Definitions.Find(CatalogData.Sde.NpcStations, (long)stationId);
@@ -83,7 +114,7 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             catalog.RequireStation(checked((int)stationId)).OwnerId,
             station.ReprocessingEfficiency.Value,
             station.ReprocessingEfficiency.Value,
-            station.ReprocessingStationsTake.Value
+            (decimal)station.ReprocessingStationsTake.Value
         );
     }
 
@@ -96,7 +127,13 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         scope.Commit();
     }
 
-    private static OwnedItem[] Items(WorldAction world, Pilot pilot, IReadOnlyList<long> ids, long? sourceId = null)
+    private static OwnedItem[] Items(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        IReadOnlyList<long> ids,
+        long? sourceId = null
+    )
     {
         if (ids.Count == 0 || ids.Distinct().Count() != ids.Count)
         {
@@ -117,12 +154,21 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             )
             .OrderBy(i => i.Id)
             .ToArray();
-        if (items.Length != ids.Count || items.Any(i => i.Singleton || (sourceId.HasValue && i.LocationId != sourceId)))
+        if (
+            items.Length != ids.Count
+            || items.Any(i => i.Singleton && !IsMutation(world, catalog, i) || sourceId.HasValue && i.LocationId != sourceId)
+        )
         {
             throw new InvalidDataException("The selected stacks are unavailable in your cargo or station hangar.");
         }
         return items;
     }
+
+    private static bool IsMutation(WorldAction world, CatalogDbContext catalog, OwnedItem item) =>
+        item is { Singleton: true, Quantity: 1 }
+        && catalog.FittingType(item.TypeId)?.CategoryId is (int)InventoryCategory.Module or (int)InventoryCategory.Drone
+        && MutationCatalog.IsResult(catalog, item.TypeId)
+        && world.Set<SavedMutatedItem>().Find(item.Id) is not null;
 
     private static double Attribute(CatalogDbContext catalog, int typeId, DogmaAttributeId attribute, double fallback = 0) =>
         catalog.Definitions.Attributes(typeId).GetValueOrDefault(attribute, fallback);
@@ -133,8 +179,10 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         return 1 + level * Attribute(catalog, skill, DogmaAttributeId.RefiningYieldMutator) / 100;
     }
 
-    private static bool IsScrapmetal(int typeId, int categoryId) =>
-        categoryId is (int)InventoryCategory.Ship or (int)InventoryCategory.Module || typeId == (int)NpcLootType.MetalScraps;
+    private static bool IsScrapmetal(CatalogDbContext catalog, int typeId, int categoryId) =>
+        categoryId is (int)InventoryCategory.Ship or (int)InventoryCategory.Module
+        || categoryId == (int)InventoryCategory.Drone && MutationCatalog.IsResult(catalog, typeId)
+        || typeId == (int)NpcLootType.MetalScraps;
 
     private static double AugmentationMultiplier(WorldAction world, CatalogDbContext catalog, long pilotId, long now) =>
         AugmentationModifiers
@@ -157,14 +205,19 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         bool alchemy =
             type.CategoryId == (int)InventoryCategory.Material
             && Eden.World.Industry.ReactionCatalog.IsMoonAlchemyOutput(catalog, item.TypeId);
-        bool scrapmetal = IsScrapmetal(item.TypeId, type.CategoryId);
-        double stationEfficiency = scrapmetal ? station.ScrapmetalEfficiency : station.Efficiency;
+        bool mutation = IsMutation(world, catalog, item);
+        bool scrapmetal = IsScrapmetal(catalog, item.TypeId, type.CategoryId);
+        bool erratic =
+            type.CategoryId == (int)InventoryCategory.Material
+            && type.GroupId is (int)HoldCargoGroup.Prismaticite or (int)HoldCargoGroup.UnrefinedMineral
+            && materials?.RandomizedMaterials is { Length: > 0 };
+        double stationEfficiency = station.EfficiencyFor(type.GroupId, scrapmetal);
         if (
-            type.CategoryId != (int)InventoryCategory.Asteroid && !alchemy && !scrapmetal
+            type.CategoryId != (int)InventoryCategory.Asteroid && !alchemy && !scrapmetal && !erratic
             || scrapmetal && stationEfficiency is not (> 0 and <= 1)
+            || MutationCatalog.IsResult(catalog, item.TypeId) && !mutation
             || definition?.PortionSize is not > 0
-            || materials?.Materials is not { Length: > 0 }
-            || materials.RandomizedMaterials is { Length: > 0 }
+            || !erratic && (materials?.Materials is not { Length: > 0 } || materials.RandomizedMaterials is { Length: > 0 })
         )
         {
             // Empty recoverables let the native window mark an unsupported input as restricted.
@@ -176,50 +229,70 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             alchemy ? []
             : scrapmetal ? [(int)ReprocessingSkill.ScrapmetalProcessing]
             : [(int)ReprocessingSkill.Reprocessing, (int)ReprocessingSkill.ReprocessingEfficiency, processingSkill];
+        var input = new ReprocessingInput(
+            item.Id,
+            item.TypeId,
+            item.Quantity,
+            checked((int)definition.PortionSize.Value),
+            alchemy ? 1
+                : processingSkill == 0 ? stationEfficiency
+                : stationEfficiency * augmentationMultiplier,
+            skills.Where(skill => skill != 0).Select(skill => SkillMultiplier(world, catalog, pilot.Id, skill)).ToArray(),
+            [],
+            alchemy ? 1 : world.Settings.Industry.ReprocessingEfficiency
+        );
+        if (erratic)
+        {
+            bool economy = EconomicStore.Enabled(world);
+            var randomized = materials!
+                .RandomizedMaterials!.Value.Select(m =>
+                {
+                    int typeId = checked((int)(m.MaterialTypeID ?? 0));
+                    return new RandomizedReprocessingMaterial(
+                        typeId,
+                        checked((int)(m.QuantityMin ?? 0)),
+                        checked((int)(m.QuantityMax ?? 0)),
+                        economy ? EconomicStore.AdjustedPrice(world, typeId) : 0
+                    );
+                })
+                .ToArray();
+            return RandomizedReprocessingRules.Quote(input, randomized, tax);
+        }
         var quote = ReprocessingRules.Quote(
-            new(
-                item.Id,
-                item.TypeId,
-                item.Quantity,
-                checked((int)definition.PortionSize.Value),
-                alchemy ? 1
-                    : processingSkill == 0 ? stationEfficiency
-                    : stationEfficiency * augmentationMultiplier,
-                skills.Where(skill => skill != 0).Select(skill => SkillMultiplier(world, catalog, pilot.Id, skill)).ToArray(),
-                materials
-                    .Materials.Value.Select(m => new ReprocessingMaterial(checked((int)(m.MaterialTypeID ?? 0)), m.Quantity ?? 0))
+            input with
+            {
+                Materials = materials!
+                    .Materials!.Value.Select(m => new ReprocessingMaterial(checked((int)(m.MaterialTypeID ?? 0)), m.Quantity ?? 0))
                     .ToArray(),
-                alchemy ? 1 : world.Settings.Industry.ReprocessingEfficiency
-            )
+            }
         );
         if (!EconomicStore.Enabled(world))
         {
             return quote;
         }
-        return quote with
+        return quote with { Recoverables = quote.Recoverables.Select(m => m with { CostCents = Charge(m) }).ToArray() };
+
+        long Charge(RecoveredMaterial material)
         {
-            Recoverables = quote
-                .Recoverables.Select(m =>
-                    m with
-                    {
-                        CostCents = EconomicRules.ReprocessingCharge(
-                            m.Quantity,
-                            EconomicStore.AdjustedPrice(world, m.TypeId) is > 0 and var price
-                                ? price
-                                : throw new InvalidDataException($"Missing positive adjusted price for material {m.TypeId}."),
-                            tax
-                        ),
-                    }
-                )
-                .ToArray(),
-        };
+            decimal price = EconomicStore.AdjustedPrice(world, material.TypeId);
+            // Build 3662168 reprocessing/util uses zero when an adjusted price is absent.
+            if (price <= 0 && !mutation)
+            {
+                throw new InvalidDataException($"Missing positive adjusted price for material {material.TypeId}.");
+            }
+            return EconomicRules.ReprocessingCharge(material.Quantity, Math.Max(0, price), tax);
+        }
     }
 
     private static decimal Tax(WorldAction world, Pilot pilot, ReprocessingFacility station)
     {
+        if (station.Yields is not null)
+        {
+            return EconomicStore.Enabled(world) ? station.Tax : 0;
+        }
         long owner = station.OwnerId;
         double standing = world.Set<SavedNpcStanding>().Find(pilot.Id, owner)?.Value ?? 0;
-        return EconomicRules.ReprocessingTax((decimal)station.Tax, standing);
+        return EconomicRules.ReprocessingTax(station.Tax, standing);
     }
 
     public ReprocessingQuotes Quote(long pilotId, long stationId, long activeShipId, IReadOnlyList<long> itemIds)
@@ -238,17 +311,19 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         if (itemIds.Count > 0)
         {
             double multiplier = AugmentationMultiplier(world, catalog, pilotId, Now);
-            quotes = Items(world, pilot, itemIds).Select(i => Quote(world, catalog, pilot, i, station, tax, multiplier)).ToArray();
+            quotes = Items(world, catalog, pilot, itemIds).Select(i => Quote(world, catalog, pilot, i, station, tax, multiplier)).ToArray();
         }
         var efficiencies = quotes
-            .Where(q =>
-                q.Recoverables.Count > 0
-                && station.ScrapmetalEfficiency != station.Efficiency
-                && IsScrapmetal(q.TypeId, catalog.Definitions.Items[q.TypeId].CategoryId)
-            )
+            .Where(q => q.Recoverables.Count > 0 || q.Randomized.Count > 0)
             .Select(q => q.TypeId)
             .Distinct()
-            .ToDictionary(typeId => typeId, _ => station.ScrapmetalEfficiency);
+            .Select(typeId =>
+            {
+                var type = catalog.Definitions.Items[typeId];
+                return (Type: typeId, Yield: station.EfficiencyFor(type.GroupId, IsScrapmetal(catalog, typeId, type.CategoryId)));
+            })
+            .Where(pair => pair.Yield != station.Efficiency)
+            .ToDictionary(pair => pair.Type, pair => pair.Yield);
         scope.Commit();
         return new((double)tax, station.Efficiency, quotes) { StationEfficiencyOverrides = efficiencies };
     }
@@ -346,17 +421,17 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         {
             throw new InvalidDataException("Reprocessing output must go to your current hangar or cargo.");
         }
-        var items = Items(world, pilot, itemIds, sourceId);
+        var items = Items(world, catalog, pilot, itemIds, sourceId);
         decimal tax = Tax(world, pilot, station);
         long now = time ?? Now;
         double multiplier = AugmentationMultiplier(world, catalog, pilotId, now);
         var quotes = items.Select(i => Quote(world, catalog, pilot, i, station, tax, multiplier)).ToArray();
-        if (quotes.Any(q => q.Portions == 0 || q.Recoverables.Count == 0))
+        if (quotes.Any(q => q.Portions == 0 || q.Recoverables.Count == 0 && q.Randomized.Count == 0))
         {
             throw new InvalidDataException("Each item stack must contain at least one complete reprocessing batch.");
         }
         Dictionary<int, int> output = [];
-        foreach (var material in quotes.SelectMany(q => q.Recoverables).Where(m => m.Quantity > 0))
+        foreach (var material in quotes.SelectMany(RandomizedReprocessingRules.Roll).Where(m => m.Quantity > 0))
         {
             output[material.TypeId] = checked(output.GetValueOrDefault(material.TypeId) + material.Quantity);
         }
@@ -390,6 +465,18 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             {
                 balance = EconomicStore.Pay(world, pilotId, station.OwnerId, stationId, WalletEntryType.ReprocessingTax, cost, now);
             }
+            if (station.Yields is not null)
+            {
+                EconomicStore.PayFacilityTax(
+                    world,
+                    checked((int)station.OwnerId),
+                    sponsor?.Id ?? pilotId,
+                    stationId,
+                    WalletEntryType.ReprocessingTax,
+                    cost,
+                    now
+                );
+            }
         }
         List<InventoryChange> changes = [];
         foreach (var (item, quote) in items.Zip(quotes))
@@ -399,6 +486,10 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             changes.Add(new(previous with { Quantity = item.Quantity }, previous));
             if (item.Quantity == 0)
             {
+                if (item.Singleton && world.Set<SavedMutatedItem>().Find(item.Id) is { } mutation)
+                {
+                    world.Remove(mutation);
+                }
                 world.Remove(item);
             }
         }

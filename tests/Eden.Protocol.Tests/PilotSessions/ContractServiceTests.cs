@@ -27,6 +27,44 @@ namespace Eden.Protocol.Tests.PilotSessions;
 public sealed class ContractServiceTests
 {
     [Fact]
+    public void NativeUpwellExchangeCarriesTheFullLocationThroughPickersSearchAndSettlement()
+    {
+        var clock = CalendarTestData.Clock();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        var live = UpwellContractTests.Prepare(db);
+        const long location = UpwellContractTests.StructureId;
+        long item;
+        using (var world = live.Economy.Begin())
+        {
+            item = world.NextItemId();
+            world.Add(UpwellContractTests.NewStack(item, location));
+            world.Commit();
+        }
+        using Client issuer = new(db, clock, 1000001);
+        using Client buyer = new(db, clock, 1000002);
+        issuer.Select();
+        buyer.Select();
+        var picked = Assert.IsType<PilotCallResult.Success>(issuer.Call("GetItemsInDockableLocation", [location, false]));
+        Assert.NotEmpty(BlueMarshal.Encode(picked.Reply));
+        var items = Assert.IsType<List<object?>>(WireAssertions.Materialize(picked.Reply));
+        var row = Assert.IsType<BlueConstructor>(Assert.Single(items));
+        Assert.Equal(location, Assert.IsType<object?[]>(row.Arguments[1])[3]);
+        var request = Request(item);
+        var fields = Assert.IsType<Dictionary<string, object?>>(request.State);
+        fields["startStationID"] = location;
+        fields["isPrivate"] = false;
+        fields["assignedToID"] = null;
+        long id = Created(issuer.Call("CreateContract", [request]));
+        var details = Fields(Reply(buyer.Call("GetContract", [id])));
+        Assert.Equal(location, Fields(details["contract"])["startStationID"]);
+        var contracts = db.Services.GetRequiredService<IPilotContracts>();
+        Assert.Equal(id, Assert.Single(contracts.Search(ContractAssetTestData.Other, new(LocationId: location)).Contracts).Contract.Id);
+        Reply(buyer.Call("AcceptContract", [id, false]));
+        var assets = db.Services.GetRequiredService<IPilotContractAssets>();
+        Assert.Equal(location, Assert.Single(assets.Station(ContractAssetTestData.Other, location)).LocationId);
+    }
+
+    [Fact]
     public async Task NpcStationContractsExcludeHullsDockedAtUpwellStructures()
     {
         const long issuer = ContractAssetTestData.Pilot;

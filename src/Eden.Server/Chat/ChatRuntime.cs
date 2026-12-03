@@ -14,19 +14,28 @@ using Eden.Server.Launcher;
 namespace Eden.Server.Chat;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class ChatRuntime(
+internal sealed partial class ChatRuntime(
     LauncherOptions options,
     TimeProvider clock,
     ICooperativeFleets fleets,
     ICorporationCommunications? communications = null,
     IAlliances? alliances = null,
     IAllianceSocial? allianceSocial = null,
-    IMilitiaEnlistment? militia = null
+    IMilitiaEnlistment? militia = null,
+    IChatHistoryStore? history = null,
+    IPlayerChatRooms? playerRooms = null,
+    IChatModerationStore? moderation = null,
+    IChatPilotDirectory? pilotDirectory = null
 ) : IPilotChat, IXmppChat
 {
     private const int QueueCapacity = 256;
     private static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(1);
     private readonly object _gate = new();
+    private readonly IChatHistoryStore? _history = history;
+    private readonly IChatPilotDirectory? _pilotDirectory = pilotDirectory;
+    private readonly IPlayerChatRooms? _playerRooms = playerRooms;
+    private readonly IChatModerationStore? _moderationStore = moderation;
+    private readonly TimeProvider _chatClock = clock;
 
     // Serialize saved subjects with joins without holding the chat gate while
     // entering the resident owner (traffic publication takes those locks in reverse).
@@ -34,7 +43,11 @@ internal sealed class ChatRuntime(
 
     // Give transient rooms a fresh namespace after restart so a saved client
     // window cannot accidentally address another newly created conversation.
-    private readonly ChatWorld _world = new(BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long))) & (long.MaxValue / 2));
+    private readonly ChatWorld _world = new(
+        BitConverter.ToInt64(RandomNumberGenerator.GetBytes(sizeof(long))) & (long.MaxValue / 2),
+        clock,
+        pilotDirectory
+    );
     private readonly Dictionary<string, PendingToken> _tokens = [];
     private readonly Dictionary<Guid, Channel<ChatDelivery>> _queues = [];
 
@@ -78,7 +91,7 @@ internal sealed class ChatRuntime(
             }
             foreach (
                 string expired in _tokens
-                    .Where(t => t.Value.Session == session || t.Value.Expires <= clock.GetUtcNow())
+                    .Where(t => t.Value.Session == session || t.Value.Expires <= _chatClock.GetUtcNow())
                     .Select(t => t.Key)
                     .ToArray()
             )
@@ -86,7 +99,7 @@ internal sealed class ChatRuntime(
                 _tokens.Remove(expired);
             }
             string token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-            _tokens.Add(Hash(token), new(session, pilot.Id, clock.GetUtcNow() + TokenLifetime));
+            _tokens.Add(Hash(token), new(session, pilot.Id, _chatClock.GetUtcNow() + TokenLifetime));
             return token;
         }
     }
@@ -98,7 +111,7 @@ internal sealed class ChatRuntime(
             if (
                 token.Length > 128
                 || !_tokens.TryGetValue(Hash(token), out var claim)
-                || claim.Expires <= clock.GetUtcNow()
+                || claim.Expires <= _chatClock.GetUtcNow()
                 || _world.Pilot(claim.Session) is not { } pilot
                 || pilot.Id != claim.PilotId
                 || username != pilot.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)
@@ -122,6 +135,7 @@ internal sealed class ChatRuntime(
         lock (_gate)
         {
             Dispatch(_world.Disconnect(connection));
+            _historyCursors.Remove(connection);
             if (_queues.Remove(connection, out var queue))
             {
                 queue.Writer.TryComplete();
@@ -129,10 +143,16 @@ internal sealed class ChatRuntime(
         }
     }
 
-    public void Join(Guid connection, ChatRoom room, string? requestId)
+    public void Join(Guid connection, ChatRoom room, string? requestId, string? password = null, int historySeconds = 0)
     {
         lock (_motdGate)
         {
+            bool passwordVerified = false;
+            if (room.Kind == ChatRoomKind.Player)
+            {
+                EnsurePlayerRooms();
+                passwordVerified = password is not null && VerifyPlayerRoomPassword(connection, room, password);
+            }
             string motd = "";
             if (room.Kind is ChatRoomKind.Corporation or ChatRoomKind.Alliance)
             {
@@ -154,6 +174,9 @@ internal sealed class ChatRuntime(
                     );
                 }
             }
+            bool mayPublishPendingMessage =
+                room.Kind is ChatRoomKind.Local or ChatRoomKind.Corporation or ChatRoomKind.Alliance or ChatRoomKind.Militia;
+            using var archive = historySeconds > 0 || mayPublishPendingMessage ? BeginArchive(room) : null;
             lock (_gate)
             {
                 if (room.Kind == ChatRoomKind.Fleet && _world.ConnectedPilot(connection) is { } pilot)
@@ -165,9 +188,16 @@ internal sealed class ChatRuntime(
                     RefreshAffiliation(connection, room);
                     RevokeStaleMilitiaMembers(room);
                 }
-                Dispatch(_world.Join(connection, room, requestId, clock.GetElapsedTime(0, clock.GetTimestamp()).Ticks));
-                if (room.Kind is ChatRoomKind.Corporation or ChatRoomKind.Alliance)
+                long now = _chatClock.GetElapsedTime(0, _chatClock.GetTimestamp()).Ticks;
+                var deliveries = _world.Join(connection, room, requestId, now, passwordVerified);
+                var replay = Replay(archive, connection, room, historySeconds);
+                Dispatch(PrepareArchive(archive, deliveries, replay));
+                if (
+                    historySeconds > 0 && archive is not null
+                    || room.Kind is ChatRoomKind.Corporation or ChatRoomKind.Alliance or ChatRoomKind.Player
+                )
                 {
+                    motd = _world.PlayerRoom(room)?.Motd ?? motd;
                     Dispatch([new(connection, new ChatEvent.Subject(room, motd))]);
                 }
             }
@@ -184,14 +214,19 @@ internal sealed class ChatRuntime(
 
     public void Send(Guid connection, ChatRoom room, string text, string id)
     {
-        lock (_gate)
+        lock (_motdGate)
         {
-            RefreshAffiliation(connection, room);
-            if (room.Kind == ChatRoomKind.Fleet && _world.ConnectedPilot(connection) is { } pilot)
+            using var archive = BeginArchive(room);
+            lock (_gate)
             {
-                Dispatch(_world.UpdateFleet(connection, fleets.Identity(pilot.Id)?.FleetId));
+                RefreshAffiliation(connection, room);
+                if (room.Kind == ChatRoomKind.Fleet && _world.ConnectedPilot(connection) is { } pilot)
+                {
+                    Dispatch(_world.UpdateFleet(connection, fleets.Identity(pilot.Id)?.FleetId));
+                }
+                var deliveries = _world.Send(connection, room, text, id, _chatClock.GetElapsedTime(0, _chatClock.GetTimestamp()).Ticks);
+                Dispatch(PrepareArchive(archive, deliveries, []));
             }
-            Dispatch(_world.Send(connection, room, text, id, clock.GetElapsedTime(0, clock.GetTimestamp()).Ticks));
         }
     }
 
@@ -234,17 +269,37 @@ internal sealed class ChatRuntime(
 
     public ChatRoom CreatePrivate(Guid session, long target)
     {
-        lock (_gate)
+        lock (_motdGate)
         {
-            return _world.CreatePrivate(session, target);
+            EnsurePlayerRooms();
+            lock (_gate)
+            {
+                return _world.CreatePrivate(session, target);
+            }
         }
     }
 
     public ChatRoom CreatePublic(Guid session, string name)
     {
-        lock (_gate)
+        lock (_motdGate)
         {
-            return _world.CreatePublic(session, name);
+            EnsurePlayerRooms();
+            long ownerId;
+            lock (_gate)
+            {
+                if (_playerRooms is null)
+                {
+                    return _world.CreatePublic(session, name);
+                }
+                ownerId = (_world.Pilot(session) ?? throw new InvalidDataException("Select a pilot before creating chat.")).Id;
+                _world.CheckRoomLimit(ownerId);
+            }
+            var settings = _playerRooms.Create(ownerId, name);
+            lock (_gate)
+            {
+                _world.RestorePlayerRoom(settings);
+            }
+            return settings.Room;
         }
     }
 
@@ -325,6 +380,10 @@ internal sealed class ChatRuntime(
 
     public ChatRoomInfo RoomInfo(Guid connection, ChatRoom room)
     {
+        if (room.Kind == ChatRoomKind.Player)
+        {
+            EnsurePlayerRooms();
+        }
         lock (_gate)
         {
             RefreshAffiliation(connection, room);
@@ -336,11 +395,12 @@ internal sealed class ChatRuntime(
         }
     }
 
-    public IReadOnlyList<ChatRoomInfo> PublicRooms()
+    public IReadOnlyList<ChatRoomInfo> PublicRooms(Guid? connection = null)
     {
+        EnsurePlayerRooms();
         lock (_gate)
         {
-            return _world.PublicRooms();
+            return _world.PublicRooms(connection);
         }
     }
 
@@ -360,6 +420,7 @@ internal sealed class ChatRuntime(
             ChatRoom? protectedRoom = delivery.Event switch
             {
                 ChatEvent.Message { Room.Kind: ChatRoomKind.Alliance } allianceMessage => allianceMessage.Room,
+                ChatEvent.ArchivedMessage { Room.Kind: ChatRoomKind.Alliance } archive => archive.Room,
                 ChatEvent.Subject { Room.Kind: ChatRoomKind.Alliance } subject => subject.Room,
                 _ => null,
             };
@@ -404,6 +465,10 @@ internal sealed class ChatRuntime(
                 continue;
             }
             bool accepted = queue.Writer.TryWrite(delivery);
+            if (accepted)
+            {
+                RememberArchiveDelivery(delivery);
+            }
             if (!accepted || delivery.Event is ChatEvent.Closed)
             {
                 if (!accepted)
@@ -413,6 +478,7 @@ internal sealed class ChatRuntime(
                     );
                 }
                 _queues.Remove(delivery.Recipient);
+                _historyCursors.Remove(delivery.Recipient);
                 queue.Writer.TryComplete();
                 foreach (var departed in _world.Disconnect(delivery.Recipient))
                 {

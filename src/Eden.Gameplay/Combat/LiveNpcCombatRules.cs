@@ -33,16 +33,14 @@ public static class LiveNpcCombatRules
             attributes.GetValueOrDefault(DogmaAttributeId.ThermalDamage)
         );
         damage = damage.Scale(attributes.GetValueOrDefault(DogmaAttributeId.DamageMultiplier) * incomingDamageMultiplier);
-        double chance = CombatDamage.HitChance(
+        double quality = NpcDirectWeaponRules.Quality(
+            attributes,
             range,
             CombatDamage.AngularVelocity(separation, velocity - npc.Velocity),
             ship.SignatureRadius,
-            attributes.GetValueOrDefault(DogmaAttributeId.MaxRange),
-            attributes.GetValueOrDefault(DogmaAttributeId.AccuracyFalloff),
-            attributes.GetValueOrDefault(DogmaAttributeId.TrackingSpeed),
-            attributes.GetValueOrDefault(DogmaAttributeId.WeaponSignatureResolution)
+            velocity.Length,
+            roll
         );
-        double quality = CombatDamage.ShotQuality(chance, roll);
         var applied = CombatDamage.Apply(ship.Health.At(now), ship.Health.Defense, damage.Scale(quality), ship.ShipId, now);
         int turret = checked((int)attributes.GetValueOrDefault(DogmaAttributeId.EntityTurretType));
         var contributors = InteractionHistoryRules.AddDamage(

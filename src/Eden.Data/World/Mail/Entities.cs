@@ -52,6 +52,17 @@ public sealed class SavedInboxNotification
                 Type == InboxNotificationType.StructureItemsDelivered
                     ? JsonSerializer.Deserialize<StructureDeliveryContent>(Message)
                     : null,
+            StructureOwnershipTransfer =
+                Type == InboxNotificationType.StructureOwnershipTransferred
+                    ? JsonSerializer.Deserialize<StructureOwnershipTransferContent>(Message)
+                    : null,
+            StructureReinforcement =
+                Type == InboxNotificationType.StructureReinforcementChanged
+                    ? JsonSerializer.Deserialize<StructureReinforcementNotice>(Message)
+                    : null,
+            OrbitalCombat = Type is InboxNotificationType.OrbitalAttacked or InboxNotificationType.OrbitalReinforced
+                ? JsonSerializer.Deserialize<OrbitalCombatNotificationContent>(Message)
+                : null,
             ExpertSystemTypeId = Type == InboxNotificationType.ExpertSystemExpired ? JsonSerializer.Deserialize<int>(Message) : null,
             MissionOfferExpiration =
                 Type == InboxNotificationType.MissionOfferExpired
@@ -67,6 +78,7 @@ public sealed class SavedInboxNotification
                 : null,
             OfficeRentalBill =
                 Type == InboxNotificationType.OfficeRentalBill ? JsonSerializer.Deserialize<OfficeRentalBillNotice>(Message) : null,
+            Hypernet = InboxRules.IsHypernet(Type) ? JsonSerializer.Deserialize<HypernetInboxContent>(Message) : null,
         };
 }
 
@@ -134,6 +146,7 @@ public sealed class SavedMailingList
     public string Name { get; set; } = "";
     public MailingListAccess DefaultAccess { get; set; }
     public MailingListRole DefaultRole { get; set; }
+    public long MailCostIsk { get; set; }
     public bool Deleted { get; set; }
     public string? WelcomeTitle { get; set; }
     public string? WelcomeBody { get; set; }

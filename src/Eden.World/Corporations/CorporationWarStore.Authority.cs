@@ -1,7 +1,9 @@
 using Eden.Data.World.Alliances;
 using Eden.Data.World.Corporations;
+using Eden.Data.World.Planetary;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Corporations;
+using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Runtime;
@@ -27,6 +29,12 @@ internal sealed partial class CorporationWarStore
         world is EconomyTransaction resident
         && resident.MayHaveCorporationWars()
         && ParticipatesInWar(resident, Organization(world, corporationId), now);
+
+    internal static bool HasPendingOrActiveWar(WorldAction world, int corporationId, long now)
+    {
+        int owner = Organization(world, corporationId);
+        return WarsInvolving(world, owner, now).Any(war => Finish(war) is not long end || end > now);
+    }
 
     private static bool ParticipatesInWar(EconomyTransaction world, int owner, long now) =>
         world.ParticipatesInCorporationWar(owner, now) || world.ParticipatesAsWarAlly(owner, now);
@@ -161,6 +169,18 @@ internal sealed partial class CorporationWarStore
     private static IEnumerable<SavedStructure> CorporationStructures(WorldAction world, int corporationId) =>
         world.Filter<SavedStructure>(s => s.CorporationId == corporationId).AsEnumerable();
 
+    private static IEnumerable<SavedPlanetaryOffice> CustomsOffices(WorldAction world, int owner)
+    {
+        IEnumerable<int> corporations =
+            world.Set<SavedAlliance>().Find(owner) is { ClosedAt: null }
+                ? world.Filter<SavedAllianceMember>(row => row.AllianceId == owner).Select(row => row.CorporationId).AsEnumerable()
+            : Organization(world, owner) == owner ? [owner]
+            : [];
+        return corporations
+            .Where(corporation => world.Set<SavedCorporation>().Find(corporation) is { ClosedAt: null })
+            .SelectMany(corporation => world.Filter<SavedPlanetaryOffice>(office => office.CorporationId == corporation));
+    }
+
     private static long? EligibilityLoss(WorldAction world, int owner, long now, long? declaredAt = null)
     {
         if (world.Set<SavedAlliance>().Find(owner)?.ClosedAt is long allianceClosed)
@@ -172,7 +192,18 @@ internal sealed partial class CorporationWarStore
             return corporationClosed;
         }
 
-        var history = Structures(world, owner).Select(s => (Start: s.DeployedAt, End: Departure(s, now))).ToArray();
+        var history = Structures(world, owner)
+            .Select(s => (Start: s.DeployedAt, End: Departure(s, now)))
+            .Concat(
+                CustomsOffices(world, owner)
+                    .Select(office =>
+                        (
+                            Start: office.OwnershipStartedAt,
+                            End: office.Stage == PlanetaryOfficeStage.Destroyed ? (long?)office.StageEndsAt : null
+                        )
+                    )
+            )
+            .ToArray();
         if (declaredAt is long since)
         {
             // Keep the original loss when a replacement was deployed before a delayed maintenance tick.

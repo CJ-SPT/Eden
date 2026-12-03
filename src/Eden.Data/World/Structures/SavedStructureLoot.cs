@@ -12,4 +12,6 @@ public sealed class SavedStructureLoot
     public double Y { get; set; }
     public double Z { get; set; }
     public long ExpiresAt { get; set; }
+    public int? TypeId { get; set; }
+    public bool Abandoned { get; set; } = true;
 }

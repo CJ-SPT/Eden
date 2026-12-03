@@ -8,6 +8,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Corporation projects and freelance jobs](#corporation-projects-and-freelance-jobs)
+- [Friendly fire and structure transfer preferences](#friendly-fire-and-structure-transfer-preferences)
 - [Native corporation asset deliveries](#native-corporation-asset-deliveries)
 - [Corporate invite, wallet recipient and aggression lookups](#corporate-invite-wallet-recipient-and-aggression-lookups)
 - [Corporation and alliance UI audit](#corporation-and-alliance-ui-audit)
@@ -65,6 +67,69 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Corporation window voting-capability startup correction](#corporation-window-voting-capability-startup-correction)
 - [Player corporation applications and membership](#player-corporation-applications-and-membership)
 - [Player corporations: creation foundation](#player-corporations-creation-foundation)
+
+## Corporation projects and freelance jobs
+
+Corporation goals retain manual progress and support automatic tracking for the contribution methods in the pinned creation
+form. The server matches the committed activity against the goal's item, location, organization, ship, and activity filters.
+Eligible members can view their progress and claim funded ISK from Opportunities. Project Managers can review participant
+summaries, close projects and delete completed work. A project reserves its reward budget from the authorized wallet division.
+A cancellation returns unused funds to the master wallet. Expiry restores the unused funds to the funding division. Earned
+payouts stay available to the contributor through closure, deletion, or a corporation change. Contribution and activity commit
+together and are captured by the same checkpoint.
+
+Pilots docked at a corporation office can drop personal items into its Projects hangar. The bound `Add` and `MultiAdd` calls
+use `flagCorpGoalDeliveries = 184`. The server validates ownership, source access, office and eligible demand before committing
+the transfer. Each delivered unit is allocated once in saved goal order. A mixed or over-limit drop rolls back as a unit.
+
+Freelance jobs use 23 public Gateway requests for job management, contribution definitions, and deliveries. Managers choose
+from the ten published contribution methods, fund rewards, set dates or participant limits, and broadcast from eligible
+offices. Pilots find jobs through Opportunities within five jumps or Corporation Show Info, commit or resign, contribute,
+and claim earned ISK. Managed jobs expose participant and report reads. Access lists govern discovery and enrollment.
+Character age is checked at enrollment. Removing an access list keeps existing commitments eligible and blocks new ones.
+
+Explicit freelance item delivery identifies the job and source stack. The accepted items enter the recipient corporation's
+Capsuleer Deliveries at the station or structure with flag `187`. Project Managers and directors can inspect and withdraw
+them. A successful creation receipt is reused for 30 seconds when the same authenticated character and application instance
+resend an identical draft, covering native timeout retries with a new correlation UUID.
+
+Build **3662168** `code.ccp` SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+The create form and reply formats are in `corporation/client/goals/goalMessenger.py:98–134,184–222`,
+`goalMessengerUtil.py:594–727`, and `goalsController.py:618–638`. The latter applies a `ContributedNotice` increment to the
+local pilot, so other members receive the total through `ProgressedNotice`. The native item drop is in `invControllers.py:476–590,907–932`
+(`3976d2788023`), with office demand calculated in `goalsController.py:502–519` (`cc4ebd30b954`). Gateway fields come from the
+`eve_public.goal`, `eve_public.corporationgoal.api`, and `eve_public.freelance` descriptors in the signed archive. Freelance
+definitions and localization IDs come from `sde/freelanceJobSchemas` and `client/localization_fsd_en-us`. The stock broker
+retry and custody behavior is in `freelanceprojects/client/messenger.py:148–182,437–439`, `publicGateway/grpc/requestBroker.py:48–57`,
+and `invControllers.py:1076–1108`. EVE.js `a57aa324` provides comparative shapes in `corpGoalsProto.js` and
+`freelanceGatewayService.js`. World schema **276** preserves existing goal progress, restores the pinned selectors on saved
+automatic goals, and checkpoints projects and earned rewards.
+[CCP corporation projects](https://support.eveonline.com/hc/en-us/articles/9583433729308-Corporation-Projects) ·
+[CCP project escrow](https://www.eveonline.com/news/view/havoc-expansion-notes) ·
+[CCP freelance jobs](https://support.eveonline.com/hc/en-us/articles/20210930509340-Freelance-Jobs) ·
+[CCP Capsuleer Deliveries](https://www.eveonline.com/news/view/patch-notes-version-23-01) ·
+[EVE University corporation logistics](https://wiki.eveuniversity.org/Corporation_logistics) ·
+[EVE.js corporation goal messages](https://github.com/evejs-emu/evejs/blob/a57aa32437710af8e2eb2e1360fbc88b8b65c42f/server/src/_secondary/express/gatewayServices/corpGoalsProto.js)
+
+[Combined organization validation](../feature-audit-3662168.md#corporations-alliances-and-wars-update-december-2-2026)
+
+## Friendly fire and structure transfer preferences
+
+CEOs and directors can schedule a friendly-fire change and opt in to receiving structure transfers. The bound `corpRegistry`
+aggression setter returns the pending permission and its exact 24-hour deadline. The current permission stays effective until
+that timestamp. A repeated pending request retains its original deadline. The ordinary aggression setting and bulk read use
+the same saved state, and updates reach connected members. Crimewatch reads the authoritative corporation membership at the
+time of the attack, applies the setting to same-corporation pilots, and still enforces the 0.95 safe-security restriction.
+The structure preference is immediate and defaults to declining transfers. The existing customs-office ownership transfer
+checks the receiving corporation's preference.
+
+Pinned call and response shapes are in `corp_ui_home.py:604–671` (`e10dc1e988cd`) and
+`crimewatch/corp_aggression/settings.py:30–69` (`4a8a90b35c66`). The client applies its legality and refresh rules in
+`crimewatchSvc.py:451–464,615–626` (`2f932d9e16ac`) and `eveuniverse/security.py:30–42`. EVE.js `a57aa324`
+provides the same deadline shape in `aggressionSettingsState.js` (`38631a88b6e8`). Upwell ownership transfer is tracked under
+[Upwell structures](../feature-audit-3662168.md#economy-organizations-and-territory).
+[CCP structure transfer and war policy](https://www.eveonline.com/news/view/war-declaration-changes-the-war-adjacent-to-christmas) ·
+[EVE University friendly fire](https://wiki.eveuniversity.org/Forming_a_corporation)
 
 ## Native corporation asset deliveries
 

@@ -133,7 +133,15 @@ internal sealed class CorporationRecruitmentStore(WorldDatabase database, TimePr
                 }
                 if (
                     corporations.TryGetValue(row.CorporationId, out var details)
-                    && CorporationRecruitmentRules.Match(query, ad, details) is int grade
+                    && CorporationRecruitmentRules.Match(
+                        query,
+                        ad,
+                        details with
+                        {
+                            FriendlyFireEnabled = CorporationAggressionSettings.From(details).FriendlyFireLegal(now),
+                        }
+                    )
+                        is int grade
                 )
                 {
                     matches.Add(new(grade, ad));

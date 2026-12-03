@@ -117,7 +117,8 @@ public static partial class MailRules
 
     public static void Draft(MailDraft draft)
     {
-        if (draft.ApprovedContactCostIsk is < 0 or > MailContactRules.MaximumApprovalIsk)
+        long maximumApproval = draft.ListId.HasValue ? MailContactRules.MaximumMailApprovalIsk : MailContactRules.MaximumApprovalIsk;
+        if (draft.ApprovedContactCostIsk < 0 || draft.ApprovedContactCostIsk > maximumApproval)
         {
             throw new InvalidDataException("Invalid mail contact charge approval.");
         }

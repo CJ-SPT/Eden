@@ -142,6 +142,7 @@ internal sealed class MiningHandler(
                     && cycle.Repeats > 0
                     && !result.Depleted
                     && !result.CargoFull
+                    && !result.ShipDestroyed
                     && (!cycle.Automatic || AutoRepeatThreshold is not int threshold || !result.HoldFill.Reached(threshold))
                 )
                 {
@@ -175,7 +176,7 @@ internal sealed class MiningHandler(
             context.Pilot.PilotId,
             cycle.Laser.ItemId,
             cycle.Target,
-            new(fraction, completed, new(Roll(), Roll(), Roll(), Roll(), Roll(), Roll()))
+            new(fraction, completed, new(Roll(), Roll(), Roll(), Roll(), Roll(), Roll(), Roll()))
         );
         if (result.Cargo is { } change)
         {

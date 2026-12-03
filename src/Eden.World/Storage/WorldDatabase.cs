@@ -51,15 +51,20 @@ public sealed record WorldDatabase(string Path)
 
     private long _bookmarkRevision;
     private long _accessGroupRevision;
+    private long _contractRevision;
     internal long BookmarkRevision => Volatile.Read(ref _bookmarkRevision);
     internal long AccessGroupRevision => Volatile.Read(ref _accessGroupRevision);
+    internal long ContractRevision => Volatile.Read(ref _contractRevision);
 
     internal void NotifyBookmarksChanged() => Interlocked.Increment(ref _bookmarkRevision);
+
+    internal void NotifyContractsChanged() => Interlocked.Increment(ref _contractRevision);
 
     internal void NotifyAccessGroupsChanged()
     {
         Interlocked.Increment(ref _accessGroupRevision);
         NotifyBookmarksChanged();
+        Eden.World.Runtime.LiveWorld.Find(Path)?.Economy.RefreshIndustryFacilities();
     }
 
     internal ConcurrentDictionary<int, long> CorporationContactStamps { get; } = new();

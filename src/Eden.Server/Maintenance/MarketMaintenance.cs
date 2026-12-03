@@ -14,7 +14,8 @@ internal sealed class MarketMaintenance(
     IResourceRenewal? resources = null,
     WorldDatabase? database = null,
     IMarketDemandMaintenance? demand = null,
-    IPilotOperationScope? operations = null
+    IPilotOperationScope? operations = null,
+    IHypernetMaintenance? hypernet = null
 ) : IDisposable, IAsyncDisposable
 {
     internal static readonly TimeSpan Interval = TimeSpan.FromSeconds(1);
@@ -77,6 +78,10 @@ internal sealed class MarketMaintenance(
         if (demand is not null)
         {
             Run("Market demand", () => demand.AdvanceDemand());
+        }
+        if (hypernet is not null)
+        {
+            Run("HyperNet offer expiry", hypernet.Expire);
         }
         if (resources is not null && clock.GetUtcNow() >= _nextResourceCheck)
         {

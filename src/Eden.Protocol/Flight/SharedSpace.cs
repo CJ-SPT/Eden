@@ -5,6 +5,7 @@ using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Defenses;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
@@ -220,7 +221,7 @@ internal sealed class SharedSpace(
     IPilotGateCloak? gateCloaks = null,
     Eden.Gameplay.Structures.IPilotTethering? tethering = null,
     IMilitiaFlightPresence? militiaPresence = null
-) : IPilotCombatPresence, IConduitArrivalEvents, ITravelFilamentSpace, Eden.Protocol.Gateway.IShipSkinVisibility
+) : IPilotCombatPresence, IConduitArrivalEvents, ITravelFilamentSpace, IProvingArrivalEvents, Eden.Protocol.Gateway.IShipSkinVisibility
 {
     // The coordinator owns copied navigation states. Connections retain their socket and notification queue.
     private readonly ConcurrentDictionary<long, ShipContact> _ships = new();
@@ -362,7 +363,10 @@ internal sealed class SharedSpace(
     private readonly ConcurrentDictionary<long, CapitalJump> _conduitArrivals = new();
     private readonly ConcurrentDictionary<long, TravelFilamentArrival> _filamentArrivals = new();
 
-    internal bool HasPassengerArrival(long ship) => _conduitArrivals.ContainsKey(ship) || _filamentArrivals.ContainsKey(ship);
+    private readonly ConcurrentDictionary<long, ProvingArrival> _provingArrivals = new();
+
+    internal bool HasPassengerArrival(long ship) =>
+        _conduitArrivals.ContainsKey(ship) || _filamentArrivals.ContainsKey(ship) || _provingArrivals.ContainsKey(ship);
 
     internal CapitalJump? TakeConduitArrival(long ship) => _conduitArrivals.TryRemove(ship, out var arrival) ? arrival : null;
 
@@ -373,6 +377,10 @@ internal sealed class SharedSpace(
     public void Publish(int origin, TravelFilamentArrival arrival) =>
         PublishArrival(origin, arrival.Pilot.ShipId, _filamentArrivals, arrival);
 
+    internal ProvingArrival? TakeProvingArrival(long ship) => _provingArrivals.TryRemove(ship, out var arrival) ? arrival : null;
+
+    public void Publish(int origin, ProvingArrival arrival) => PublishArrival(origin, arrival.Pilot.ShipId, _provingArrivals, arrival);
+
     public TravelFilamentError? Blocker(int system, long ship, bool requireOnline) =>
         RunMotion<TravelFilamentError?>(
             system,
@@ -382,7 +390,9 @@ internal sealed class SharedSpace(
                     { Pilot.SystemId: var current, Vacant: false } contact when current == system => contact switch
                     {
                         { SelfDestructTime: not null } => TravelFilamentError.SelfDestructing,
-                        _ when contact.UndockProtectionUntil > Now || ArrivalProtected(contact) => TravelFilamentError.Invulnerable,
+                        _ when LockProtected(contact)
+                                || SpatialStatus(contact.Pilot.ShipId).TacticalRecloneProtected(Now)
+                                || ArrivalProtected(contact) => TravelFilamentError.Invulnerable,
                         { Warp: not null } or { AlignTo: not null } => TravelFilamentError.InWarp,
                         { DepartureGate: not null } or { MicroJump: not null } => TravelFilamentError.SessionChange,
                         _ => null,
@@ -785,9 +795,16 @@ internal sealed class SharedSpace(
         _ships.Values.Where(ship => ship.Pilot.SystemId == systemId && Targetable(ship));
 
     private bool Targetable(ShipContact ship) =>
-        InTargetableFlight(ship) && !ArrivalProtected(ship) && !LockProtected(ship) && !IsCloaked(ship.Pilot.ShipId);
+        InTargetableFlight(ship) && !ArrivalProtected(ship) && !LockProtected(ship) && !CloakedOrRecloneProtected(ship.Pilot.ShipId);
 
-    private bool LockProtected(ShipContact ship) => ship.UndockProtectionUntil != 0 && ship.UndockProtectionUntil > Now;
+    private bool LockProtected(ShipContact ship) => ship.UndockProtectionUntil > Now;
+
+    private bool CloakedOrRecloneProtected(long ship)
+    {
+        var status = SpatialStatus(ship);
+        long now = Now;
+        return status.Cloaked(now) || status.TacticalRecloneProtected(now);
+    }
 
     private static bool InTargetableFlight(ShipContact ship) =>
         ship.Pilot.Position is not null
@@ -854,7 +871,7 @@ internal sealed class SharedSpace(
             || ArrivalProtected(ship)
             || LockProtected(ship)
             || ship.Health?.Remaining.Destroyed == true
-            || IsCloaked(id)
+            || CloakedOrRecloneProtected(id)
             || origin.DistanceTo(position) > NavigationDefinitions.MaximumTargetDistance
         )
         {
@@ -1040,7 +1057,7 @@ internal sealed class SharedSpace(
         {
             if (autonomous?.Owns(shipId) == true)
             {
-                return autonomous.Read(systemId, shipId) is { Protected: false } resident && !IsCloaked(shipId)
+                return autonomous.Read(systemId, shipId) is { Protected: false } resident && !CloakedOrRecloneProtected(shipId)
                     ? new(shipId, resident.Sighting.Position, resident.Sighting.Velocity)
                     : null;
             }
@@ -1054,7 +1071,7 @@ internal sealed class SharedSpace(
                 && ship.Warp is null
                 && ship.DepartureGate is null
                 && !ArrivalProtected(ship)
-                && !IsCloaked(ship.Pilot.ShipId)
+                && !CloakedOrRecloneProtected(shipId)
                 && ship.Health?.Remaining.Destroyed != true
                 && !TetherProtected(shipId)
                 ? new(shipId, position, ship.Velocity)
@@ -1071,14 +1088,19 @@ internal sealed class SharedSpace(
         RunMotion(
             systemId,
             () =>
-                IsGateCloaked(shipId)
-                || TetherProtected(shipId)
-                || (
-                    autonomous?.Owns(shipId) == true
-                        ? autonomous.Read(systemId, shipId)?.Protected == true
-                        : _ships.TryGetValue(shipId, out var ship)
-                            && (ship.Warp is not null || ship.DepartureGate is not null || ArrivalProtected(ship))
-                ),
+            {
+                var status = SpatialStatus(shipId);
+                long now = Now;
+                return status.GateCloaked(now)
+                    || status.TacticalRecloneProtected(now)
+                    || TetherProtected(shipId)
+                    || (
+                        autonomous?.Owns(shipId) == true
+                            ? autonomous.Read(systemId, shipId)?.Protected == true
+                            : _ships.TryGetValue(shipId, out var ship)
+                                && (ship.Warp is not null || ship.DepartureGate is not null || ArrivalProtected(ship))
+                    );
+            },
             nameof(IsAreaProtected)
         );
 
@@ -1109,13 +1131,15 @@ internal sealed class SharedSpace(
     {
         using (EnterMotion(systemId: systemId))
         {
-            if (IsGateCloaked(shipId))
-            {
-                return null;
-            }
             if (_ships.ContainsKey(shipId) || autonomous?.Owns(shipId) == true)
             {
                 return FindOnline(systemId, shipId);
+            }
+            var status = SpatialStatus(shipId);
+            long now = Now;
+            if (status.GateCloaked(now) || status.TacticalRecloneProtected(now))
+            {
+                return null;
             }
             return crimewatch?.LoggedOff(systemId).FirstOrDefault(p => p.Pilot.ShipId == shipId)?.Pilot.Position is { } offline
                 ? new(shipId, offline, SpacePosition.Zero)

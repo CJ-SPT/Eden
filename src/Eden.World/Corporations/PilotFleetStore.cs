@@ -343,16 +343,11 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
         {
             throw new InvalidDataException("Leave the ship you are currently piloting while docked in a station.");
         }
-        var type =
-            (
-                catalog.FittingType(FleetDefinitions.CapsuleType) is { GroupId: FleetDefinitions.CapsuleGroup } capsuleDefinition
-                    ? capsuleDefinition
-                    : null
-            ) ?? throw new InvalidDataException("The catalog has no capsule.");
+        var type = CapsuleCatalog.Preferred(world, catalog, pilotId);
         var capsule = world
             .Filter<Ship>(s =>
                 s.OwnerId == pilotId
-                && s.TypeId == type.Id
+                && (s.TypeId == FleetDefinitions.CapsuleType || s.TypeId == FleetDefinitions.AuroralCapsuleType)
                 && (s.StructureId ?? (long)s.StationId) == old.DockedLocationId
                 && s.Position == null
                 && s.StoredInId == null
@@ -360,6 +355,7 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
             .OrderBy(s => s.Id)
             .FirstOrDefault();
         bool created = capsule is null;
+        var refreshed = capsule is null ? null : CapsuleCatalog.Synchronize(catalog, capsule, type);
         capsule ??= world
             .Add(
                 new Ship
@@ -376,7 +372,10 @@ internal sealed class PilotFleetStore(WorldDatabase database, SqliteWorld lookup
         pilot.ActiveShip = capsule;
         pilot.ActiveShipId = capsule.Id;
         world.SaveChanges();
-        var changes = created ? new InventoryChange[] { new(Read(catalog, capsule), null) } : [];
+        InventoryChange[] changes =
+            created ? [new(Read(catalog, capsule), null)]
+            : refreshed is null ? []
+            : [refreshed];
         var activePilot = lookup.FindPilot(world, pilot.AccountId, pilotId)!;
         transaction.Commit();
         return new(activePilot, changes);

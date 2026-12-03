@@ -8,10 +8,14 @@
   shows stored, paid and forfeited loyalty points.
   [Fitting and modules](#fitting-weapons-and-modules) · [Supported missions](missions.md) ·
   [Sansha Incursion LP journal](protocol/incursions.md#incursion-loyalty-point-journal)
-- **Exploration.** Scan and hack data and relic sites, explore wormholes with mass and lifetime limits, and run Abyssal pockets.
-  [Scanning and hacking](protocol/information.md) · [Wormholes](protocol/wormholes.md) · [Abyssal Deadspace](protocol/abyssal.md)
+- **Exploration.** Scan and hack data and relic sites, follow mapped wormhole statics into Thera and shattered space, and run
+  high-class Sleeper and Drifter encounters, seeded Abyssal pockets, and rotating Proving Grounds events.
+  [Scanning and hacking](protocol/information.md) · [Wormholes](protocol/wormholes.md#mapped-statics-and-high-class-escalations) ·
+  [Abyssal Deadspace](protocol/abyssal.md)
 - **Industry and trade.** Mine resources, operate planetary colonies and moon refineries, run blueprint and production jobs,
   and trade under the world's market preset. [Industry](#mining-industry-and-economy) · [Planetary industry](protocol/planetary.md)
+  Planetary colonies use shared, regenerating resource deposits and reusable native templates. Corporations can deploy,
+  defend and transfer customs offices, set tariffs by standing, and collect the resulting fees.
 - **Fleets and territory.** Form fleets, manage corporations and alliances, deploy Upwell structures, and contest sovereignty.
   [Fleets](#cooperative-fleets) · [Corporations](corporations.md) · [Structures](protocol/structures.md) · [Sovereignty](protocol/sovereignty.md)
 - **Faction Warfare.** Enlist a pilot, corporation or alliance. Run militia missions, earn ranks and LP, capture complexes and
@@ -57,7 +61,7 @@ The linked protocol records contain scope, source revisions and validation for i
 - [Travel and navigation](#travel-and-navigation)
 - [Player Upwell structures](#player-upwell-structures)
 - [Inventory, ships and holds](#inventory-ships-and-holds)
-- [Personal contracts](#personal-contracts)
+- [Contracts and direct trade](#contracts-and-direct-trade)
 - [Mining, industry and economy](#mining-industry-and-economy)
 - [Combat and NPC populations](#combat-and-npc-populations)
 - [Fitting, weapons and modules](#fitting-weapons-and-modules)
@@ -203,7 +207,16 @@ prevent or interrupt the countdown. Completion removes the ship from space and s
 
 ## Chat, mail and social features
 
-Native chat now supports multi-pilot Local, corporation and alliance chat, and private conversations over TLS. Local membership follows the selected pilot’s system and cleans up on disconnect/logoff; delayed Local hides silent peers. Chat completes the native availability handshake before joining channels. Initial joins include complete native rosters, and a bounded startup wait preserves the first message racing its system-channel join. The companion launcher provisions certificate trust only in prepared client copies. Server-side archives and persistent custom channel settings remain deferred. See the [chat notes](protocol/social.md#native-chat-and-multi-pilot-local-november-5-2026).
+Native chat supports multi-pilot Local, organization channels and private conversations over TLS. Local follows the pilot's
+system, and delayed Local hides silent peers. The initial join includes the native roster and preserves a first message that
+races the system-channel join. The launcher provisions certificate trust in prepared client copies.
+[Native chat and Local](protocol/social.md#native-chat-and-multi-pilot-local-november-5-2026)
+
+Player channels keep their names, topics, passwords, access modes and moderation settings across restarts. Owners and
+operators can grant access, mute or ban pilots, and manage character, corporation and alliance access. Authorized native
+reconnects replay up to 25 recent messages per saved room. Private conversations, fleet chat and delayed Local remain live only.
+[Player-owned channels and moderation](protocol/social.md#persistent-player-channels-and-moderation) ·
+[Native chat history](protocol/social.md#native-chat-history)
 
 Declined chat invitations clear the inviter's pending request. The client can display whether the invite was rejected or blocked.
 [Chat invitation declines](protocol/social.md#chat-invitation-declines)
@@ -213,9 +226,10 @@ Open **Help** to join the channel for the session language, or choose **Rookie H
 
 Mailing lists support native creation, joining, membership and role management, welcome messages and subscriber broadcasts.
 Managers can set access rules for characters, corporations and alliances. Delivery snapshots preserve each mailbox's state
-and keep subscriber identities private. Paid CSPA remains pending.
+and keep subscriber identities private. A configured list fee is included in the sender's CSPA approval and committed with
+delivery. Joining and automatic welcome mail are free.
 [Mailing-list notes](protocol/social.md#persistent-mailing-lists) ·
-[Organization access](protocol/social.md#mailing-list-organization-access)
+[Organization access](protocol/social.md#mailing-list-organization-access) · [Paid list posts](protocol/social.md#paid-mailing-list-posts)
 
 Synchronized mailing-list messages populate their folders and unread counts.
 [Mailing-list synchronization](protocol/social.md#mailing-list-folders-after-mail-synchronization)
@@ -285,10 +299,12 @@ recruitment, shares, dividends, voting and CEO succession. Alliance members can 
 executor, and the executor can transfer EverMarks to member corporations.
 [Corporation features](corporations.md) · [Alliance EverMark eligibility](protocol/alliances.md#alliance-membership-age-and-evermark-donations)
 
-Corporation Project Managers can create persistent goals, manually update their progress, close them and remove them.
-Goal definitions and state appear to corporation members after reconnect. Automatic contribution tracking and goal
-rewards are not implemented.
-[Corporation goal protocol](protocol/compatibility.md#corporation-goal-creation-and-persistence-november-29-2026)
+Corporation Project Managers can create manual and automatic goals, fund ISK rewards, and review member contributions.
+Members can deliver eligible items into the Projects hangar and claim earned rewards in Opportunities. Corporations can
+also publish freelance jobs with funded rewards, office broadcasts, age and access restrictions, and participant management.
+Directors and CEOs can schedule changes to friendly fire and control inbound structure transfers.
+[Projects and freelance jobs](protocol/corporations.md#corporation-projects-and-freelance-jobs) ·
+[Administration controls](protocol/corporations.md#friendly-fire-and-structure-transfer-preferences)
 
 Corporations can rent offices at eligible Upwell structures. Station Managers can set office fees by access list.
 Members use the corporation's shared divisions at the structure, and closing an office moves its contents through
@@ -401,8 +417,25 @@ Use **Orbit** or **Keep at Range** on a nearby ship, NPC, asteroid or wreck to c
 
 ## Player Upwell structures
 
+Structure managers can create, duplicate and assign Access List profiles in Structure Browser. Profiles set docking,
+defense, navigation and moon-drill access, and prices for market, industry, reprocessing, clone and office services.
+Corporation directors can transfer eligible structures to consenting corporations. The receiving corporation's default
+profile takes effect on transfer. [Access profiles](protocol/structures.md#native-structure-access-profiles) ·
+[Ownership transfer](protocol/structures.md#corporation-ownership-transfer)
+
+Deployment checks the pinned system exclusions and hull-specific placement distances. Hostile sovereignty can lengthen
+anchoring or block medium hulls at sufficiently high Activity Defense Multiplier.
+[Pinned anchoring restrictions](protocol/structures.md#pinned-anchoring-restrictions)
+
+When a structure finishes decommissioning, fitted equipment goes into a separate public container and the hull can be
+scooped into a nearby ship's cargo, fleet hangar, or infrastructure hold.
+[Upwell decommissioning and public recovery](protocol/structures.md#upwell-decommissioning-and-public-recovery)
+
 Corporation directors can save a preferred Upwell reinforcement hour. The deployment picker starts with that hour and
 accepts a different hour for an individual deployment. [Corporation reinforcement default](protocol/structures.md#corporation-default-reinforcement-hour)
+Managers can also schedule reinforcement changes from Structure Browser. The existing schedule remains in effect
+until the 30-day notice period ends and the structure is fully repaired.
+[Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)
 
 Ordinary targeted warp disruption prevents Upwell docking while its active strength exceeds the ship's warp core strength.
 Pilots can retry when the effect expires or their stabilizer ties the incoming strength.
@@ -512,6 +545,9 @@ scanned position after obtaining a 100% result.
 [Combat probes resolve contacts in space](protocol/information.md#combat-probes-resolve-contacts-in-space)
 Directional scan can spot deployed core and combat probes even when the launching ship is cloaked.
 [Directional scans detect deployed probes](protocol/information.md#directional-scans-detect-deployed-probes)
+Core and combat probes travel to their assigned formation before analyzing. Directional scans follow their current
+position. Remotely recalled probes take time to return and enter the original ship's hold when they arrive.
+[Probe travel and recall](protocol/information.md#probe-travel-and-recall)
 Movement commands and cloak proximity checks also use the current position of a drifting hull.
 [Current vacant hull positions](protocol/navigation.md#current-vacant-hull-positions-for-movement-and-cloaking)
 
@@ -534,6 +570,10 @@ Cargo scanners can inspect locked field containers and identify blueprint copies
 [Cargo scans for field containers and blueprints](protocol/information.md#cargo-scans-for-field-containers-and-blueprints)
 They also preview exploration loot before a successful hack and show the remaining items after it.
 [Cargo scans preview exploration caches](protocol/information.md#cargo-scans-preview-exploration-caches)
+Hacking boards vary by difficulty, including harder defenses and caches with concealed utilities or defenders.
+Known space can host staged Sleeper Caches, rogue drone research sites, chemical labs, and the AEGIS Security Facility.
+Use data and relic analyzers to unlock controls and recover seeded rewards while avoiding hazards and responses.
+[Rare exploration](protocol/information.md#rare-exploration-sites)
 Released reusable cargo containers can be opened and scooped from space with their contents and settings intact.
 [Releasing reusable cargo containers](protocol/inventory.md#releasing-reusable-cargo-containers-from-space-loot)
 
@@ -541,7 +581,19 @@ The station's **Board my Corvette** button boards a free recovery ship for the p
 
 The Tech I hull goal has a reproducible **275-type** inventory, including faction and special editions. Its verified first cohort added **Merlin, Punisher, Incursus and Rifter**, with native NPC combat and catalog weapon, resistance and local repair bonuses. The verified small-hull expansion covers all 99 qualifying frigates, destroyers, shuttles and corvettes, including Chremoas, Imp, Raiju and Zephyr. Catalog bonuses feed the existing fitting and operation calculations; Dramiel, Chremoas and Mekubal also receive their 75% projectile reload reduction. The generated [per-hull capability record](tech-one-hulls.json) identifies fitting limits, holds and deferred roles such as drones, probes and hacking. See the [small-hull acceptance record](protocol/hulls.md#tech-i-hull-expansion-milestone-2) for all-hull automated checks, eleven additional native flight checks, corvette recovery and restart results. The combat expansion adds all 101 qualifying cruisers, battlecruisers and battleships, with medium/large weapon selectors, attack-battlecruiser fitting reductions and battleship tank roles. The [combat-hull acceptance record](protocol/hulls.md#tech-i-hull-expansion-milestone-3) records 1,477 automated tests and six representative native flight/combat checks. The [industrial and utility expansion](protocol/hulls.md#tech-i-hull-expansion-milestone-4) adds 35 hulls, personal specialized holds, assembled ship transport and ordinary strip miners. Its native checks cover hauling, rejected cargo, stored-ship recovery, barge mining, freighter fitting and a yacht flight. Assembly now admits 235 of the 275 catalog IDs. Capital admission, capsule exceptions and the final audit remain deferred; work stops after milestone 4.
 
-## Personal contracts
+<a id="personal-contracts"></a>
+
+## Contracts and direct trade
+
+Pilots can create item exchanges, auctions and couriers personally or for their corporation at NPC stations and
+Upwell structures. Private contracts can be assigned to a pilot, a player corporation or the issuer's alliance.
+Corporate actions use the authorized wallet division and corporation inventory. Participants can forward intact
+courier packages through another courier contract, an item exchange or docked direct trade. Direct trade also supports
+ISK and vault PLEX.
+[Corporation contracts](protocol/contracts.md#corporation-contracts-and-private-assignments) ·
+[Upwell contracts](protocol/contracts.md#upwell-contract-locations-and-structure-departures) ·
+[Package forwarding](protocol/contracts.md#courier-package-subcontracting) ·
+[Direct trade](protocol/inventory.md#plex-vault-offers-in-direct-trades)
 
 Contract creation rejects capsule roots in personal item exchanges, auctions, couriers and fitted-ship batches. See the [capsule selection rule](protocol/contracts.md#capsule-selection-during-creation).
 
@@ -561,9 +613,18 @@ Personal auctions now support public offers and private assignments, held bids, 
 
 Personal courier contracts now support public offers and private assignments between NPC stations. Acceptance creates a sealed package with its actual cargo volume and holds collateral; delivery settles the reward, collateral and public deposit together. Packages survive restarts and can survive ship destruction and wreck recovery. Failure pays the issuer, while breaking an intact package releases its goods to the hauler. Search, progress lists, wallet history and native calls have automated coverage; client presentation remains unverified. See the [courier notes](protocol/contracts.md#personal-courier-contracts).
 
-Personal item-exchange contracts support public offers and assignments to local pilots, item/ISK escrow, requested packaged items, search, lists, acceptance, rejection, cancellation and expired-escrow collection. Settlement transfers assets and ISK together, retains fitted hulls and nested contents, and records wallet history. Native requests and notifications are covered by automated tests; client presentation remains unverified. Corporation/structure contracts and package subcontracting remain pending. See the [item-exchange notes](protocol/contracts.md#personal-item-exchange-contracts) and [asset preparation notes](protocol/contracts.md#personal-contract-asset-preparation).
+Personal item-exchange contracts support item and ISK escrow, requested packaged items, search, lists, acceptance,
+rejection, cancellation and expired-escrow collection. Settlement transfers assets and ISK together, retains fitted hulls
+and nested contents, and records wallet history.
+[Item-exchange notes](protocol/contracts.md#personal-item-exchange-contracts) ·
+[Asset preparation notes](protocol/contracts.md#personal-contract-asset-preparation)
 
 ## Mining, industry and economy
+
+Corporation Factory Managers can install jobs from office hangars with an authorized wallet division and manage jobs for
+the corporation. Upwell hulls and rigs contribute activity- and product-specific industry and reprocessing bonuses. The
+facility list, Star Map and installation fees use activity-specific system rates.
+[Corporation job and facility rules](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs)
 
 Deep-core mining of Mercoxit can release a temporary pollution cloud. Nearby ships and deployed drones take periodic
 damage, and Deep Core Mining reduces the chance of a cloud forming.
@@ -572,17 +633,30 @@ damage, and Deep Core Mining reduces the chance of a cloud forming.
 ISK and EverMarks redeem rewards now credit their wallets. ISK tokens previously fell through to inventory delivery. ISK gains have native journal entries and balance updates; personal LP reads return saved issuer balances, including Paragon EverMarks. Claims survive restarts, reject duplicates/overflow, and work before pilot selection or in space. Native wallet rendering remains unverified. Corporation donations are implemented; Paragon missions remain pending. See the [currency and loyalty-wallet notes](protocol/industry.md#currency-redemption-and-loyalty-wallets).
 
 NPC loyalty point stores support personal and eligible corporate purchases and personal CONCORD LP conversion. LP, ISK,
-required items and the reward settle together. Offers include earned blueprint copies and published physical ship SKIN licenses.
-Analysis Kredit offers and event-specific access remain open. [LP stores](protocol/industry.md#loyalty-point-stores-november-8-2026) ·
-[Earned blueprint copies](protocol/industry.md#earned-lp-blueprint-copies) ·
-[Ship SKIN licenses](protocol/industry.md#ship-skin-licenses-from-npc-loyalty-stores)
+Analysis Kredits and required items settle with delivery. Offers include blueprint copies, published physical ship SKIN
+licenses, Paragon ship emblem entitlements and four militia blueprint crates. Special issuers have their native outlets.
+[Loyalty store coverage](protocol/loyalty-market.md)
 
 Mine ordinary ore, ice, gas or Mercoxit with equipment admitted for the resource and hull. Modulated ore lasers use compatible
-crystals with saved wear. At stations with reprocessing, preview and refine eligible materials using the station, recipe, and
+crystals with saved wear. The scanner discovers renewable ore and ice fields, gas signatures, and faction Bulwark reserves.
+Use the Bulwark Mining map filter to find active or available reserves. Some gas clouds damage ships during a harvest,
+and defenders can arrive on warp-in or in response to harvesting. Use an active compressor on a Porpoise, Orca, or Rorqual
+to compress supported material in the holds of nearby fleetmates. A fueled Metenox drill produces moon materials at an
+eligible corporation moon and delivers them to its material bay.
+[Bulwark mining reserves](protocol/agency.md#bulwark-mining-reserves) ·
+[Shipboard fleet compression](protocol/capital-logistics.md#porpoise-and-orca-fleet-compression) ·
+[Metenox moon harvesting](protocol/metenox.md)
+
+At stations with reprocessing, preview and refine eligible materials using the station, recipe, and
 trained skill modifiers. Packaged ships, packaged modules, and Metal Scraps use Scrapmetal Processing at eligible NPC
 stations and Upwell facilities.
 [Mining and refining records](protocol/industry.md) ·
 [Packaged equipment reprocessing](protocol/industry.md#packaged-equipment-and-metal-scraps-reprocessing)
+
+The onboard scanner finds ore and ice across the eligible security bands, Pochven and wormhole systems. Use core probes
+for gas signatures. Nullsec Cytoserocin clouds can release damaging blasts after a full cycle, and some sites have
+defenders. Resource stock, replacement timers and delayed defenders survive a checkpoint and reopen.
+[Mining site distribution](protocol/industry.md#mining-site-distribution)
 
 Personal manufacturing at NPC stations uses supported published recipes, including Tech I/II/III items, capitals
 where security allows, and packaged structures. Supercapital construction uses eligible player shipyards. Refineries
@@ -612,16 +686,21 @@ The Regional Market's Station and System views can display local best asks.
 Market Order History shows completed, expired and cancelled personal orders with their recorded close dates.
 [Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
 
-Immediate NPC-station purchases and Multibuy can use a corporation wallet. Traders with withdrawal access pay from the
-selected division, with goods collected from the seller station's Market Deliveries and each fill recorded in the
-division's transaction history. [Immediate corporation market purchases](protocol/industry.md#immediate-corporation-market-purchases)
+Corporation traders can use an authorized wallet division for immediate purchases, Multibuy and resting buy and sell orders.
+Resting orders keep the original division for fees, escrow, fills and refunds. Corporation purchases and returned sale
+stock go to Market Deliveries. Sales can use a personal Item Hangar or an authorized corporation office division.
+[Resting corporation orders](protocol/corporation-market.md#resting-corporation-orders)
 
-Immediate corporation sales can fill NPC-station buy orders from a personal Item Hangar or an authorized corporation
-office division. The chosen corporation wallet receives the proceeds and records transaction tax.
-[Immediate corporation market sales](protocol/industry.md#immediate-corporation-market-sales)
+Online Standup Market Hubs expose Upwell buy and sell orders in the regional market. The market checks current
+structure and access-group permissions. Broker fees go to the structure owner, and market escrow follows asset safety
+or loot rules when a structure is unanchored or destroyed. [Upwell markets](protocol/upwell-markets.md#orders-and-access)
+
+HyperNet Relay offers can be public or shared by link. The relay reserves the prize and HyperCores, sells numbered nodes,
+and saves the draw, prize claim or expiry refunds across checkpoints. The New Eden Store supplies HyperCores through
+account redemption. [HyperNet Relay](protocol/hypernet.md#native-offer-and-ticket-workflows)
 
 The account PLEX Vault supports transfers between owned physical stacks and the shared vault balance, plus PLEX listings and
-repricing through the regional market at NPC stations. The Wallet shows transaction history and categorized totals for the
+repricing through the regional market at NPC stations and online Upwell markets. The Wallet shows transaction history and categorized totals for the
 account's pilots. [PLEX Vault and market sale](protocol/industry.md#account-plex-vault-and-market-sale) ·
 [PLEX Vault transaction history](protocol/industry.md#plex-vault-transaction-history)
 Pilots can include vault PLEX with items and ISK in a direct trade. Both vault journals record the trade when it settles.
@@ -731,8 +810,10 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
   [Travel](protocol/navigation.md) · [Interdiction](protocol/interdiction.md) · [Area weapons](protocol/area-weapons.md)
 - **Command Destroyers.** The subcapital Micro Jump Field Generator moves the source and up to 24 nearby eligible ships
   together. [Subcapital Micro Jump Field Generator](protocol/navigation.md#subcapital-micro-jump-field-generator)
-- **Drones and information modules.** Supported hulls can control combat, mining and utility drones. Combat drones can
-  assist and guard fleetmates. Scanners, probes, salvagers and tractors use their own eligibility and range rules.
+- **Drones and information modules.** All 154 published drone types for build 3662168 have operational profiles, including
+  eight mutation results and the Rorqual's Excavator and Pluto ore and ice variants. Combat drones can assist and guard
+  fleetmates. Scanners, probes, salvagers and tractors use their own eligibility and range rules.
+  [Published drone coverage](protocol/drones.md#published-drone-coverage)
   Moon surveys distinguish ore-bearing moons, empty hits, and misses. Celestials and structures can block a probe's path.
   [Moon survey probe results](protocol/information.md#moon-survey-probe-results)
   The Moon Probe and Analysis window can identify the destination of a probe while its survey is pending.
@@ -765,8 +846,19 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
 ### Ship and module completion program
 
 The [ship content inventory](ship-content-coverage.json) records the generated snapshot of hull assembly and fitting
-admission, capability checks and deferred roles for build 3662168. Ship assembly, an implemented role and an obtainable
-production chain are tracked separately. The [Tech I inventory](tech-one-hulls.json) records the earlier expansion cohorts.
+admission, capsule recovery and operational role checks for build 3662168. All 426 published ship types pass those checks.
+All 3,984 published module types pass the checks for their role. That includes 3,974 capsuleer-fitted modules, six retired
+Mining Foreman Links that convert to same-tier bursts in saved worlds, and four Lux weapons fired by their Drifter hosts.
+[Published module eligibility](protocol/fitting.md#published-module-eligibility) ·
+[Module validation](feature-audit-3662168.md#published-module-inventory-closure)
+
+All 1,017 published charge types pass their coverage checks, including the three moon survey probes and the 15 Standup
+missiles, bombs, scripts, fireworks and flak charges.
+[Published charge eligibility](protocol/fitting.md#published-charge-coverage) ·
+[Charge validation](feature-audit-3662168.md#published-charge-inventory-closure)
+
+Obtainable production chains are tracked separately. The [Tech I inventory](tech-one-hulls.json) records the earlier
+expansion cohorts. [Published hull completion](protocol/fitting.md#published-hull-completion)
 See the [original coverage program](protocol/fitting.md#ship-content-coverage-milestone-1-november-7-2026) and the
 [Tech II subcapital admission record](protocol/fitting.md#t2-subcapital-hull-admission-november-9-2026) for scope and evidence.
 

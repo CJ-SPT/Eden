@@ -337,6 +337,9 @@ public sealed partial class ReactionJobTests
     [InlineData(46166, 16650, 1888, CompositeReactor)]
     [InlineData(46157, 30309, 1889, HybridReactor)]
     [InlineData(57496, 57459, 4097, BiochemicalReactor)]
+    [InlineData(46234, 28687, 1890, BiochemicalReactor)]
+    [InlineData(57495, 57453, 4097, BiochemicalReactor)]
+    [InlineData(90274, 90283, 1888, CompositeReactor)]
     public void ReactorFamilyReservesFormulaConsumesMaterialsAndDeliversOnceAfterPause(int formulaType, int product, int group, int reactor)
     {
         using StructureTests.Fixture f = new(liveWorld: true);

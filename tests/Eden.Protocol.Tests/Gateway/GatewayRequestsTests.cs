@@ -385,7 +385,7 @@ public sealed class GatewayRequestsTests
     [Fact]
     public void MineWithRewardsReturnsAnEmptyPagedCollection()
     {
-        using TestWorld world = new();
+        using TestWorld world = new(liveWorld: true);
         var request = new Request
         {
             AuthoritativeContext = new()
@@ -513,8 +513,8 @@ public sealed class GatewayRequestsTests
         };
         Assert.Equal(403u, gateway.Handle(memberRequest, 1000002).StatusCode);
         var paidGoal = create.Clone();
-        paidGoal.RewardPools.Add(ByteString.Empty);
-        Assert.Equal(501u, Send(paidGoal).StatusCode);
+        paidGoal.RewardPools.Add(new GoalTypes.GoalRewardPool());
+        Assert.Equal(400u, Send(paidGoal).StatusCode);
 
         var created = Send(create);
         Assert.Equal(200u, created.StatusCode);
@@ -898,7 +898,7 @@ public sealed class GatewayRequestsTests
     [InlineData("GetAllUnredeemed", "0A020832")]
     public void OpportunitiesFreelanceReadsReceiveNativeEmptyResults(string operation, string payload)
     {
-        using TestWorld world = new();
+        using TestWorld world = new(liveWorld: true);
         var request = new Request
         {
             ApplicationInstanceUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
@@ -914,7 +914,9 @@ public sealed class GatewayRequestsTests
             },
         };
 
-        var response = Response.Parser.ParseFrom(world.Services.GetRequiredService<GatewayRequests>().Handle(request).ToByteArray());
+        var response = Response.Parser.ParseFrom(
+            world.Services.GetRequiredService<GatewayRequests>().Handle(request, 1000001).ToByteArray()
+        );
         Assert.Equal(200u, response.StatusCode);
         Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
         Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
@@ -1143,14 +1145,15 @@ public sealed class GatewayRequestsTests
     [Fact]
     public void CorporationFreelanceTabReceivesAnEmptyNativeProjectCollection()
     {
-        using TestWorld world = new();
+        using TestWorld world = new(liveWorld: true);
         var request = new Request
         {
             ApplicationInstanceUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
             CorrelationUuid = ByteString.CopyFrom(Guid.NewGuid().ToByteArray()),
+            AuthoritativeContext = new() { Identity = new() { Character = new() { Sequential = (uint)AllianceCreationTests.Ceo } } },
             Payload = new Any { TypeUrl = "type.googleapis.com/eve_public.freelance.project.api.GetAllActiveForCorporationRequest" },
         };
-        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request);
+        var response = world.Services.GetRequiredService<GatewayRequests>().Handle(request, 1000001);
         Assert.Equal(200u, response.StatusCode);
         Assert.Equal(request.ApplicationInstanceUuid, response.ApplicationInstanceUuid);
         Assert.Equal(request.CorrelationUuid, response.CorrelationUuid);
@@ -1160,33 +1163,47 @@ public sealed class GatewayRequestsTests
     }
 
     [Fact]
-    public void FreelanceManagerReadsReturnEmptyProjectsAndDisabledCreationLimits()
+    public void FreelanceManagerReadsReturnEmptyProjectsAndPublishedCreationLimits()
     {
-        using TestWorld world = new();
+        using TestWorld world = new(liveWorld: true);
+        _ = AllianceCreationTests.Corporation(world);
         var gateway = world.Services.GetRequiredService<GatewayRequests>();
-        var activeRequest = new Request { Payload = Any.Pack(new Protocol.Gateway.Freelance.GetAllActiveRequest()) };
-        var active = gateway.Handle(activeRequest);
+        var context = new AuthoritativeContext { Identity = new() { Character = new() { Sequential = (uint)AllianceCreationTests.Ceo } } };
+        var activeRequest = new Request
+        {
+            AuthoritativeContext = context,
+            Payload = Any.Pack(new Protocol.Gateway.Freelance.GetAllActiveRequest()),
+        };
+        var active = gateway.Handle(activeRequest, 1000001);
         Assert.Equal(200u, active.StatusCode);
         Assert.Empty(active.Payload.Unpack<Protocol.Gateway.Freelance.GetAllActiveResponse>().Projects);
 
-        var limitsRequest = new Request { Payload = Any.Pack(new Protocol.Gateway.Freelance.GetCreationLimitsRequest()) };
-        var limits = gateway.Handle(limitsRequest);
+        var limitsRequest = new Request
+        {
+            AuthoritativeContext = context,
+            Payload = Any.Pack(new Protocol.Gateway.Freelance.GetCreationLimitsRequest()),
+        };
+        var limits = gateway.Handle(limitsRequest, 1000001);
         Assert.Equal(200u, limits.StatusCode);
         var response = limits.Payload.Unpack<Protocol.Gateway.Freelance.GetCreationLimitsResponse>();
-        Assert.Equal(0u, response.MaxActiveProjectsPerCorporation);
-        Assert.Equal(0u, response.MaxActiveProjectsBroadcastPerSystem);
+        Assert.Equal(100u, response.MaxActiveProjectsPerCorporation);
+        Assert.Equal(20u, response.MaxActiveProjectsBroadcastPerSystem);
 
-        var pricesRequest = new Request { Payload = Any.Pack(new Protocol.Gateway.Freelance.GetCreationPricesRequest()) };
-        var prices = gateway.Handle(pricesRequest);
+        var pricesRequest = new Request
+        {
+            AuthoritativeContext = context,
+            Payload = Any.Pack(new Protocol.Gateway.Freelance.GetCreationPricesRequest()),
+        };
+        var prices = gateway.Handle(pricesRequest, 1000001);
         Assert.Equal(200u, prices.StatusCode);
-        Assert.NotNull(prices.Payload.Unpack<Protocol.Gateway.Freelance.GetCreationPricesResponse>().Prices);
+        Assert.Equal(75_000, prices.Payload.Unpack<Protocol.Gateway.Freelance.GetCreationPricesResponse>().Prices.BaseFeePerDay.Units);
 
         limitsRequest.Payload = new Any
         {
             TypeUrl = "type.googleapis.com/eve_public.freelance.project.api.GetCreationLimitsRequest",
             Value = ByteString.CopyFrom(0x0a),
         };
-        Assert.Equal(400u, gateway.Handle(limitsRequest).StatusCode);
+        Assert.Equal(400u, gateway.Handle(limitsRequest, 1000001).StatusCode);
     }
 
     [Fact]

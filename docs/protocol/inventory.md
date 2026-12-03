@@ -1445,7 +1445,14 @@ The station Guests menu calls `trademgr.InitiateTrade(characterID)`. Eden return
 
 Offers use temporary display rows. The assets stay in the owner's personal inventory until both pilots accept the same manifest. Adding items or changing an ISK amount clears both acceptances. The resident world verifies both docked locations, available funds, ownership and the quoted asset contents before moving any items or ISK. Settlement transfers assets into the recipients' personal hangars and writes both wallet journals in one resident action. Completed trades persist through the existing checkpoint. Open trades close on cancellation, disconnect or departure and expire on server restart.
 
-Trade accepts personal hangar items, stacks in the docked active ship's holds, and inactive assembled ships with their contents. Direct drops from fitting slots and corporation storage are outside the supported sources. Installed blueprints, courier packages, asset safety wraps, and catalog-restricted items are rejected.
+Trade accepts personal hangar items, stacks in the docked active ship's holds, and inactive assembled ships with their
+contents. Direct drops from fitting slots and corporation storage are outside the supported sources. Installed
+blueprints, asset safety wraps and catalog-restricted items are rejected. The December 2 update admits intact courier
+packages and keeps the sealed volume in their display rows. Native trades use the same location checks in an NPC
+station or an Upwell structure. Tests now exercise both locations with a fitted hull, a partial stack, ISK and a
+checkpoint reopen. [CCP Direct Trade](https://support.eveonline.com/hc/en-us/articles/14142146096412-Direct-Trade) ·
+[Courier package subcontracting](contracts.md#courier-package-subcontracting) ·
+[Integrated validation](../feature-audit-3662168.md#contracts-and-direct-trade-update-december-2-2026)
 
 Inert inspection used build **3662168** `code.ccp`, SHA-256 `37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`. The client paths are `pvptradesvc`, `pvptradewnd`, `invControllers.PlayerTrade`, `inventoryrestrictions.common.checks` and `moniker.Moniker`. The wallet journal uses `appConst.refPlayerTrading` (**1**). EveJS package **261108.1** supplied a comparison for the older client's trade calls and notifications. Its local service source has SHA-256 `37F12AEA4369CE56EBE705C0DF2DF394A4EA50C2FE777E2DB826F1887E16FD56`. The native accept call carries a KeyVal with a set of packed inventory rows. The decoder retains those rows as inert values for manifest comparison. [Carbon Blue Marshal.cpp, revision af0d65b](https://github.com/carbonengine/blue/blob/af0d65b29f951260ea09140ca11adf5d40566997/src/Marshal.cpp) · [Carbon Blue PyRowSet.cpp, revision af0d65b](https://github.com/carbonengine/blue/blob/af0d65b29f951260ea09140ca11adf5d40566997/src/PyRowSet.cpp) · [EVE University direct-trade reference](https://wiki.eveuniversity.org/Alternate_characters#Transferring_goods_between_characters)
 

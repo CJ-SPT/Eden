@@ -22,7 +22,38 @@ internal sealed class UpwellOfficeFees(WorldDatabase database, TimeProvider cloc
                     .ToArray()
         );
 
-    public void Save(long pilotId, long profileId, IReadOnlyList<UpwellOfficeFee> fees, IReadOnlyList<UpwellCloneFee>? cloneFees = null)
+    public void Save(
+        long pilotId,
+        long profileId,
+        IReadOnlyList<UpwellOfficeFee>? fees,
+        IReadOnlyList<UpwellCloneFee>? cloneFees = null,
+        IReadOnlyList<UpwellMarketFee>? marketFees = null,
+        IReadOnlyList<UpwellIndustryFee>? industryFees = null
+    )
+    {
+        var live = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Structure office fees require the resident world.");
+        using var world = live.Economy.Begin(new(pilots: [pilotId]));
+        int corporation = StructureProfileFees.ManagedProfile(world, pilotId, profileId);
+        if (fees is not null)
+        {
+            Save(world, corporation, fees);
+        }
+        if (cloneFees is not null)
+        {
+            StructureCloneFees.Save(world, corporation, cloneFees);
+        }
+        if (marketFees is not null)
+        {
+            UpwellMarketFees.Save(world, corporation, marketFees);
+        }
+        if (industryFees is not null)
+        {
+            UpwellIndustryFees.Save(world, corporation, industryFees);
+        }
+        world.Commit();
+    }
+
+    internal static void Save(WorldAction world, int corporation, IReadOnlyList<UpwellOfficeFee> fees)
     {
         if (
             fees.Any(fee => fee.GroupId < 0 || fee.Isk is < 0 or > IUpwellOfficeFees.MaximumIsk)
@@ -31,9 +62,6 @@ internal sealed class UpwellOfficeFees(WorldDatabase database, TimeProvider cloc
         {
             throw new InvalidDataException("Choose a valid office fee for each access list.");
         }
-        var live = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Structure office fees require the resident world.");
-        using var world = live.Economy.Begin(new(pilots: [pilotId]));
-        int corporation = StructureProfileFees.ManagedProfile(world, pilotId, profileId);
         var saved = Fees(world, corporation).ToDictionary(row => row.GroupId);
         foreach (var fee in fees)
         {
@@ -58,11 +86,6 @@ internal sealed class UpwellOfficeFees(WorldDatabase database, TimeProvider cloc
             }
         }
         world.RemoveRange(saved.Values);
-        if (cloneFees is not null)
-        {
-            StructureCloneFees.Save(world, corporation, cloneFees);
-        }
-        world.Commit();
     }
 
     public long? Quote(long pilotId, long structureId) =>
@@ -107,6 +130,10 @@ internal sealed class UpwellOfficeFees(WorldDatabase database, TimeProvider cloc
         )
         {
             return null;
+        }
+        if (StructureAccessProfileStore.ForStructure(world, structure) != structure.CorporationId)
+        {
+            return StructureAccessProfileStore.Price(world, structure, pilotId, StructureSetting.RentOffice);
         }
         var fees = Fees(world, structure.CorporationId);
         // EVE.js officeManagerService uses zero when a structure has no configured office fee.

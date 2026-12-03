@@ -38,20 +38,16 @@ internal static class ContractRequestWire
             throw new InvalidDataException("Expected a complete native contract request.");
         }
         var type = (ContractType)Number(fields["contractType"]);
-        if (
-            type is not (ContractType.ItemExchange or ContractType.Courier or ContractType.Auction)
-            || Flag(fields["forCorp"])
-            || Id(fields["startStationDivision"]) != (int)InventoryFlag.Hangar
-        )
+        if (type is not (ContractType.ItemExchange or ContractType.Courier or ContractType.Auction))
         {
-            throw new InvalidDataException("Choose a personal item-exchange, auction or courier contract in a station hangar.");
+            throw new InvalidDataException("Choose an item-exchange, auction or courier contract.");
         }
+        bool corporation = Flag(fields["forCorp"]);
+        int division = ContractAssetRules.Division(corporation, Number(fields["startStationDivision"]));
         // ResetWizard leaves endStation=None until a courier destination is chosen.
         // Item exchanges and auctions have no delivery destination.
-        int destination =
-            fields["destinationID"] is null && type is ContractType.ItemExchange or ContractType.Auction
-                ? 0
-                : Number(fields["destinationID"]);
+        long destination =
+            fields["destinationID"] is null && type is ContractType.ItemExchange or ContractType.Auction ? 0 : Id(fields["destinationID"]);
         int days = Number(fields["numDays"]);
         long collateral = Amount(fields["collateral"]);
         if (type == ContractType.ItemExchange && (destination != 0 || days != 0 || collateral != 0))
@@ -73,7 +69,7 @@ internal static class ContractRequestWire
         var requested = Pairs(fields["requestItemTypeList"]);
         return new(
             assignee == 0 ? null : assignee,
-            Number(fields["startStationID"]),
+            Id(fields["startStationID"]),
             Number(fields["minutesExpire"]),
             Amount(fields["price"]),
             Amount(fields["reward"]),
@@ -84,7 +80,9 @@ internal static class ContractRequestWire
             type,
             type == ContractType.Courier ? new(destination, days, collateral) : null,
             type == ContractType.Auction ? new(collateral) : null,
-            Flag(fields["multiContract"])
+            Flag(fields["multiContract"]),
+            corporation,
+            division
         );
     }
 

@@ -270,7 +270,8 @@ public static class HullBonusRules
                     when target.Attribute
                         is DogmaAttributeId.ShieldCapacity
                             or DogmaAttributeId.ArmorHitPoints
-                            or DogmaAttributeId.StructureHitPoints => HullCapability.UtilityDrones,
+                            or DogmaAttributeId.StructureHitPoints
+                            or DogmaAttributeId.MaxVelocity => HullCapability.UtilityDrones,
                 (int)HullBonusSkill.PropulsionJamming => HullCapability.Interdiction,
                 (int)HullBonusSkill.MiningDroneOperation or (int)HullBonusSkill.IceHarvestingDroneOperation => HullCapability.MiningDrones,
                 (int)HullBonusSkill.SalvageDroneOperation or (int)HullBonusSkill.RepairDroneOperation => HullCapability.UtilityDrones,
@@ -443,6 +444,7 @@ public static class HullBonusRules
             )
         || capability
             is HullCapability.Bombs
+                or HullCapability.SurveyProbes
                 or HullCapability.CargoScanning
                 or HullCapability.CapacitorBoosters
                 or HullCapability.ShipModes

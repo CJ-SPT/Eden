@@ -14,7 +14,9 @@ using Eden.World.Calendar;
 using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Combat;
+using Eden.World.Contracts;
 using Eden.World.Inventory;
+using Eden.World.Market;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Structures;
@@ -51,6 +53,8 @@ internal static class StructureDeparture
         bool eject =
             !AssetSafetyStore.SafetyEnabled(catalog, structure.SystemId)
             || destroyed && StructureRules.AbandonmentDeadline(structure.TypeId, structure.LowPowerAt, structure.AbandonAt) <= now;
+        PilotMarketStore.CloseStructureMarket(transaction, catalog, structure.Id, now);
+        PilotContractStore.CloseStructureContracts(transaction, catalog, structure, now);
         AssetSafetyStore.RelocateDelivered(world, catalog, structure, now, eject);
         StructureCloneFees.RemoveClones(world, structure.Id);
         PilotHomeStationStore.MoveFromStructure(transaction, catalog, structure.Id);
@@ -149,9 +153,11 @@ internal static class StructureDeparture
             long? container = industrialLoot;
             foreach (var item in world.Filter<OwnedItem>(i => i.LocationId == structure.Id).OrderBy(i => i.Id).ToArray())
             {
-                bool builtin = item.TypeId == profile.BuiltinCoreTypeId || item.TypeId == profile.BuiltinModuleTypeId;
-                bool core = item.TypeId == profile.CoreTypeId;
-                bool lost = builtin || InventoryDefinitions.IsRigSlot(item.FlagId) || !core && !loot.Survives();
+                bool metenox = profile.Family == StructureFamily.MoonDrill;
+                bool core = item.TypeId == profile.CoreTypeId || metenox && item.TypeId == profile.BuiltinCoreTypeId;
+                bool builtin = item.TypeId == profile.BuiltinModuleTypeId || !metenox && item.TypeId == profile.BuiltinCoreTypeId;
+                bool salvage = metenox && item.FlagId == (int)InventoryFlag.MoonMaterialBay;
+                bool lost = builtin || InventoryDefinitions.IsRigSlot(item.FlagId) || !core && !salvage && !loot.Survives();
                 if (warReportItems is not null && !builtin)
                 {
                     warReportItems.Add(ReportItem(world, item, lost));
@@ -182,8 +188,53 @@ internal static class StructureDeparture
         }
         if (!destroyed)
         {
+            EjectUnanchoredEquipment(world, catalog, structure, profile, now);
             StructureCombatTargets.ClearContributions(world, structure.Id);
         }
+    }
+
+    internal static void EjectUnanchoredEquipment(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedStructure structure,
+        StructureProfile profile,
+        long now
+    )
+    {
+        world.RemoveRange(world.Filter<SavedStructureService>(module => module.StructureId == structure.Id).ToArray());
+        long? container = null;
+        foreach (
+            var item in world
+                .Filter<OwnedItem>(item => item.LocationId == structure.Id && item.OwnerId == structure.CorporationId)
+                .ToArray()
+        )
+        {
+            if (
+                item.TypeId == profile.BuiltinCoreTypeId
+                || item.TypeId == profile.BuiltinModuleTypeId
+                || InventoryDefinitions.IsRigSlot(item.FlagId)
+            )
+            {
+                StructureLootStore.DestroyContents(world, item.Id);
+                world.Remove(item);
+                continue;
+            }
+            container ??= AssetSafetyStore.CreateLoot(world, catalog, structure, structure.CorporationId, now);
+            if (InventoryDefinitions.IsFittedSlot(item.FlagId))
+            {
+                foreach (var charge in world.Filter<OwnedItem>(child => child.LocationId == item.Id).ToArray())
+                {
+                    charge.LocationId = container.Value;
+                    charge.FlagId = (int)InventoryFlag.Cargo;
+                }
+            }
+            item.LocationId = container.Value;
+            item.FlagId = (int)InventoryFlag.Cargo;
+            item.Online = false;
+        }
+        structure.HasCore = false;
+        structure.PublicAccess = false;
+        StructureAccessProfileStore.Reset(world, structure.Id);
     }
 
     private static CombatLostItem ReportItem(WorldAction world, OwnedItem item, bool lost) =>

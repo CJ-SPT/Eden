@@ -59,14 +59,31 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
         );
     }
 
-    public IReadOnlyList<BoosterDogmaBonus> DogmaBonuses(long pilotId) =>
-        Read(pilotId)
-            .Boosters.SelectMany(booster =>
+    public IReadOnlyList<BoosterDogmaBonus> DogmaBonuses(long pilotId, long shipId)
+    {
+        var boosters = Read(pilotId).Boosters;
+        if (!boosters.Any(booster => booster.Effects?.Modifiers.Length > 0))
+        {
+            return [];
+        }
+        int hull = WorldActionScope.Inspect(
+            database,
+            world => world.Ships.Find(shipId) is { } ship && ship.OwnerId == pilotId ? ship.TypeId : 0
+        );
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        var multipliers = CombatBoosterCatalog.HullPenaltyMultipliers(catalog, hull);
+        return boosters
+            .SelectMany(booster =>
                 (booster.Effects?.Modifiers ?? [])
                     .Where(modifier => !ImplantCatalog.TargetsCharacterLocation(modifier.Target))
-                    .Select(modifier => new BoosterDogmaBonus(booster.TypeId, modifier.Target, modifier.Value))
+                    .Select(modifier => new BoosterDogmaBonus(
+                        booster.TypeId,
+                        modifier.Target,
+                        modifier.Value * multipliers.GetValueOrDefault(modifier.Target.SourceAttribute, 1)
+                    ))
             )
             .ToArray();
+    }
 
     private static CharacterBoosterProfile Profile(
         InventoryItem item,
@@ -88,7 +105,9 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
         );
         double allowance = Value(DogmaAttributeId.NonDiminishingSkillInjectorUses);
         bool augmentor = allowance > 0 && !effects.Any();
-        if ((!augmentor && allowance != 0) || (!learning && !combat && !augmentor))
+        bool reclone =
+            item.TypeId == BoosterRules.NanoheuristicCloneMapper && !effects.Any() && Value(DogmaAttributeId.NonDestructible) == 1;
+        if ((!augmentor && allowance != 0) || (!learning && !combat && !augmentor && !reclone))
         {
             throw new InvalidDataException("That booster has no supported consumable effect.");
         }
@@ -100,7 +119,7 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
             || Value(DogmaAttributeId.MemoryBonus) != bonus
             || Value(DogmaAttributeId.PerceptionBonus) != bonus
             || Value(DogmaAttributeId.WillpowerBonus) != bonus
-            || !combat && (Value(DogmaAttributeId.NonDestructible) != 1 || Value(DogmaAttributeId.FollowsJumpClones) != 1)
+            || !combat && !reclone && (Value(DogmaAttributeId.NonDestructible) != 1 || Value(DogmaAttributeId.FollowsJumpClones) != 1)
         )
         {
             throw new InvalidDataException("Unsupported cerebral accelerator bonus or clone behavior.");
@@ -138,6 +157,7 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
         {
             NonDiminishingUses = uses,
             HasDogmaEffects = combat,
+            EnablesTacticalReclone = reclone,
         };
     }
 
@@ -233,18 +253,19 @@ internal sealed class PilotBoosterStore(WorldDatabase database, PilotTrainingSto
                     Active(world, pilotId, now),
                     multiplier
                 );
-                AppliedBoosterEffects? applied = combat.IsEmpty
-                    ? null
-                    : BoosterRules.ActivateDogma(
-                        combat,
-                        id =>
-                            attributes.ContainsKey(id)
-                                ? modified.Read(item.Id, id)
-                                : catalog.Read(CatalogData.Client.Dogmaattributes, (long)id)?.DefaultValue ?? 0,
-                        Level(world, catalog, pilot, BoosterRules.NeurotoxinRecoverySkill, now),
-                        Level(world, catalog, pilot, BoosterRules.NeurotoxinControlSkill, now),
-                        roll
-                    );
+                AppliedBoosterEffects? applied =
+                    combat.IsEmpty && !profile.EnablesTacticalReclone
+                        ? null
+                        : BoosterRules.ActivateDogma(
+                            combat,
+                            id =>
+                                attributes.ContainsKey(id)
+                                    ? modified.Read(item.Id, id)
+                                    : catalog.Read(CatalogData.Client.Dogmaattributes, (long)id)?.DefaultValue ?? 0,
+                            Level(world, catalog, pilot, BoosterRules.NeurotoxinRecoverySkill, now),
+                            Level(world, catalog, pilot, BoosterRules.NeurotoxinControlSkill, now),
+                            roll
+                        );
                 world.RemoveRange(world.Filter<SavedBooster>(b => b.PilotId == pilotId && b.Slot == profile.Slot).ToArray());
                 world.SaveChanges();
                 long installed = item.Quantity == 1 ? item.Id : world.NextItemId();

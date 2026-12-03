@@ -91,7 +91,9 @@ public static class PlanetaryRules
         double radius,
         IReadOnlyList<PlanetaryPin> peers,
         bool validateRange = true,
-        PlanetaryPolicy? policy = null
+        PlanetaryPolicy? policy = null,
+        long now = 0,
+        IReadOnlyList<PlanetaryExtraction>? extractions = null
     )
     {
         var profile = PinType(catalog, pin.TypeId);
@@ -117,8 +119,9 @@ public static class PlanetaryRules
         long cycle = checked((long)(cycleHours * TimeSpan.TicksPerHour));
         int cycles = Math.Max(1, (int)Math.Floor(hours / cycleHours));
         double quantity = 0;
+        var coefficients = PlanetaryResources.Coefficients(planet, typeId, PlanetaryResources.MaximumBands, now, extractions);
         var otherHeads = peers
-            .Where(p => p.Id != pin.Id && p.Program?.TypeId == typeId)
+            .Where(p => p.Id != pin.Id && p.Program is { } program && program.TypeId == typeId && program.ExpiresAt > now)
             .SelectMany(p => (p.Heads ?? []).Select(h => (Head: h, Radius: p.Program!.HeadRadius)))
             .ToArray();
         foreach (var head in heads)
@@ -138,7 +141,7 @@ public static class PlanetaryRules
             // base units per fifteen minutes; the client's decay/noise formula applies per cycle.
             quantity +=
                 12000
-                * PlanetaryResources.Density(planet.Id, typeId, head.Latitude, head.Longitude)
+                * PlanetaryResources.Density(coefficients, head.Latitude, head.Longitude)
                 * Math.Sqrt(radius / MinimumHeadRadius)
                 * Math.Max(0.1, 1 - overlap);
         }
@@ -163,7 +166,8 @@ public static class PlanetaryRules
         IReadOnlyList<PlanetaryCommand> commands,
         int upgradeSkill,
         long now,
-        PlanetaryPolicy? policy = null
+        PlanetaryPolicy? policy = null,
+        IReadOnlyList<PlanetaryExtraction>? extractions = null
     )
     {
         if (commands.Count is < 1 or > MaximumCommands || colony.PlanetId != planet.Id)
@@ -391,13 +395,24 @@ public static class PlanetaryRules
         foreach (var (id, install) in programs)
         {
             var pin = pins.Single(p => p.Id == id);
-            Replace(pin with { Program = new(install.TypeId!.Value, now, now, 1, 0, install.HeadRadius) });
+            Replace(pin with { Program = new(install.TypeId!.Value, now, now + 1, 1, 0, install.HeadRadius) });
         }
         var peers = pins.ToArray();
         foreach (var (id, install) in programs)
         {
             var pin = pins.Single(p => p.Id == id);
-            var quote = Quote(planet, catalog, pin, install.TypeId!.Value, pin.Heads ?? [], install.HeadRadius, peers, policy: policy);
+            var quote = Quote(
+                planet,
+                catalog,
+                pin,
+                install.TypeId!.Value,
+                pin.Heads ?? [],
+                install.HeadRadius,
+                peers,
+                policy: policy,
+                now: now,
+                extractions: extractions
+            );
             var program = new PlanetaryProgram(
                 install.TypeId.Value,
                 now,

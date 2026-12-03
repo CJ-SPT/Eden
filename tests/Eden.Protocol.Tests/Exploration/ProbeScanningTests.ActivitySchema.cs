@@ -24,7 +24,14 @@ public sealed partial class ProbeScanningTests
         using (var connection = WorldConnections.FileConnection(f.Db.Path))
         using (WorldDbContext old = new(connection))
         {
-            old.Database.ExecuteSqlRaw("ALTER TABLE WorldScanProbe DROP COLUMN Inactive; PRAGMA user_version=249;");
+            old.Database.ExecuteSqlRaw(
+                """
+                ALTER TABLE WorldScanProbe DROP COLUMN Inactive;
+                ALTER TABLE WorldScanProbe DROP COLUMN TransitJson;
+                ALTER TABLE WorldScanProbe DROP COLUMN ReturnAt;
+                PRAGMA user_version=249;
+                """
+            );
         }
 
         WorldInitialization.Initialize(database, f.Clock);

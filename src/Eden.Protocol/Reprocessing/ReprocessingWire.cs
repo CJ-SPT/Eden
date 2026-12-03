@@ -31,6 +31,7 @@ internal sealed record ReprocessingItemReply(ReprocessingQuote Quote) : BlueMode
                 ["quantityToProcess"] = Quote.QuantityToProcess,
                 ["leftOvers"] = Quote.LeftOvers,
                 ["portions"] = Quote.Portions,
+                ["numPortions"] = Quote.Portions,
                 ["efficiency"] = Quote.Efficiency,
                 ["totalISKCost"] = Quote.CostCents / 100d,
                 ["recoverables"] = new BlueList<RecoveredMaterialReply>(

@@ -29,6 +29,47 @@ namespace Eden.Protocol.Tests.Persistence;
 
 public sealed class ContractTests
 {
+    [Fact]
+    public void NewContractsRejectOfferedAndRequestedRetiredMiningForemanLinks()
+    {
+        const int link = 22553;
+        var clock = CalendarTestData.Clock();
+        using TestWorld db = new(clock: clock);
+        WorldDatabase database = new(db.Path);
+        using (CatalogDbContext catalog = new(database.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR IGNORE INTO ItemCategory(Id,Name) VALUES (7,'Module');
+                INSERT OR IGNORE INTO ItemGroup(Id,Name,CategoryId) VALUES (316,'Gang Coordinator',7);
+                INSERT OR IGNORE INTO ItemType(Id,Name,GroupId) VALUES (22553,'Retired Mining Foreman Link',316);
+                INSERT OR REPLACE INTO SourceRecord(Dataset,Key,Data) VALUES ('client/types','22553','{{"published":1,"volume":60}}');
+                """
+            );
+        }
+        Fund(db, ContractAssetTestData.Pilot);
+        long old = ContractAssetTestData.Stack(db);
+        long ordinary = ContractAssetTestData.Stack(db);
+        using (WorldDbContext world = new(db.Path))
+        {
+            world.Set<OwnedItem>().Find(old)!.TypeId = link;
+            world.SaveChanges();
+        }
+
+        using LiveWorld live = new(database, clock, combatObjects: false, simulationObjects: false);
+        var contracts = db.Services.GetRequiredService<IPilotContracts>();
+        long pilot = ContractAssetTestData.Pilot;
+        Assert.Contains(
+            "retired Mining Foreman Link",
+            Assert.Throws<InvalidDataException>(() => contracts.Create(pilot, Draft(old))).Message
+        );
+        var request = Draft(ordinary) with { RequestedItems = [new(link, 1)] };
+        Assert.Contains("cannot be requested", Assert.Throws<InvalidDataException>(() => contracts.Create(pilot, request)).Message);
+        Assert.Equal(100_000_000, new PilotWalletReader(database).Balance(pilot));
+        Assert.False(live.Economy.Inspect(world => world.Set<SavedContract>().Any()));
+        Assert.False(live.Economy.Inspect(world => world.Set<SavedContractEscrow>().Any()));
+    }
+
     [Theory]
     [InlineData(AccountCloneGrade.Alpha, 360000, 1000000)]
     [InlineData(AccountCloneGrade.Omega, 300000, 500000)]

@@ -187,6 +187,22 @@ internal sealed partial class FlightSession(
 
     internal void RenameShip(string name) => Pilot = Pilot with { Ship = Pilot.Ship with { Name = name } };
 
+    internal bool ChangeCapsuleType(Eden.Gameplay.Characters.CapsuleTypeChange capsule)
+    {
+        if (Pilot.ShipId != capsule.ShipId || Pilot.ShipGroupId != FleetDefinitions.CapsuleGroup)
+        {
+            return false;
+        }
+        Pilot = Pilot with { Ship = Pilot.Ship with { TypeId = capsule.TypeId, Name = capsule.Name } };
+        if (InBallpark && !_destroying)
+        {
+            var contact = CreateContact();
+            Update(new DestinyCommand.OnSlimItemChange(Pilot.ShipId, new ShipSlimItem(contact)));
+            space.Publish(contact);
+        }
+        return true;
+    }
+
     internal void UpdateGender(int gender) =>
         Pilot = Pilot with { Identity = Pilot.Identity with { Profile = Pilot.Profile with { GenderId = gender } } };
 
@@ -885,7 +901,22 @@ internal sealed partial class FlightSession(
     public void SetSupportEffect(SupportContact effect, bool active)
     {
         ModuleEffects.SetSupportEffect(Pilot.ShipId, effect, active);
+        if (active && SupportModuleDefinitions.DisallowsTethering(effect.Module.Effect))
+        {
+            ReleaseTether();
+        }
         PublishContact();
+    }
+
+    internal long? ActivePropulsionModuleId => ModuleEffects.Propulsion?.Module.ItemId;
+
+    internal void RefreshSupportFitting(
+        IReadOnlyDictionary<DogmaAttributeId, double> hull,
+        IReadOnlyDictionary<DogmaAttributeId, double>? propulsion
+    )
+    {
+        ModuleEffects.RefreshSupportPropulsion(propulsion);
+        RefreshFitting(hull);
     }
 
     public void SetShieldBoostEffect(ShieldBoostContact effect, bool active)
@@ -1223,13 +1254,13 @@ internal sealed partial class FlightSession(
 
     private void SnapshotCore()
     {
+        if (_structureObserver is not null)
+        {
+            Scene.SnapshotStructure(SceneContext);
+            return;
+        }
         if (Pilot.InStructure)
         {
-            if (_structureObserver is not null)
-            {
-                Scene.SnapshotStructure(SceneContext);
-                return;
-            }
             long structureId = Pilot.DockedLocationId;
             var addition = Ballpark.AddObjects(Scene.Objects, Stamp);
             if (!Scene.Objects.Any(body => body.Id == structureId))

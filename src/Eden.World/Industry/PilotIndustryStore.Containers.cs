@@ -1,7 +1,9 @@
 using Eden.Data.World.Industry;
 using Eden.Data.World.Inventory;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
@@ -11,7 +13,12 @@ namespace Eden.World.Industry;
 
 internal sealed partial class PilotIndustryStore
 {
-    public IReadOnlyList<IndustryInventoryLocation> Locations(long pilotId, long stationId, IndustryActivity? activity = null)
+    public IReadOnlyList<IndustryInventoryLocation> Locations(
+        long pilotId,
+        long stationId,
+        IndustryActivity? activity = null,
+        long? ownerId = null
+    )
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
         return WorldActionScope.Inspect(
@@ -19,6 +26,10 @@ internal sealed partial class PilotIndustryStore
             world =>
             {
                 var station = JobStation(world, catalog, pilotId, stationId, Now, activity);
+                if (ownerId is long owner && owner != pilotId)
+                {
+                    return CorporationLocations(world, catalog, pilotId, owner, station, Now);
+                }
                 List<IndustryInventoryLocation> locations =
                 [
                     new(stationId, station.TypeId, pilotId, (int)InventoryFlag.Hangar, station.SolarSystemId),
@@ -53,6 +64,17 @@ internal sealed partial class PilotIndustryStore
         if (item.FlagId == (int)InventoryFlag.Hangar)
         {
             return item.LocationId;
+        }
+        if (CorporationBlueprintStation(world, item) is long station)
+        {
+            var root = world.Set<OwnedItem>().Find(item.LocationId);
+            return
+                root is null
+                || IsIndustryContainer(catalog, root)
+                    && root.OwnerId == item.OwnerId
+                    && item.FlagId is (int)InventoryFlag.None or (int)InventoryFlag.Unlocked or (int)InventoryFlag.Locked
+                ? station
+                : null;
         }
         var container = world.Set<OwnedItem>().Find(item.LocationId);
         return
@@ -93,8 +115,38 @@ internal sealed partial class PilotIndustryStore
         return selected with { FlagId = (int)InventoryFlag.None };
     }
 
-    private static void CheckBlueprintContainer(WorldAction world, CatalogDbContext catalog, OwnedItem item, IndustryRequest request)
+    private static void CheckBlueprintContainer(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        OwnedItem item,
+        IndustryRequest request,
+        long now
+    )
     {
+        if (request.CorporationAccount is { } account)
+        {
+            if (!CanReadCorporationBlueprint(world, pilotId, item, now))
+            {
+                throw new InvalidDataException("Choose a blueprint in your corporation's active office.");
+            }
+            var root = world.Set<OwnedItem>().Find(item.LocationId);
+            _ = CorporationStorage(
+                world,
+                catalog,
+                pilotId,
+                request.FacilityId,
+                account.CorporationId,
+                new(item.LocationId, CorporationBlueprintFlag(world, item), request.BlueprintAccess),
+                now,
+                requireTake: false
+            );
+            if (root is not null && !CargoContainerStore.Unlocked(item))
+            {
+                throw new InvalidDataException("Unlock the blueprint before starting an industry job.");
+            }
+            return;
+        }
         if (item.FlagId == (int)InventoryFlag.Hangar)
         {
             return;
@@ -114,19 +166,51 @@ internal sealed partial class PilotIndustryStore
 
     private static bool InStorage(OwnedItem item, IndustryStorage storage) =>
         item.LocationId == storage.Id
-        && (storage.FlagId == (int)InventoryFlag.Hangar ? item.FlagId == (int)InventoryFlag.Hangar : CargoContainerStore.Unlocked(item));
+        && (storage.FlagId == (int)InventoryFlag.None ? CargoContainerStore.Unlocked(item) : item.FlagId == storage.FlagId);
 
-    private static void SetJobOutput(WorldAction world, CatalogDbContext catalog, IndustryJob job, IndustryRequest request)
+    private static IndustryStorage JobStorage(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        IndustryRequest request,
+        long now,
+        bool output = false,
+        bool requireTake = true
+    )
     {
-        var storage = Storage(world, catalog, job.PilotId, job.StationId, request.Output);
-        job.OutputLocationId = storage.Id;
-        job.OutputFlagId =
-            storage.Id == job.StationId
-                ? (int)InventoryFlag.Hangar
-                : CargoContainerStore.AddedFlag(world, catalog, world.Set<OwnedItem>().Find(storage.Id)!);
+        var selected = output ? request.Output : request.Input;
+        return request.CorporationAccount is { } account
+            ? CorporationStorage(world, catalog, pilotId, request.FacilityId, account.CorporationId, selected, now, output, requireTake)
+            : Storage(world, catalog, pilotId, request.FacilityId, selected);
     }
 
-    private static void CheckOutputCapacity(WorldAction world, CatalogDbContext catalog, IndustryJob job)
+    private static void SetJobOutput(
+        WorldAction world,
+        CatalogDbContext catalog,
+        IndustryJob job,
+        IndustryRequest request,
+        OwnedItem blueprint,
+        long now
+    )
+    {
+        var storage = JobStorage(world, catalog, job.PilotId, request, now, output: true);
+        job.OutputLocationId = storage.Id;
+        job.OutputFlagId =
+            storage.FlagId != (int)InventoryFlag.None
+                ? storage.FlagId
+                : CargoContainerStore.AddedFlag(world, catalog, world.Set<OwnedItem>().Find(storage.Id)!);
+        if (request.CorporationAccount is { } account)
+        {
+            job.CorporationId = account.CorporationId;
+            job.BlueprintLocationId =
+                job.StationId >= StructureRules.FirstStructureId && CorporationStorageRules.IsDivision(blueprint.FlagId)
+                    ? job.StationId
+                    : blueprint.LocationId;
+            job.BlueprintLocationFlagId = CorporationBlueprintFlag(world, blueprint);
+        }
+    }
+
+    private static void CheckOutputCapacity(WorldAction world, CatalogDbContext catalog, IndustryJob job, long now)
     {
         if (
             job.Activity is IndustryActivity.ResearchMaterial or IndustryActivity.ResearchTime
@@ -136,18 +220,28 @@ internal sealed partial class PilotIndustryStore
         {
             return;
         }
+        var office = job.CorporationId is int corporation ? IndustryOffice(world, corporation, job.StationId, now) : null;
+        if (job.CorporationId.HasValue && office is null)
+        {
+            throw new InvalidDataException("The output office must be active before delivering the job.");
+        }
+        if (office?.Id == location)
+        {
+            return;
+        }
         var container = world.Set<OwnedItem>().Find(location);
+        long owner = job.CorporationId ?? job.PilotId;
         if (
             container is not { Singleton: true }
-            || container.OwnerId != job.PilotId
-            || container.LocationId != job.StationId
-            || container.FlagId != (int)InventoryFlag.Hangar
-            || !CargoContainerAssemblyRules.IsContainer(PilotInventoryStore.Read(catalog, container))
+            || container.OwnerId != owner
+            || container.LocationId != (office?.Id ?? job.StationId)
+            || (office is null ? container.FlagId != (int)InventoryFlag.Hangar : !CorporationStorageRules.IsDivision(container.FlagId))
+            || !IsIndustryContainer(catalog, container)
         )
         {
             throw new InvalidDataException("Return the output container to this facility before delivering the job.");
         }
-        double used = PilotInventoryStore.List(world, catalog, job.PilotId, location).Sum(item => item.Volume * item.Quantity);
+        double used = PilotInventoryStore.List(world, catalog, owner, location).Sum(item => item.Volume * item.Quantity);
         int quantity = job.Activity == IndustryActivity.Invention ? job.SuccessfulRuns ?? 0 : job.OutputQuantity;
         bool singleton = job.Activity is IndustryActivity.Copying or IndustryActivity.Invention;
         double required = PilotInventoryStore.Volume(catalog, job.ProductTypeId, singleton) * quantity;

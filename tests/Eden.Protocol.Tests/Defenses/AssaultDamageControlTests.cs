@@ -1,6 +1,7 @@
 using Eden.Data.World.Combat;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Thermal;
 using Eden.Gameplay.Defenses;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
@@ -20,6 +21,19 @@ public sealed partial class AssaultDamageControlTests
 {
     private const int Basic = 47254;
     private const int Wolf = 11371;
+    private const int Revelation = 19720;
+
+    private static Fixture PrepareEnergizer(int type)
+    {
+        Fixture f = new();
+        PassiveCatalogFixture.LoadCapitalTravel(f.CatalogPath);
+        PassiveCatalogFixture.LoadTiers(f.CatalogPath, new HashSet<int> { type });
+        SmallHullTests.TrainCatalog(f);
+        using WorldDbContext world = new(f.Db.Path);
+        world.Ships.Find(f.ShipId)!.TypeId = Revelation;
+        world.SaveChanges();
+        return f;
+    }
 
     private static Fixture Prepare(int hull = Wolf)
     {
@@ -94,6 +108,46 @@ public sealed partial class AssaultDamageControlTests
         Assert.Null(world.Set<ActiveFittedModule>().Find(module));
         Assert.Equal(activation.Schedule.ReadyAt, world.Set<ModuleCooldown>().Find(module)!.ReadyAt);
         Assert.Throws<InvalidDataException>(() => Store(f).Activate(f.PilotId, module, f.Clock.Now));
+    }
+
+    [Theory]
+    [InlineData(40714, 10000, 14000)]
+    [InlineData(40715, 10000, 16500)]
+    [InlineData(40716, 8000, 16500)]
+    [InlineData(40717, 12000, 17500)]
+    [InlineData(40718, 8000, 19000)]
+    public async Task EmergencyEnergizerPaysAndBurnsOutOnceWhileBoostingOnlyStructure(int type, double cost, double duration)
+    {
+        using Fixture f = PrepareEnergizer(type);
+        long module = f.Fit(type);
+        long ordinaryControl = f.Grant(2046);
+        Assert.Throws<InvalidDataException>(() => f.Fitting.Fit(f.PilotId, [ordinaryControl], f.StationId, (int)InventoryFlag.AutoFit));
+        Space(f, 25000);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var before = f.Fitting.ShipAttributes(f.PilotId);
+        Assert.Throws<InvalidDataException>(() => Store(f).Activate(f.PilotId, module, f.Clock.Now, DogmaEffect.AssaultDamageControl));
+        var result = Store(f).Activate(f.PilotId, module, f.Clock.Now, DogmaEffect.EmergencyHullEnergizer);
+        Assert.Equal(40, result.BurnoutDamage);
+        Assert.Equal(25000 - cost, result.Capacitor, 8);
+        Assert.Equal(duration, result.Module.DurationMilliseconds);
+        long deadline = result.Schedule.ExpiresAt;
+        Assert.Equal(deadline, result.Schedule.ReadyAt);
+        foreach (var binding in AssaultDamageControlRules.Resistances)
+        {
+            double factor = AssaultDamageControlRules.HullResistances.Contains(binding) ? .05 : 1;
+            Assert.Equal(before[binding.ShipAttribute] * factor, result.ShipAttributes[binding.ShipAttribute], 8);
+        }
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(deadline - f.Clock.Now - 1));
+        Assert.True(Store(f).Active(f.PilotId, f.ShipId, module, f.Clock.Now));
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        var expired = f.Fitting.ShipAttributes(f.PilotId);
+        Assert.All(AssaultDamageControlRules.Resistances, b => Assert.Equal(before[b.ShipAttribute], expired[b.ShipAttribute], 8));
+        Assert.False(Store(f).Active(f.PilotId, f.ShipId, module, f.Clock.Now));
+        Assert.Throws<InvalidDataException>(() => Store(f).Activate(f.PilotId, module, f.Clock.Now));
+        await live.FlushAsync();
+        using WorldDbContext persisted = new(f.Db.Path);
+        Assert.Equal(40, persisted.Set<SavedModuleCondition>().Find(module)!.Damage);
+        Assert.Null(persisted.Set<ActiveFittedModule>().Find(module));
     }
 
     [Theory]

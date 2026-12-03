@@ -6,6 +6,8 @@ namespace Eden.World.Exploration;
 
 internal static class AbyssalSchema
 {
+    internal const int RoomContentVersion = 263;
+
     internal static void Configure(ModelBuilder model)
     {
         model.Entity<SavedAbyssalRun>().ToTable("WorldAbyssalRun").HasKey(row => row.Id);
@@ -59,6 +61,20 @@ internal static class AbyssalSchema
         )
         {
             world.Database.ExecuteSqlRaw("ALTER TABLE WorldAbyssalRun ADD COLUMN DisabledFields INTEGER NOT NULL DEFAULT 0");
+        }
+        if (
+            !world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldAbyssalRun')").Contains("ContentVersion")
+        )
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldAbyssalRun ADD COLUMN ContentVersion INTEGER NOT NULL DEFAULT 0");
+        }
+        if (
+            !world
+                .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldNpcAggression')")
+                .Contains("SustainedCycles")
+        )
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldNpcAggression ADD COLUMN SustainedCycles INTEGER NOT NULL DEFAULT 0");
         }
         if (
             !world

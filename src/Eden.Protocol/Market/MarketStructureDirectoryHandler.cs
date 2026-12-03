@@ -7,8 +7,13 @@ using Eden.Protocol.Structures;
 namespace Eden.Protocol.Market;
 
 [Injectable]
-internal sealed class MarketStructureDirectoryHandler(IPilotStructures structures, IUpwellCloneFees cloneFees, IUpwellOfficeFees officeFees)
-    : ISelectedPilotCallHandler
+internal sealed class MarketStructureDirectoryHandler(
+    IPilotStructures structures,
+    IUpwellCloneFees cloneFees,
+    IUpwellOfficeFees officeFees,
+    IUpwellMarketFees marketFees,
+    IUpwellIndustryFees industryFees
+) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -36,12 +41,20 @@ internal sealed class MarketStructureDirectoryHandler(IPilotStructures structure
             pilot,
             dockable.Where(s => s.Services.Contains(StructureService.Offices)).Select(s => s.Id).ToArray()
         );
+        var rates = marketFees.Quotes(pilot, dockable.Where(s => s.Services.Contains(StructureService.Market)).Select(s => s.Id).ToArray());
         return new StructureDirectoryReply(
             dockable
-                .Select(s => new StructureInfoReply(s, true, NativeInstance: false)
+                .Select(s =>
                 {
-                    CloneFeeCents = fees.TryGetValue(s.Id, out long fee) ? fee : null,
-                    OfficeFeeCents = rents.TryGetValue(s.Id, out long rent) ? rent : null,
+                    var available = structures.AvailableServices(pilot, s.Id);
+                    return new StructureInfoReply(s, true, NativeInstance: false)
+                    {
+                        AvailableServices = available,
+                        IndustryRates = industryFees.Quotes(pilot, s.Id, available),
+                        CloneFeeCents = fees.TryGetValue(s.Id, out long fee) ? fee : null,
+                        OfficeFeeCents = rents.TryGetValue(s.Id, out long rent) ? rent : null,
+                        MarketRate = rates.TryGetValue(s.Id, out decimal rate) ? rate : null,
+                    };
                 })
                 .ToArray()
         );

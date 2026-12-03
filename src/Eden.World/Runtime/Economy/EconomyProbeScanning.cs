@@ -15,7 +15,9 @@ internal sealed record EconomyScanProbe(
     double Z,
     long ExpiresAt,
     string ProfileJson,
-    bool Inactive
+    bool Inactive,
+    string? TransitJson,
+    long? ReturnAt
 );
 
 internal sealed record EconomyProbeScan(long PilotId, long StartedAt, long ReadyAt, string ScanJson);
@@ -24,48 +26,48 @@ internal sealed record EconomyResolvedSignature(long PilotId, long SiteId, int S
 
 internal sealed partial class ResidentEconomy
 {
-    private readonly SortedSet<(long ExpiresAt, long ProbeId, long PilotId, int SystemId)> _probeExpiries = [];
-    private long _earliestProbeExpiry = long.MaxValue;
+    private readonly SortedSet<(long Due, long ProbeId, long PilotId, int SystemId)> _probeDeadlines = [];
+    private long _earliestProbeDeadline = long.MaxValue;
 
-    internal bool MayHaveDueProbeExpiries(long now) => !IsLoaded || Volatile.Read(ref _earliestProbeExpiry) <= now;
+    internal bool MayHaveDueProbes(long now) => !IsLoaded || Volatile.Read(ref _earliestProbeDeadline) <= now;
 
-    internal (long ProbeId, long PilotId, int SystemId)[] DueProbeExpiries(long now, int limit)
+    internal (long ProbeId, long PilotId, int SystemId)[] DueProbes(long now, int limit)
     {
-        if (limit <= 0 || !MayHaveDueProbeExpiries(now))
+        if (limit <= 0 || !MayHaveDueProbes(now))
         {
             return [];
         }
 
-        using var scope = _owner.EnterShared("scanner probe expiry deadlines");
+        using var scope = _owner.EnterShared("scanner probe deadlines");
         EnsureLoaded();
-        return _probeExpiries
-            .TakeWhile(row => row.ExpiresAt <= now)
+        return _probeDeadlines
+            .TakeWhile(row => row.Due <= now)
             .Take(limit)
             .Select(row => (row.ProbeId, row.PilotId, row.SystemId))
             .ToArray();
     }
 
-    private void ProbeExpiryChanged(EconomyScanProbe? before, EconomyScanProbe? after)
+    private void ProbeDeadlineChanged(EconomyScanProbe? before, EconomyScanProbe? after)
     {
-        var previous = ProbeExpiryDeadline(before);
-        var current = ProbeExpiryDeadline(after);
+        var previous = ProbeDeadline(before);
+        var current = ProbeDeadline(after);
         if (previous == current)
         {
             return;
         }
         if (previous is { } oldDeadline)
         {
-            _probeExpiries.Remove(oldDeadline);
+            _probeDeadlines.Remove(oldDeadline);
         }
         if (current is { } newDeadline)
         {
-            _probeExpiries.Add(newDeadline);
+            _probeDeadlines.Add(newDeadline);
         }
-        Volatile.Write(ref _earliestProbeExpiry, _probeExpiries.Count == 0 ? long.MaxValue : _probeExpiries.Min.ExpiresAt);
+        Volatile.Write(ref _earliestProbeDeadline, _probeDeadlines.Count == 0 ? long.MaxValue : _probeDeadlines.Min.Due);
     }
 
-    private static (long ExpiresAt, long ProbeId, long PilotId, int SystemId)? ProbeExpiryDeadline(EconomyScanProbe? row) =>
-        row is null ? null : (row.ExpiresAt, row.Id, row.PilotId, row.SystemId);
+    private static (long Due, long ProbeId, long PilotId, int SystemId)? ProbeDeadline(EconomyScanProbe? row) =>
+        row is null ? null : (Math.Min(row.ExpiresAt, row.ReturnAt ?? long.MaxValue), row.Id, row.PilotId, row.SystemId);
 
     private void RegisterProbeScanning()
     {
@@ -74,7 +76,20 @@ internal sealed partial class ResidentEconomy
                 "WorldScanProbe",
                 row => new(row.Id),
                 row =>
-                    new(row.Id, row.PilotId, row.SystemId, row.TypeId, row.X, row.Y, row.Z, row.ExpiresAt, row.ProfileJson, row.Inactive),
+                    new(
+                        row.Id,
+                        row.PilotId,
+                        row.SystemId,
+                        row.TypeId,
+                        row.X,
+                        row.Y,
+                        row.Z,
+                        row.ExpiresAt,
+                        row.ProfileJson,
+                        row.Inactive,
+                        row.TransitJson,
+                        row.ReturnAt
+                    ),
                 state => new SavedScanProbe
                 {
                     Id = state.Id,
@@ -87,9 +102,11 @@ internal sealed partial class ResidentEconomy
                     ExpiresAt = state.ExpiresAt,
                     ProfileJson = state.ProfileJson,
                     Inactive = state.Inactive,
+                    TransitJson = state.TransitJson,
+                    ReturnAt = state.ReturnAt,
                 },
                 ProjectScanProbe,
-                "Id,PilotId,SystemId,TypeId,X,Y,Z,ExpiresAt,ProfileJson,Inactive",
+                "Id,PilotId,SystemId,TypeId,X,Y,Z,ExpiresAt,ProfileJson,Inactive,TransitJson,ReturnAt",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -101,11 +118,13 @@ internal sealed partial class ResidentEconomy
                         reader.GetDouble(7),
                         reader.GetInt64(8),
                         reader.GetString(9),
-                        reader.GetBoolean(10)
+                        reader.GetBoolean(10),
+                        reader.IsDBNull(11) ? null : reader.GetString(11),
+                        reader.IsDBNull(12) ? null : reader.GetInt64(12)
                     ),
                 state => new(state.Id),
                 indexes: [new("PilotId", row => row.PilotId), new("SystemId", row => row.SystemId)],
-                changed: ProbeExpiryChanged,
+                changed: ProbeDeadlineChanged,
                 primaryColumn: "Id"
             )
         );
@@ -161,14 +180,14 @@ internal sealed partial class ResidentEconomy
             string values = JsonSerializer.Serialize(batch);
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldScanProbe(Id,PilotId,SystemId,TypeId,X,Y,Z,ExpiresAt,ProfileJson,Inactive)
+                INSERT INTO WorldScanProbe(Id,PilotId,SystemId,TypeId,X,Y,Z,ExpiresAt,ProfileJson,Inactive,TransitJson,ReturnAt)
                 SELECT json_extract(value,'$.Id'), json_extract(value,'$.PilotId'), json_extract(value,'$.SystemId'),
                     json_extract(value,'$.TypeId'), json_extract(value,'$.X'), json_extract(value,'$.Y'),
                     json_extract(value,'$.Z'), json_extract(value,'$.ExpiresAt'), json_extract(value,'$.ProfileJson'),
-                    json_extract(value,'$.Inactive')
+                    json_extract(value,'$.Inactive'),json_extract(value,'$.TransitJson'),json_extract(value,'$.ReturnAt')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET X=excluded.X,Y=excluded.Y,Z=excluded.Z,
-                    ProfileJson=excluded.ProfileJson,Inactive=excluded.Inactive
+                    ProfileJson=excluded.ProfileJson,Inactive=excluded.Inactive,TransitJson=excluded.TransitJson,ReturnAt=excluded.ReturnAt
                 """
             );
         }
@@ -181,15 +200,14 @@ internal sealed partial class ResidentEconomy
             string removed = JsonSerializer.Serialize(batch.Select(change => change.Key.Id));
             world.Database.ExecuteSql($"DELETE FROM WorldProbeScan WHERE PilotId IN (SELECT value FROM json_each({removed}))");
         }
-        foreach (var batch in changes.Where(change => change.Value is not null).Select(change => change.Value).Chunk(ProjectionBatchSize))
+        // Bind the serialized scan directly. Escaping it inside a second JSON document
+        // can allocate large temporary buffers while projecting a checkpoint.
+        foreach (var scan in changes.Select(change => change.Value).OfType<EconomyProbeScan>())
         {
-            string values = JsonSerializer.Serialize(batch);
             world.Database.ExecuteSql(
                 $"""
                 INSERT INTO WorldProbeScan(PilotId,StartedAt,ReadyAt,ScanJson)
-                SELECT json_extract(value,'$.PilotId'), json_extract(value,'$.StartedAt'), json_extract(value,'$.ReadyAt'),
-                    json_extract(value,'$.ScanJson')
-                FROM json_each({values}) WHERE 1
+                VALUES ({scan.PilotId},{scan.StartedAt},{scan.ReadyAt},{scan.ScanJson})
                 ON CONFLICT(PilotId) DO UPDATE SET StartedAt=excluded.StartedAt,ReadyAt=excluded.ReadyAt,ScanJson=excluded.ScanJson
                 """
             );

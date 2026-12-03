@@ -317,7 +317,7 @@ public sealed class XmppChatTests
     [Fact]
     public async Task NativeHelpDirectoryAndRoomsSupportCrossSystemChatOverTls()
     {
-        using TestWorld world = new();
+        using TestWorld world = new(liveWorld: true);
         var runtime = world.Services.GetRequiredService<ChatRuntime>();
         var certificate = world.Services.GetRequiredService<ChatCertificate>();
         await using var server = world.Services.GetRequiredService<ChatServer>();
@@ -405,7 +405,7 @@ public sealed class XmppChatTests
     [Fact]
     public async Task PrivateInvitationAndRoomInformationUseNativeAddressesAndOccupantCounts()
     {
-        using TestWorld world = new();
+        using TestWorld world = new(liveWorld: true);
         var runtime = world.Services.GetRequiredService<ChatRuntime>();
         var certificate = world.Services.GetRequiredService<ChatCertificate>();
         await using var server = world.Services.GetRequiredService<ChatServer>();
@@ -452,7 +452,7 @@ public sealed class XmppChatTests
     [InlineData("rejected_and_blocked")]
     public async Task PrivateInvitationDeclinesUseNativeAddressesAndReasons(string reason)
     {
-        using TestWorld world = new();
+        using TestWorld world = new(liveWorld: true);
         var runtime = world.Services.GetRequiredService<ChatRuntime>();
         var certificate = world.Services.GetRequiredService<ChatCertificate>();
         await using var server = world.Services.GetRequiredService<ChatServer>();

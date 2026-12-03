@@ -214,11 +214,7 @@ internal sealed class PilotHomeStationStore(
 
     internal static Ship ReplacementCapsule(WorldAction world, CatalogDbContext catalog, Pilot pilot, HomeStation home)
     {
-        var type = catalog.RequireItem(FleetDefinitions.CapsuleType);
-        if (type.GroupId != FleetDefinitions.CapsuleGroup)
-        {
-            throw new InvalidDataException("The catalog has no supported replacement capsule.");
-        }
+        var type = CapsuleCatalog.Preferred(world, catalog, pilot.Id);
         bool structure = home.Id >= StructureRules.FirstStructureId;
         return world
             .Ships.Add(

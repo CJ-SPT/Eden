@@ -34,25 +34,36 @@ internal sealed partial class CombatAnomalyStore
         SpacePosition position
     )
     {
+        var definition = CombatAnomalyCatalog.Find(catalog, dungeon);
+        if (definition is not { WormholeClass: > 0 })
+        {
+            throw new InvalidDataException("A guarded site has no pinned Sleeper encounter.");
+        }
+        return EnsureGuarded(world, parent, system, definition, position);
+    }
+
+    internal static WorldCombatAnomaly EnsureGuarded(
+        WorldAction world,
+        long parent,
+        int system,
+        CombatAnomalyDefinition definition,
+        SpacePosition position
+    )
+    {
         if (world is not EconomyTransaction)
         {
-            throw new InvalidOperationException("Guarded wormhole sites require the resident world.");
+            throw new InvalidOperationException("Guarded sites require the resident world.");
         }
         var existing = world.Filter<SavedSleeperSite>(s => s.ParentSiteId == parent).SingleOrDefault();
         if (existing is not null)
         {
             return world.Set<WorldCombatAnomaly>().Find(existing.Id)!;
         }
-        var definition = CombatAnomalyCatalog.Find(catalog, dungeon);
-        if (definition is not { WormholeClass: > 0 })
-        {
-            throw new InvalidDataException("A guarded site has no pinned Sleeper encounter.");
-        }
         var site = new WorldCombatAnomaly
         {
             Id = NextSiteId(world),
             SystemId = system,
-            DungeonId = dungeon,
+            DungeonId = definition.DungeonId,
             Slot = SleeperRules.GuardedSiteSlot,
             IsSignature = true,
             DefinitionVersion = AnomalyEncounterRules.CurrentDefinitionVersion,
@@ -110,7 +121,7 @@ internal sealed partial class CombatAnomalyStore
         state.ActivatedAt = now;
         state.ExpiresAt = checked(now + SleeperRules.SiteLifetime);
         var definition = CombatAnomalyCatalog.Find(catalog, site.DungeonId)!;
-        if (definition.WormholeKind == WormholeSiteKind.Gas && site.Wave < 0)
+        if (definition.WormholeKind is WormholeSiteKind.Gas or WormholeSiteKind.Mining && site.Wave < 0)
         {
             if (definition.ArrivalDelayMinimum < 0 || definition.ArrivalDelayMaximum < definition.ArrivalDelayMinimum)
             {
@@ -134,6 +145,10 @@ internal sealed partial class CombatAnomalyStore
         {
             NextWave(world, catalog, site, now);
         }
+        if (site.Wave >= 0 && site.CompletedAt is null && SiteDefinition(catalog, site) is { WormholeClass: >= 5 } definition)
+        {
+            UpdateSleeperCapital(world, catalog, site, definition, now);
+        }
     }
 
     internal static void RetireGuarded(WorldAction world, long parent, long now)
@@ -149,7 +164,10 @@ internal sealed partial class CombatAnomalyStore
         Complete(site, now);
         foreach (var npc in world.Filter<WorldNpc>(n => n.EncounterId == site.Id && n.DestroyedAt == null && n.RetiredAt == null))
         {
-            npc.RetiredAt = now;
+            if (!SleeperEscalationRules.IsDrifter(npc.TypeId))
+            {
+                npc.RetiredAt = now;
+            }
         }
         Invalidate(world, site.SystemId);
         Invalidate(world, -1);
@@ -203,6 +221,11 @@ internal sealed partial class CombatAnomalyStore
 
     internal static void SleeperAggressed(WorldAction world, CatalogDbContext catalog, WorldNpc npc, long now)
     {
+        if (npc.TypeId == SleeperEscalationRules.Relay && npc.AnchorKind == NpcAnchorKind.Anomaly)
+        {
+            AttackSleeperRelay(world, catalog, npc, now);
+            return;
+        }
         if (
             npc.FactionId != SleeperRules.FactionId
             || npc.AnchorKind != NpcAnchorKind.Anomaly

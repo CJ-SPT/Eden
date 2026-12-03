@@ -18,9 +18,10 @@ public enum EntitlementProduct
     Omega30Days,
     MultipleCharacterTrainingCertificate,
     CharacterResculptCertificate,
+    HyperCorePack,
 }
 
-public sealed record EntitlementOffer(int Id, EntitlementProduct Product, long UnitPrice);
+public sealed record EntitlementOffer(int Id, EntitlementProduct Product, long UnitPrice, int ProductQuantity = 1);
 
 public sealed record EntitlementPurchase(long Spent, long Balance);
 

@@ -10,12 +10,21 @@ internal sealed record IndustryStation(
     int OwnerId,
     int SolarSystemId,
     int OperationId,
-    IReadOnlyList<StructureService>? StructureServices = null
+    IReadOnlyList<StructureService>? StructureServices = null,
+    IReadOnlyList<StructureModule>? Equipment = null
 )
 {
     internal static IndustryStation From(CatalogStationDefinition station) =>
         new(station.Id, station.TypeId, station.OwnerId, station.SolarSystemId, station.OperationId);
 
     internal static IndustryStation From(StructureSnapshot structure) =>
-        new(structure.Id, structure.Profile.TypeId, structure.CorporationId, structure.SystemId, 0, structure.Services);
+        new(
+            structure.Id,
+            structure.Profile.TypeId,
+            structure.CorporationId,
+            structure.SystemId,
+            0,
+            structure.Services,
+            structure.Equipment
+        );
 }

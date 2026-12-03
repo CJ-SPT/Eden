@@ -231,6 +231,9 @@ public sealed partial class CapitalTravelTests
         var packaged = fixture.Structures.Read(owner, exit.Id)!;
         Assert.Equal(StructureState.Unanchored, packaged.State);
         Assert.Throws<InvalidDataException>(() => fixture.Structures.Withdraw(owner, exit.Id, exitModule, 1, toCargo: true));
+        var recoveringShip = fixture.Db.Store.FindPilot(1000002)!;
+        var recoveryPosition = exit.Position + new SpacePosition(exit.Profile.Radius + 1000, 0, 0);
+        fixture.Db.Store.SetPosition(recoveringShip.ShipId, recoveryPosition, exit.SystemId);
         fixture.Structures.Recover(owner, exit.Id);
         Assert.Null(fixture.Structures.Read(owner, exit.Id));
         Assert.Null(bridges.Destination(exit.Id));
@@ -955,7 +958,7 @@ public sealed partial class CapitalTravelTests
                 action.Commit();
             }
             var beacon = Deploy(CapitalTravelRules.Pharolux, new(10_000_000, 0, 0), "Pharolux");
-            var jammer = Deploy(CapitalTravelRules.Tenebrex, new(20_000_000, 0, 0), "Tenebrex");
+            var jammer = Deploy(CapitalTravelRules.Tenebrex, new(17_000_000, 0, 0), "Tenebrex");
             var duplicate = Assert.Throws<InvalidDataException>(() =>
                 Deploy(CapitalTravelRules.Tenebrex, new(40_000_000, 0, 0), "Second Tenebrex")
             );

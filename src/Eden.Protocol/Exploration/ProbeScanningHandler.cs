@@ -19,6 +19,7 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
     private int _system;
     private bool _inSpace;
     private ProbeScan? _scan;
+    private bool _analysisAnnounced;
     private IReadOnlyList<ScanProbe> _probes = [];
     private long _nextMoonProbe;
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
@@ -101,6 +102,7 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
         _pilot = pilot.PilotId;
         _system = pilot.SystemId;
         _inSpace = inSpace;
+        _analysisAnnounced = false;
         if (!inSpace)
         {
             // Docking clears the client's probe tracker and cancels the pending scan.
@@ -108,12 +110,13 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             _scan = null;
             return;
         }
+        scanning.SettleDue(_pilot, _system, Now);
         _probes = scanning.List(_pilot, _system, Now);
         _scan = scanning.Pending(_pilot);
         PublishProbes(context);
-        if (_scan is { } scan && scan.SystemId == _system && scan.ShipId == pilot.ShipId)
+        if (_scan is not { } pending || pending.SystemId != _system || pending.ShipId != pilot.ShipId)
         {
-            context.Notifications.Add(new SystemScanStarted(scan));
+            _scan = null;
         }
     }
 
@@ -145,22 +148,46 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
                 CancelModule(context, module);
             }
         }
-        if (_scan is { } scan && scan.ReadyAt <= Now)
+        if (_scan is { } scan && scan.StartedAt <= Now && !_analysisAnnounced)
         {
-            var results = scanning.Complete(_pilot, scan, Now);
-            if (scan.SystemId == _system && scan.ShipId == context.Pilot.ShipId)
+            context.Notifications.Add(new SystemScanStarted(scan));
+            _analysisAnnounced = true;
+        }
+        if (_scan is { } due && due.ReadyAt <= Now)
+        {
+            var results = scanning.Complete(_pilot, due, Now);
+            if (due.SystemId == _system && due.ShipId == context.Pilot.ShipId)
             {
-                context.RecordCombatProbeContacts(scan.SystemId, results.Contacts);
-                context.Notifications.Add(new SystemScanStopped(scan, results));
+                context.RecordCombatProbeContacts(due.SystemId, results.Contacts);
+                context.Notifications.Add(new SystemScanStopped(due, results));
             }
             _scan = null;
         }
         long now = Now;
         var expired = _probes.Where(probe => probe.ExpiresAt <= now).Select(probe => probe.Id).ToArray();
-        if (expired.Length > 0)
+        var returned = _probes
+            .Where(probe => probe.ExpiresAt > now && probe.Transit is { ReturnShipId: not null } transit && transit.ArrivesAt <= now)
+            .Select(probe => probe.Id)
+            .ToArray();
+        if (expired.Length > 0 || returned.Length > 0)
         {
             scanning.SettleDue(_pilot, _system, now);
             Remove(context, expired);
+            if (returned.Length > 0)
+            {
+                var deployed = scanning.List(_pilot, _system, now);
+                var stranded = deployed.Where(probe => returned.Contains(probe.Id)).ToArray();
+                Remove(context, returned.Except(stranded.Select(probe => probe.Id)).ToArray());
+                _probes = deployed;
+                if (stranded.Length > 0)
+                {
+                    context.Notifications.Add(new ScanProbesIdle(stranded));
+                    foreach (var probe in stranded.Where(probe => probe.Inactive))
+                    {
+                        context.Notifications.Add(new ScanProbeStateChanged(probe.Id, Active: false));
+                    }
+                }
+            }
         }
     }
 
@@ -227,7 +254,18 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
             {
                 _scan = scanning.Begin(_pilot, probes.Select(p => ProbeScanningWire.Placement(p.Key, p.Value)).ToArray(), Now);
                 _probes = _probes.ExceptBy(_scan.Probes.Select(p => p.Id), p => p.Id).Concat(_scan.Probes).ToArray();
-                context.Notifications.Add(new SystemScanStarted(_scan));
+                _analysisAnnounced = _scan.StartedAt <= Now;
+                if (_analysisAnnounced)
+                {
+                    context.Notifications.Add(new SystemScanStarted(_scan));
+                }
+                else
+                {
+                    foreach (var probe in _scan.Probes.Where(probe => probe.Transit is not null))
+                    {
+                        PublishWarp(context, probe);
+                    }
+                }
                 return PilotCallResult.None;
             }
             if (method == "RequestScans" && args is [null])
@@ -259,7 +297,18 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
                     InventoryChangesWire.NotifyItemChange(context, change);
                 }
                 Remove(context, result.Removed);
-                return new RecoveredProbeIds(result.Removed);
+                if (result.Returning.Count > 0)
+                {
+                    _probes = _probes
+                        .ExceptBy(result.Returning.Select(probe => probe.Id), probe => probe.Id)
+                        .Concat(result.Returning)
+                        .ToArray();
+                    foreach (var probe in result.Returning)
+                    {
+                        PublishWarp(context, probe);
+                    }
+                }
+                return new RecoveredProbeIds(ids.Cast<long>().ToArray());
             }
             if (method == "DestroyProbe" && args is [long id])
             {
@@ -273,6 +322,10 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
                 {
                     _probes = scanning.List(_pilot, _system, Now);
                     PublishProbes(context);
+                    if (_scan is { } current && _analysisAnnounced)
+                    {
+                        context.Notifications.Add(new SystemScanStarted(current));
+                    }
                 }
                 return PilotCallResult.None;
             }
@@ -294,11 +347,21 @@ internal sealed class ProbeScanningHandler(IPilotProbeScanning scanning, TimePro
         {
             context.Notifications.Add(new NewScanProbe(probe));
             // Build 3662168's probeTracker.AddProbe always sets a newly announced probe to idle.
-            if (probe.Inactive)
+            if (probe.Transit is not null)
+            {
+                PublishWarp(context, probe);
+            }
+            else if (probe.Inactive)
             {
                 context.Notifications.Add(new ScanProbeStateChanged(probe.Id, Active: false));
             }
         }
+    }
+
+    private static void PublishWarp(PilotCallContext context, ScanProbe probe)
+    {
+        context.Notifications.Add(new ScanProbeWarping(probe.Id, probe.Transit!.ReturnShipId is not null));
+        context.Notifications.Add(new ScanProbeWarpStarted(probe.Id, probe.Transit!));
     }
 
     private void Remove(PilotCallContext context, IReadOnlyList<long> ids)

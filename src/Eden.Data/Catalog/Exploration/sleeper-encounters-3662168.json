@@ -7323,6 +7323,413 @@
       },
       "wormholeClass": 5,
       "wormholeKind": 3
+    },
+    {
+      "name": "Common Perimeter Deposit",
+      "source": "https://wiki.eveuniversity.org/Common_Perimeter_Deposit",
+      "revision": 224142,
+      "locations": "W-Space",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 5,
+                "maximum": 5,
+                "types": [
+                  30209
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "3811": 0
+      },
+      "wormholeClass": 1,
+      "wormholeKind": 4
+    },
+    {
+      "name": "Ordinary Perimeter Deposit",
+      "source": "https://wiki.eveuniversity.org/Ordinary_Perimeter_Deposit",
+      "revision": 225196,
+      "locations": "W-Space",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 3,
+                "maximum": 3,
+                "types": [
+                  30209
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              },
+              {
+                "minimum": 2,
+                "maximum": 2,
+                "types": [
+                  30210
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "3815": 0
+      },
+      "wormholeClass": 1,
+      "wormholeKind": 4
+    },
+    {
+      "name": "Unexceptional Frontier Deposit",
+      "source": "https://wiki.eveuniversity.org/Unexceptional_Frontier_Deposit",
+      "revision": 224157,
+      "locations": "W-Space",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 1,
+                "maximum": 1,
+                "types": [
+                  30211
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              },
+              {
+                "minimum": 2,
+                "maximum": 2,
+                "types": [
+                  30209
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              },
+              {
+                "minimum": 2,
+                "maximum": 2,
+                "types": [
+                  30210
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "3814": 0
+      },
+      "wormholeClass": 1,
+      "wormholeKind": 4
+    },
+    {
+      "name": "Unusual Core Deposit",
+      "source": "https://wiki.eveuniversity.org/Unusual_Core_Deposit",
+      "revision": 200736,
+      "locations": "W-Space",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 2,
+                "maximum": 2,
+                "types": [
+                  30200
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "3817": 0
+      },
+      "wormholeClass": 5,
+      "wormholeKind": 4
+    },
+    {
+      "name": "Infrequent Core Deposit",
+      "source": "https://wiki.eveuniversity.org/Infrequent_Core_Deposit",
+      "revision": 224144,
+      "locations": "W-Space",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 2,
+                "maximum": 2,
+                "types": [
+                  30203
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "3818": 0
+      },
+      "wormholeClass": 5,
+      "wormholeKind": 4
+    },
+    {
+      "name": "Rarified Core Deposit",
+      "source": "https://wiki.eveuniversity.org/Rarified_Core_Deposit",
+      "revision": 224151,
+      "locations": "W-Space",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 1,
+                "maximum": 1,
+                "types": [
+                  30196
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              },
+              {
+                "minimum": 2,
+                "maximum": 2,
+                "types": [
+                  30206
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "3820": 0
+      },
+      "wormholeClass": 5,
+      "wormholeKind": 4
+    },
+    {
+      "name": "Exceptional Core Deposit",
+      "source": "https://wiki.eveuniversity.org/Exceptional_Core_Deposit",
+      "revision": 224143,
+      "locations": "W-Space",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 1,
+                "maximum": 1,
+                "types": [
+                  30196
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "3822": 0
+      },
+      "wormholeClass": 5,
+      "wormholeKind": 4
+    },
+    {
+      "name": "Uncommon Core Deposit",
+      "source": "https://wiki.eveuniversity.org/Uncommon_Core_Deposit",
+      "revision": 224156,
+      "locations": "W-Space",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 1,
+                "maximum": 1,
+                "types": [
+                  30202
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              },
+              {
+                "minimum": 2,
+                "maximum": 2,
+                "types": [
+                  30210
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "3823": 0
+      },
+      "wormholeClass": 5,
+      "wormholeKind": 4
+    },
+    {
+      "name": "Shattered Debris Field",
+      "source": "https://wiki.eveuniversity.org/Shattered_Debris_Field",
+      "revision": 224158,
+      "locations": "Shattered",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 2,
+                "maximum": 2,
+                "types": [
+                  30212
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              },
+              {
+                "minimum": 1,
+                "maximum": 1,
+                "types": [
+                  30203
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "5605": 0
+      },
+      "wormholeClass": 1,
+      "wormholeKind": 4
+    },
+    {
+      "name": "Shattered Ice Field",
+      "source": "https://wiki.eveuniversity.org/Shattered_Ice_Field",
+      "revision": 224159,
+      "locations": "Shattered",
+      "variants": [
+        [
+          {
+            "heading": "Wave 1",
+            "groups": [
+              {
+                "minimum": 2,
+                "maximum": 2,
+                "types": [
+                  30212
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              },
+              {
+                "minimum": 1,
+                "maximum": 1,
+                "types": [
+                  30203
+                ],
+                "trigger": false,
+                "optional": false,
+                "sentry": false,
+                "spawnCondition": 0
+              }
+            ],
+            "trigger": 0
+          }
+        ]
+      ],
+      "reconstructed": false,
+      "dungeonVariants": {
+        "5633": 0
+      },
+      "wormholeClass": 1,
+      "wormholeKind": 4
     }
   ],
   "blocked": []

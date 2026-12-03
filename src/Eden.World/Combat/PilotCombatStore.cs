@@ -187,7 +187,7 @@ internal sealed partial class PilotCombatStore(
         npcs = npcs.Concat((advanced?.Npcs ?? []).SelectMany(id => NpcHostility.Participants(world, id)));
         ships = ships.Concat(drones.Select(drone => drone.ControllerShipId).Where(id => id != 0));
         return new(
-            systems: world.Structure(target) is { } structure ? [structure.SystemId] : [],
+            systems: StructureCombatTargets.System(world, target) is int system ? [system] : [],
             pilots: drones.Select(drone => drone.PilotId).Append(pilot),
             ships: ships,
             resources: npcs.Select(id => new SimulationResource(SharedSimulationResource.Npc, id))
@@ -211,7 +211,11 @@ internal sealed partial class PilotCombatStore(
     {
         using var phase = Eden.Infrastructure.Diagnostics.SessionPerformance.Phase("bank.volley");
         bool structureTarget =
-            playerTarget is null && LiveWorld.Find(database.Path)?.Economy.Inspect(world => world.Structure(targetId) is not null) == true;
+            playerTarget is null
+            && (
+                Eden.Gameplay.Planetary.PlanetaryRules.IsOffice(targetId)
+                || LiveWorld.Find(database.Path)?.Economy.Inspect(world => world.Structure(targetId) is not null) == true
+            );
         if (
             !structureTarget
             && advanced is null
@@ -265,7 +269,8 @@ internal sealed partial class PilotCombatStore(
             playerTarget is null && npc is null && world is EconomyTransaction
                 ? PilotCapitalTravelStore.MobileTarget(world, targetId, now)
                 : null;
-        var structure = playerTarget is null && npc is null && deployable is null ? StructureCombatTargets.Find(world, targetId) : null;
+        var structure =
+            playerTarget is null && npc is null && deployable is null ? StructureCombatTargets.Find(world, targetId, now) : null;
         Pilot? victim = null;
         AggressionDecision? aggression = null;
         TurretTarget target;
@@ -307,7 +312,7 @@ internal sealed partial class PilotCombatStore(
             target = new(
                 structure.SystemId,
                 structure.TypeId,
-                StructureCombatTargets.Position(structure),
+                structure.Position,
                 SpacePosition.Zero,
                 PilotFittingStore.ReadAttributes(catalog, structure.TypeId)
             );
@@ -390,7 +395,7 @@ internal sealed partial class PilotCombatStore(
         }
         else if (structure is not null)
         {
-            StructureCombatTargets.Aggress(world, pilotId, structure.Id, target.SystemId, now, cycleEnd);
+            StructureCombatTargets.Aggress(world, catalog, pilotId, structure, now, cycleEnd);
         }
         else
         {
@@ -411,7 +416,7 @@ internal sealed partial class PilotCombatStore(
             var defense = ShipHealth.DefenseFrom(target.Attributes);
             var applied = PilotHealthStore.Apply(world, targetId, defense, combined, now);
             var attacker = PilotInteractionHistoryStore.Player(world, pilot, pilot.ActiveShipId, paid[0].Weapon.TypeId);
-            PilotInteractionHistoryStore.Damage(world, targetId, attacker, applied.Applied);
+            PilotInteractionHistoryStore.Damage(world, catalog, victim, attacker, applied.Applied, target.SystemId, now);
             if (applied.Remaining.Destroyed)
             {
                 loss = losses.Apply(world, catalog, victim, targetId, target.SystemId, victim.ActiveShip.Position!, now, attacker);

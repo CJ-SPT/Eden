@@ -61,7 +61,10 @@ internal sealed partial class LiveCombatRuntime
 
     private AggressionDecision? DroneLegality(DronePlayer source, DronePlayer victim, int system, long now)
     {
-        if (owner.Economy.TetherProtected(victim.ShipId, now))
+        if (
+            owner.Economy.TetherProtected(victim.ShipId, now)
+            || victim.Capsule && TacticalRecloneProtection.Active(owner.Economy, victim.ShipId, now)
+        )
         {
             return null;
         }
@@ -97,7 +100,11 @@ internal sealed partial class LiveCombatRuntime
                     engagement > now,
                     security > 0
                         && MilitiaRules.AreEnemies(affiliations.PilotMilitia(source.PilotId), affiliations.PilotMilitia(victim.PilotId)),
-                    security > 0 && CorporationWarTargets(source.PilotId, victim.PilotId, now)
+                    security > 0 && CorporationWarTargets(source.PilotId, victim.PilotId, now),
+                    security is > 0 and < CrimewatchRules.SafeSecurity
+                        && affiliations.Pilots.TryGetValue(source.PilotId, out var attacker)
+                        && affiliations.Pilots.TryGetValue(victim.PilotId, out var target)
+                        && affiliations.CorporationFriendlyFire(attacker.CorporationId, target.CorporationId, now)
                 )
             );
         }

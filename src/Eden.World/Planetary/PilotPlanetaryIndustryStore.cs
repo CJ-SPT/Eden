@@ -22,8 +22,9 @@ using Eden.World.Storage;
 namespace Eden.World.Planetary;
 
 [Injectable]
-internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimeProvider clock, PilotTrainingStore training)
-    : IPilotPlanetaryIndustry
+internal sealed partial class PilotPlanetaryIndustryStore(WorldDatabase database, TimeProvider clock, PilotTrainingStore training)
+    : IPilotPlanetaryIndustry,
+        IPlanetaryCustomsOffices
 {
     private const double CustomsTaxQuoteTolerance = 0.000001;
 
@@ -153,14 +154,23 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
             database,
             world =>
             {
-                RequireOmega(world, pilotId, Now);
+                long now = Now;
+                RequireOmega(world, pilotId, now);
                 var planet = PlanetaryCatalogReader.Planet(catalog, planetId);
                 PlanetarySurveySkills skills = new(
                     PilotSkillReader.Level(world, catalog, pilotId, PlanetaryRules.RemoteSensingSkill),
                     PilotSkillReader.Level(world, catalog, pilotId, PlanetaryRules.PlanetologySkill),
                     PilotSkillReader.Level(world, catalog, pilotId, PlanetaryRules.AdvancedPlanetologySkill)
                 );
-                return PlanetaryResources.Survey(planet, typeId, bands, skills, ScanAccess(world, catalog, pilotId, planet));
+                return PlanetaryResources.Survey(
+                    planet,
+                    typeId,
+                    bands,
+                    skills,
+                    ScanAccess(world, catalog, pilotId, planet),
+                    now,
+                    ResourceExtractions(world, planetId)
+                );
             }
         );
     }
@@ -190,24 +200,14 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
         return new(false, true, new(start.X ?? 0, start.Y ?? 0, start.Z ?? 0), new(end.X ?? 0, end.Y ?? 0, end.Z ?? 0));
     }
 
-    public double CustomsTaxRate(long pilotId, long officeId)
+    public double CustomsTaxRate(long pilotId, long officeId) =>
+        CustomsTaxQuote(pilotId, officeId) ?? throw new InvalidDataException("You have no access to this customs office.");
+
+    public double? CustomsTaxQuote(long pilotId, long officeId)
     {
-        return WorldActionScope.Inspect<double>(
-            database,
-            world =>
-            {
-                if (
-                    !PlanetaryRules.IsOffice(officeId)
-                    || world.Set<SavedPlanetaryOffice>().Find(PlanetaryRules.OfficePlanet(officeId)) is null
-                )
-                {
-                    throw new InvalidDataException("Choose an existing planetary customs office.");
-                }
-                // Interbus tariffs are unaffected by Customs Code Expertise. Player customs
-                // ownership and its separate empire tax component are not enabled here.
-                return PlanetaryRules.CustomsTaxRate(database.Settings.PlanetaryIndustry);
-            }
-        );
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        long now = Now;
+        return WorldActionScope.Inspect(database, world => Tariff(world, catalog, pilotId, RequireOffice(world, officeId), now)?.Total);
     }
 
     public PlanetaryChange Update(long pilotId, int planetId, IReadOnlyList<PlanetaryCommand> commands) =>
@@ -312,7 +312,8 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
             commands,
             PilotSkillReader.Level(world, catalog, pilotId, PlanetaryRules.CommandCenterUpgradesSkill),
             now,
-            database.Settings.PlanetaryIndustry
+            database.Settings.PlanetaryIndustry,
+            ResourceExtractions(world, planetId)
         );
         foreach (var create in commands.OfType<CreatePlanetaryPin>())
         {
@@ -322,6 +323,7 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
         identity.NextPinId = result.Colony.NextPin;
         saved ??= world.Add(new SavedPlanetaryColony { PilotId = pilotId, PlanetId = planetId }).Entity;
         Save(saved, result.Colony);
+        UpdateResourceExtractions(world, state, result.Colony.Pins, now);
         saved.LastEditHash = hash;
         saved.LastEditAt = now;
         PlanetaryOrbitStore.EnsureOffice(world, planet);
@@ -331,12 +333,15 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
     public void Abandon(long pilotId, int planetId) =>
         Write(
             pilotId,
-            (world, _, _) =>
+            (world, _, now) =>
             {
-                world.Remove(Require(world, pilotId, planetId));
+                var saved = Require(world, pilotId, planetId);
+                UpdateResourceExtractions(world, ReadState(saved), [], now);
+                world.Remove(saved);
                 // Existing orbital cargo belongs to its pilot independently of the colony.
                 return true;
-            }
+            },
+            (_, catalog) => PlanetaryCatalogReader.Planet(catalog, planetId).SystemId
         );
 
     public PlanetaryProgramQuote Quote(
@@ -391,7 +396,9 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
                     radius,
                     colony.Pins,
                     validateRange: !temporary,
-                    policy: database.Settings.PlanetaryIndustry
+                    policy: database.Settings.PlanetaryIndustry,
+                    now: now,
+                    extractions: ResourceExtractions(world, planetId)
                 );
             }
         );
@@ -581,10 +588,17 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
     {
         RequireOmega(world, pilotId, now);
         PlanetaryOrbitStore.RequireOfficePresence(world, catalog, pilotId, officeId, now);
-        double rate = PlanetaryRules.CustomsTaxRate(database.Settings.PlanetaryIndustry);
-        if (quotedTaxRate is double quote && (!double.IsFinite(quote) || Math.Abs(quote - rate) > CustomsTaxQuoteTolerance))
+        var tariff = Tariff(world, catalog, pilotId, RequireOffice(world, officeId), now);
+        if (
+            quotedTaxRate is double quote
+            && (tariff is null || !double.IsFinite(quote) || Math.Abs(quote - tariff.Value.Total) > CustomsTaxQuoteTolerance)
+        )
         {
             throw new PlanetaryTaxChangedException();
+        }
+        if (tariff is null)
+        {
+            throw new InvalidDataException("You have no access to this customs office.");
         }
         int planetId = PlanetaryRules.OfficePlanet(officeId);
         var saved = Require(world, pilotId, planetId);
@@ -635,19 +649,8 @@ internal sealed class PilotPlanetaryIndustryStore(WorldDatabase database, TimePr
         {
             colony = PlanetarySimulation.Deposit(colony, definitions, pinId, imported, database.Settings.PlanetaryIndustry);
         }
-        long importTax = PlanetaryRules.TaxCents(definitions, imported, rate, import: true);
-        long exportTax = PlanetaryRules.TaxCents(definitions, exports, rate);
-        Pay(world, sponsor, pilotId, PlanetaryOrbitStore.InterbusCorporation, planetId, WalletEntryType.PlanetaryImportTax, importTax, now);
-        long balance = Pay(
-            world,
-            sponsor,
-            pilotId,
-            PlanetaryOrbitStore.InterbusCorporation,
-            planetId,
-            WalletEntryType.PlanetaryExportTax,
-            exportTax,
-            now
-        );
+        PayTariff(world, definitions, pilotId, planetId, sponsor, tariff.Value, imported, import: true, now);
+        long balance = PayTariff(world, definitions, pilotId, planetId, sponsor, tariff.Value, exports, import: false, now);
         foreach (var export in exports)
         {
             changes.Add(

@@ -7,6 +7,11 @@ from pathlib import Path
 import sqlite3
 
 
+SHATTERED_SYSTEM = 31002505
+# Native high-class escalation NPCs (their wrecks and ammunition are resolved by the anomaly exporter).
+ESCALATION_TYPES = (37472, 37473, 86498)
+
+
 def main(args):
     source = Path(__file__).with_name("Export-AnomalyCatalog.py")
     spec = importlib.util.spec_from_file_location("anomaly_export", source)
@@ -14,10 +19,10 @@ def main(args):
     spec.loader.exec_module(module)
     # Published blue loot and the established Ancient Salvage materials, build 3662168.
     materials = [30744, 30745, 30746, 30747, 30018, 30019, 30021, 30022, 30024, 30248,
-                 30251, 30252, 30254, 30258, 30259, 30268, 30269, 30270, 30271]
+                 30251, 30252, 30254, 30258, 30259, 30268, 30269, 30270, 30271, 34575]
     source = Path('src/Eden.Gameplay/Exploration/SleeperExplorationLoot.cs').read_text(encoding='utf-8')
     materials.extend(int(value) for value in re.findall(r'^    \w+ = (\d+)', source, re.M))
-    module.export(args.catalog, args.output, args.encounters, materials)
+    module.export(args.catalog, args.output, args.encounters, [*materials, *ESCALATION_TYPES])
     data = json.loads(args.output.read_text(encoding="utf-8"))
     types = {t['id']: t for t in data['types']}
     records = {(r['dataset'], r['key']): r['data'] for r in data['records']}
@@ -28,6 +33,14 @@ def main(args):
         suns = {}
         systems = []
         pending = set()
+
+        def add_system(system_id):
+            records['client/systems', system_id] = record('client/systems', system_id)
+            row = db.execute('SELECT s.Id,s.Name,s.ConstellationId,c.Name,c.RegionId,r.Name FROM SolarSystem s '
+                             'JOIN Constellation c ON s.ConstellationId=c.Id JOIN Region r ON r.Id=c.RegionId WHERE s.Id=?',
+                             (system_id,)).fetchone()
+            systems.append(dict(zip(('id','name','constellationId','constellationName','regionId','regionName'), row)))
+
         for key, raw in db.execute("SELECT Key,Data FROM SourceRecord WHERE Dataset='sde/mapSecondarySuns' ORDER BY CAST(Key AS INTEGER)"):
             sun = json.loads(raw)
             system_id = sun['solarSystemID']
@@ -37,12 +50,10 @@ def main(args):
             suns[sun['effectBeaconTypeID']] = sun
             pending.add(sun['effectBeaconTypeID'])
             records['sde/mapSecondarySuns', int(key)] = sun
-            records['client/systems', system_id] = metadata
-            row = db.execute('SELECT s.Id,s.Name,s.ConstellationId,c.Name,c.RegionId,r.Name FROM SolarSystem s '
-                             'JOIN Constellation c ON s.ConstellationId=c.Id JOIN Region r ON r.Id=c.RegionId WHERE s.Id=?',
-                             (system_id,)).fetchone()
-            systems.append(dict(zip(('id','name','constellationId','constellationName','regionId','regionName'), row)))
+            add_system(system_id)
         assert len(suns) == 36, len(suns)
+        if ('client/systems', SHATTERED_SYSTEM) not in records:
+            add_system(SHATTERED_SYSTEM)
         for key in sorted(pending):
             row = db.execute('SELECT t.Id,t.Name,t.GroupId,g.Name,g.CategoryId,t.Mass,t.Radius,t.Capacity '
                              'FROM ItemType t JOIN ItemGroup g ON g.Id=t.GroupId WHERE t.Id=?',(key,)).fetchone()

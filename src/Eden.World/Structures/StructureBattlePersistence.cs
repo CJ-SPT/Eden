@@ -52,11 +52,9 @@ internal static class StructureBattlePersistence
     {
         var saved = world.Set<SavedStructureBattle>().Find(structure.Id);
         var defense = Profile(world, catalog, structure).Defense;
-        var health =
-            saved is not null ? new HullDamage(saved.Shield, saved.Armor, saved.Hull)
-            : structure.State is StructureState.Onlining or StructureState.AnchorVulnerable or StructureState.DeployVulnerable
-                ? new(0, 0, defense.Structure)
-            : defense.Undamaged;
+        var health = saved is not null
+            ? new HullDamage(saved.Shield, saved.Armor, saved.Hull)
+            : StructureCombatRules.StateHealth(structure.State, defense);
         if (saved is not null && world is EconomyTransaction)
         {
             // Legacy rows held the unmodified catalog capacities. New rows retain their exact saved capacity image.
@@ -82,7 +80,12 @@ internal static class StructureBattlePersistence
             structure.StateStartedAt,
             structure.StateEndsAt,
             health,
-            saved?.RepairAt ?? (structure.State == StructureState.Onlining && structure.HasCore ? structure.StateEndsAt : null),
+            saved?.RepairAt
+                ?? (
+                    structure.State == StructureState.AnchorVulnerable || structure.State == StructureState.Onlining && structure.HasCore
+                        ? structure.StateEndsAt
+                        : null
+                ),
             saved?.DamageWindowAt ?? 0,
             new(saved?.ShieldWindow ?? 0, saved?.ArmorWindow ?? 0, saved?.HullWindow ?? 0),
             saved?.PausedUntil ?? 0
@@ -122,6 +125,10 @@ internal static class StructureBattlePersistence
         {
             throw new InvalidOperationException("Structure battles require the resident world.");
         }
+        if (structure.TypeId == MetenoxRules.StructureType)
+        {
+            PilotStructureStore.AdvanceMetenox(world, catalog, structure, now);
+        }
         var before = Read(world, catalog, structure);
         var context = Context(world, catalog, structure, now);
         context = context with
@@ -131,9 +138,13 @@ internal static class StructureBattlePersistence
                 && CorporationWarStore.IsActiveWarHeadquarters(world, structure.Id, now),
         };
         var settled = before.RepairAt <= now ? StructureCombatRules.Advance(context, before, now) : before;
+        if (PilotStructureStore.ApplyReinforcementSchedule(world, structure, now, settled))
+        {
+            context = context with { ReinforceHour = structure.ReinforceHour };
+        }
         ClearRepairedContributions(world, structure.Id, before, settled);
         var hit = StructureCombatRules.Apply(context, settled, damage, now);
-        if (hit.Battle.State == StructureState.Onlining && structure.HasCore)
+        if (hit.Battle.State == StructureState.AnchorVulnerable || hit.Battle.State == StructureState.Onlining && structure.HasCore)
         {
             hit = hit with { Battle = hit.Battle with { EndsAt = hit.Battle.RepairAt } };
         }
@@ -147,6 +158,7 @@ internal static class StructureBattlePersistence
             {
                 module.Online = false;
                 module.NextFuelAt = null;
+                module.OnlineSince = null;
                 world.Set<Eden.Data.World.Inventory.OwnedItem>().Find(module.ItemId)!.Online = false;
             }
             structure.LowPowerAt ??= now;

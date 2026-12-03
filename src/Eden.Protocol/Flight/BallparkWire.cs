@@ -199,6 +199,12 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
             fields["repairing"] = structure.Battle?.RepairAt.HasValue == true;
             fields["unanchoring"] = structure.UnanchorAt;
             fields["hasCore"] = structure.HasCore;
+            if (structure.Metenox is { } metenox)
+            {
+                fields["moonID"] = (long?)metenox.MoonId;
+                fields["timeAddedToSpace"] = metenox.DeployedAt;
+                fields["component_autoMoonMiner_lastHarvest"] = metenox.LastHarvestAt;
+            }
             // Native dunRotation is expressed in degrees; deployment yaw is saved in radians.
             fields["dunRotation"] = new object?[] { structure.Yaw * 180 / Math.PI, 0d, 0d };
         }
@@ -267,7 +273,7 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
             fields["wormholeAge"] = wormhole.Age;
             fields["wormholeSize"] = wormhole.Size;
             fields["maxShipJumpMass"] = Eden.Gameplay.Exploration.WormholeRules.MassClass(wormhole.MaximumShipMass);
-            fields["nebulaType"] = null;
+            fields["nebulaType"] = wormhole.NebulaId;
             fields["isDestTriglavian"] = 0;
             fields["otherSolarSystemClass"] = wormhole.DestinationClass;
         }
@@ -371,7 +377,10 @@ internal sealed record WreckSlimItem(WreckContact Wreck) : SlimItem
         if (Wreck.PlanetId is int planetId)
         {
             fields["planetID"] = planetId;
-            fields["orbitalState"] = Eden.Gameplay.Planetary.PlanetaryRules.OrbitalIdleState;
+            fields["orbitalState"] = (int)(Wreck.Orbital?.State ?? Eden.Gameplay.Planetary.PlanetaryOrbitalState.Idle);
+            fields["orbitalTimestamp"] = Wreck.Orbital?.EndsAt;
+            fields["orbitalHackerID"] = null;
+            fields["orbitalHackerProgress"] = null;
             // Pinned CustomsOffice.LoadModel reads this attribute without a default.
             // None selects the office type's ordinary catalog graphic.
             fields["level"] = null;

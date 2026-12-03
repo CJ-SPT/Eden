@@ -1424,6 +1424,32 @@ Reference: installed `code.ccp` SHA-256 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF491
 
 **Optional maintainer checks.** Consume an eligible accelerator and inspect its slot/countdown and queue timing; verify expiry refreshes the native attributes; reconnect or change clone bodies and inspect retained lifetime. Native rendering, input and gameplay feel remain unverified.
 
+## Auroral capsule and clone implant
+
+The standard capsule (**670**) is the default hull when a pilot leaves or loses a ship. Plugging a Genolution
+‘Auroral’ AU-79 (**33329**) into its dedicated slot **79** selects the golden capsule (**33328**) for those transitions
+and for home-station and jump-clone arrivals. Plugging or unplugging the implant while in a capsule refreshes the active
+hull's inventory type and flight presentation under the same item ID. Both capsule profiles use their own catalog stats,
+have zero fitting slots and cargo, and enter through these transitions. Manual unplugging consumes the installed implant.
+
+The saved implant follows the pilot to the incoming jump clone or replacement body. A destroyed capsule's combat report
+includes the ordinary implants lost with the previous body. AU-79 remains installed and generates the replacement golden
+capsule. The implant and capsule changes commit with the underlying ship and clone operations without a schema change.
+
+Build **3662168** `inventorycommon.const` publishes the two capsule type IDs and the AU-79 identity. `idCheckers.IsGoldenCapsule`
+and `shipTreeContainer` recognize the variant and its implant. `homestation.client.augmentation` reads attribute **1890**
+for loss presentation. The pinned implant also declares **1916** (`followsJumpClones`) and has no fitted Dogma program.
+EVE.js 261108.1 resolves the capsule type from the implant in `itemStore.js` (SHA-256 prefix `87D5030DCE9C`) and sends the
+inventory type update and implant cache notification from `implantsAndBoosters.js` (`68F27EA25720`).
+[CCP patch notes](https://www.eveonline.com/news/view/patch-notes-version-23-02)
+
+The exact native implant and clone-swap case passed. The affected capsule combat, capsule hull, jump-clone, home-station,
+and published physical-slot implant selection passed **59 of 59** in **33.72 seconds**, with zero skips and a
+**20.20-second** build. The cases cover the inventory change, ballpark and observer type, shield and slot values, ordinary
+implant loss, and retained AU-79 identity after checkpoint reopen. No live client testing was performed.
+[Capsule hull tests](../../tests/Eden.Protocol.Tests/Persistence/CapsuleHullTests.cs) ·
+[Capsule combat tests](../../tests/Eden.Protocol.Tests/Combat/CapsuleCombatTests.cs)
+
 ## Combat boosters and implant modifiers
 
 Build **3662168** publishes **837** non-booster implants in physical slots **1–10**. This includes the 25 ordinary Cyber

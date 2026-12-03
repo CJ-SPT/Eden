@@ -62,7 +62,11 @@ internal sealed class DroneHandler(
             scoop
             && method == "Scoop"
             && args is [long id, ..]
-            && (deployed?.HandlesDeployed(id) == true || capitalTravel?.IsMobileDisruptor(id) == true)
+            && (
+                deployed?.HandlesDeployed(id) == true
+                || capitalTravel?.IsMobileDisruptor(id) == true
+                || Eden.Gameplay.Planetary.PlanetaryRules.IsOffice(id)
+            )
         )
         {
             return PilotCallResult.Unsupported;
@@ -169,7 +173,9 @@ internal sealed class DroneHandler(
             {
                 context.Flight.RefreshDrones();
                 ids = context
-                    .Flight.VisibleDrones.Where(d => d.PilotId == context.Pilot.PilotId && d.ShipId == 0)
+                    .Flight.VisibleDrones.Where(d =>
+                        d.PilotId == context.Pilot.PilotId && d.ShipId == 0 && d.Profile.CanControlFrom(context.Pilot.ShipTypeId)
+                    )
                     .Select(d => d.Id)
                     .Take(drones.Control(context.Pilot.PilotId).MaximumDrones)
                     .ToArray();

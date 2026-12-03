@@ -16,7 +16,8 @@ internal sealed partial class FlightSession
         || capitalTravel?.Portal(Pilot.PilotId)?.ShipId == Pilot.ShipId
         || Pilot.ShipGroupId is (int)HullClass.Titan or (int)HullClass.LancerDreadnought
             && capitalTravel?.DoomsdayMovementLocked(Pilot.ShipId) == true
-        || CapitalModeRules.CanUseMode(Pilot.ShipGroupId) && capitalTravel?.Mode(Pilot.ShipId) is not null;
+        || CapitalModeRules.CanUseMode(Pilot.ShipGroupId)
+            && capitalTravel?.Mode(Pilot.ShipId) is { Effect: not DogmaEffect.CloneRespawnBay };
 
     private bool BastionActive =>
         Pilot.ShipGroupId == (int)HullClass.Marauder && capitalTravel?.Mode(Pilot.ShipId)?.Effect == DogmaEffect.Bastion;

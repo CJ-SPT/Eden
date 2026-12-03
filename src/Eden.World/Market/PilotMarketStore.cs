@@ -3,6 +3,7 @@ using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Market;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
@@ -44,12 +45,12 @@ internal sealed partial class PilotMarketStore(
     private static Pilot Pilot(WorldDbContext world, long id) =>
         world.Pilots.Include(p => p.ActiveShip).ThenInclude(s => s.Position).Single(p => p.Id == id);
 
-    private static CatalogStationDefinition Station(CatalogDbContext catalog, int id) => catalog.RequireStation(id);
+    private static CatalogStationDefinition Station(CatalogDbContext catalog, long id) => catalog.RequireStation(checked((int)id));
 
     private static bool HasMarket(CatalogDbContext catalog, CatalogStationDefinition station) =>
         StationCapabilities.Has(catalog, station.OperationId, StationService.Market);
 
-    private static CatalogStationDefinition TradeStation(CatalogDbContext catalog, Pilot pilot, int stationId)
+    private static CatalogStationDefinition TradeStation(CatalogDbContext catalog, Pilot pilot, long stationId)
     {
         if (pilot.ActiveShip.Position is not null || pilot.ActiveShip.DockedLocationId != stationId)
         {
@@ -63,7 +64,7 @@ internal sealed partial class PilotMarketStore(
         return station;
     }
 
-    private static CatalogStationDefinition PurchaseStation(WorldDbContext world, CatalogDbContext catalog, Pilot pilot, int stationId)
+    private static CatalogStationDefinition PurchaseStation(WorldDbContext world, CatalogDbContext catalog, Pilot pilot, long stationId)
     {
         var station = Station(catalog, stationId);
         int systemId =
@@ -186,7 +187,9 @@ internal sealed partial class PilotMarketStore(
             long institutionalCutoff = clock.GetUtcNow().AddDays(-MarketDefinitions.NpcOrderDays).UtcDateTime.ToFileTimeUtc();
             long issued = Now;
             var refreshed = orders
-                .Where(o => o.Kind == NpcMarketKind.Institutional && !o.Bid && o.Issued > 0)
+                .Where(o =>
+                    o.Kind == NpcMarketKind.Institutional && (!o.Bid || o.TypeId == AbyssalLootRules.SurveyDatabase) && o.Issued > 0
+                )
                 .Where(o => o.Remaining != stock || o.Entered != stock || o.Issued <= institutionalCutoff)
                 .AsTracking()
                 .ToArray();
@@ -247,9 +250,13 @@ internal sealed partial class PilotMarketStore(
 
     public IReadOnlyList<WalletEntryDefinition> EntryTypes() => new PilotWalletReader(database).EntryTypes();
 
-    public IReadOnlyList<MarketOrder> Orders(long pilotId, int? typeId = null) => ReadOrders(pilotId, typeId, null).Orders;
+    public IReadOnlyList<MarketOrder> Orders(long pilotId, int? typeId = null) =>
+        WithUpwellOrders(pilotId, typeId, null, ReadOrders(pilotId, typeId, null).Orders);
 
-    public IReadOnlyList<MarketOrder> BestAsks(long pilotId, MarketScope scope)
+    public IReadOnlyList<MarketOrder> BestAsks(long pilotId, MarketScope scope) =>
+        WithUpwellOrders(pilotId, null, scope, StationBestAsks(pilotId, scope));
+
+    private IReadOnlyList<MarketOrder> StationBestAsks(long pilotId, MarketScope scope)
     {
         var live = LiveWorld.Find(database.Path);
         if (live is null)
@@ -460,10 +467,11 @@ internal sealed partial class PilotMarketStore(
 
     private static MarketResult BuildResult(
         CatalogDbContext catalog,
-        CatalogStationDefinition anchor,
+        MarketVenue anchor,
         long balance,
         IReadOnlyList<MarketExecution> trades,
-        IReadOnlyList<InventoryChange> changes
+        IReadOnlyList<InventoryChange> changes,
+        WorldAction? world = null
     )
     {
         var tradeLocations = trades
@@ -473,8 +481,11 @@ internal sealed partial class PilotMarketStore(
                 stationId => stationId,
                 stationId =>
                 {
-                    var station = stationId == anchor.Id ? anchor : Station(catalog, stationId);
-                    return new MarketTradeLocation(station.SolarSystemId, station.RegionId);
+                    if (stationId == anchor.Id)
+                    {
+                        return new MarketTradeLocation(anchor.SolarSystemId, anchor.RegionId);
+                    }
+                    return VenueLocation(world, catalog, stationId);
                 }
             );
         return new(balance, trades.Select(Read).ToArray(), changes, anchor.SolarSystemId, anchor.RegionId, tradeLocations);
@@ -525,7 +536,7 @@ internal sealed partial class PilotMarketStore(
             select trade;
         // Personal fills have two wallet entries, but only the seller contributes
         // regional price/volume. NPC executions already contain just one side.
-        var stations = catalog.Stations().Where(s => s.RegionId == region).Select(s => s.Id).ToArray();
+        var stations = catalog.Stations().Where(s => s.RegionId == region).Select(s => (long)s.Id).ToArray();
         var personalFills = world
             .Set<MarketExecution>()
             .AsNoTracking()
@@ -652,7 +663,7 @@ internal sealed partial class PilotMarketStore(
 
     public MarketResult Sell(long pilotId, IReadOnlyList<MarketSale> items) => ExecuteSell(pilotId, items, 0);
 
-    public MarketResult Buy(long pilotId, int stationId, IReadOnlyList<MarketPurchase> items, int range = MarketDefinitions.StationRange)
+    public MarketResult Buy(long pilotId, long stationId, IReadOnlyList<MarketPurchase> items, int range = MarketDefinitions.StationRange)
     {
         RequireValidBuyRange(range);
         return ExecuteBuy(pilotId, stationId, items, days: 0, range: range);

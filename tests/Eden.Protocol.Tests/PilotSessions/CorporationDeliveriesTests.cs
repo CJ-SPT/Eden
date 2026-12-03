@@ -1,8 +1,10 @@
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
+using Eden.Protocol.Corporations;
 using Eden.Protocol.Docking;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 using Eden.Server;
 using Eden.World.Runtime;
 using Eden.World.Storage;
@@ -15,6 +17,85 @@ public sealed class CorporationDeliveriesTests
     private const long Ceo = 90000001;
     private const long Member = 90000002;
     private const int Flag = CorporationStorageRules.MarketDeliveriesFlag;
+
+    [Fact]
+    public async Task NativeCapsuleerDeliveriesRestrictLocalCustodyAndReportLocations()
+    {
+        const int flag = CorporationStorageRules.CapsuleerDeliveriesFlag;
+        using TestWorld world = new(liveWorld: true);
+        int corporation = CorporationAdministrationTests.CreateAndJoin(world);
+        var live = world.Services.GetRequiredService<LiveWorld>();
+        using (CorporationTestClient manager = new(world, 1000002))
+        using (CorporationTestClient director = new(world, 1000001))
+        {
+            long station = manager.Context.Pilot.DockedLocationId;
+            long delivery = Grant(live, corporation, station, flag, 7);
+            long market = Grant(live, corporation, station, Flag, 1);
+            Assign(world, CorporationRole.JuniorAccountant);
+            Assert.IsType<PilotCallResult.Failure>(Bind());
+            Assert.IsType<PilotCallResult.Failure>(Take("@hangar", delivery, 2));
+            var report = Assert.IsType<CorporationDeliveryAssetLocationsReply>(
+                Assert.IsType<PilotCallResult.Success>(Report("GetAssetInventory", [(long)corporation, "capsuleerdeliveries"])).Reply
+            );
+            var location = Assert.Single(report.Locations);
+            Assert.Equal(station, location.StationId);
+            Assert.Equal(1, location.ItemCount);
+            var detail = Assert.IsType<CorporationAssetDetailsReply>(
+                Assert
+                    .IsType<PilotCallResult.Success>(
+                        Report("GetAssetInventoryForLocation", [(long)corporation, station, "capsuleerdeliveries"])
+                    )
+                    .Reply
+            );
+            Assert.Equal(delivery, Assert.Single(detail.Items).Id);
+            var found = Assert.IsType<CorporationAssetSearchReply>(
+                Assert.IsType<PilotCallResult.Success>(Report("SearchAssets", ["capsuleerdeliveries", null, null, null, 7L])).Reply
+            );
+            Assert.Equal(station, Assert.Single(found.Locations));
+
+            Assign(world, CorporationRole.ProjectManager);
+            var reference = Assert.IsType<BlueObjectReference>(Assert.IsType<PilotCallResult.Success>(Bind()).Reply.ToBlue());
+            string bucket = manager.Context.ResolveReference(reference.Id)!;
+            var items = Assert
+                .IsType<BlueList<InventoryRow>>(
+                    Assert.IsType<PilotCallResult.Success>(manager.CallService(bucket, "List", [], new() { ["flag"] = (long)flag })).Reply
+                )
+                .Items;
+            Assert.Equal(delivery, Assert.Single(items).Id);
+            Assert.IsType<PilotCallResult.Failure>(manager.CallService(bucket, "Add", [market, station]));
+            Assert.IsType<PilotCallResult.Failure>(
+                manager.CallService("@hangar", "MultiAdd", [new List<object?> { delivery, market }, station])
+            );
+            Assert.Equal(7, Read(live, delivery).Quantity);
+            Assert.Same(PilotCallResult.None, Take("@ship", delivery, 2));
+            director.Advance();
+            Assert.Contains(
+                director.Context.Notifications.OfType<ItemChanged>(),
+                change => change.Item.Id == delivery && change.Item.Quantity == 5 && change.Item.FlagId == flag
+            );
+            Assert.Same(PilotCallResult.None, Take("@hangar", delivery, null));
+            Assert.IsType<PilotCallResult.Failure>(Take("@hangar", delivery, 6));
+            Assert.Equal((long)corporation, Read(live, market).OwnerId);
+            Assert.Equal(Member, Read(live, delivery).OwnerId);
+            Assert.Equal((int)InventoryFlag.Hangar, Read(live, delivery).FlagId);
+
+            PilotCallResult Bind() =>
+                manager.CallService(
+                    "invbroker",
+                    "GetInventory",
+                    [(long)CorporationStorageRules.CapsuleerDeliveriesContainer, (long)corporation]
+                );
+            PilotCallResult Take(string destination, long item, long? quantity) =>
+                manager.CallService(destination, "Add", [item, station], new() { ["qty"] = quantity });
+            PilotCallResult Report(string method, object?[] arguments) => manager.CallService("corpmgr", method, arguments);
+        }
+        await live.FlushAsync();
+        world.Services.Dispose();
+        using var reopened = ServerServices.Build(new(world.Path), liveWorld: true);
+        var storage = reopened.GetRequiredService<ICorporationStorage>();
+        Assert.Empty(storage.Deliveries(Member, CorporationDeliveryBucket.Capsuleer));
+        Assert.Single(storage.Deliveries(Ceo));
+    }
 
     [Fact]
     public void NativeMarketDeliveryTransfersPartialAndWholeStacksAndNotifiesTheirOwners()

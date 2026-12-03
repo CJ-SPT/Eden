@@ -7,7 +7,7 @@ public sealed record AbyssalDroneEnvironment(
     DroneProfile Base,
     AbyssalWeather Weather,
     int Penalty,
-    int Room,
+    AbyssalRoomLayout Layout,
     int Seed,
     AbyssalFieldMask DisabledFields = AbyssalFieldMask.None,
     AbyssalFieldMask? AppliedFields = null
@@ -19,7 +19,7 @@ public sealed record AbyssalDroneEnvironment(
         {
             return contact;
         }
-        var mask = AbyssalEnvironmentRules.Fields(environment.Room, environment.Seed, contact.Position) & ~environment.DisabledFields;
+        var mask = AbyssalEnvironmentRules.Fields(environment.Layout, environment.Seed, contact.Position) & ~environment.DisabledFields;
         if (mask == environment.AppliedFields)
         {
             return contact;

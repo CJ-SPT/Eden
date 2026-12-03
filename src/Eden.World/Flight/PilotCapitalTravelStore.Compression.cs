@@ -2,7 +2,6 @@ using Eden.Data.World.Combat;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Dogma;
-using Eden.Gameplay.Drones;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
@@ -20,6 +19,8 @@ namespace Eden.World.Flight;
 
 internal sealed partial class PilotCapitalTravelStore
 {
+    private const long CompressionCycleTicks = ShipCompressionRules.CycleMilliseconds * TimeSpan.TicksPerMillisecond;
+
     public ShipCompressorActivation Activate(long pilotId, long shipId, long moduleId)
     {
         using var action = Live.Economy.Begin(new(pilots: [pilotId], ships: [shipId]));
@@ -27,19 +28,20 @@ internal sealed partial class PilotCapitalTravelStore
         long now = Now;
         var pilot = ActivePilot(action, pilotId, shipId);
         action.RequireUncloaked(shipId);
-        var core = ActiveMode(action, shipId, now);
-        if (core?.Effect != DogmaEffect.CapitalIndustrialCore)
+        if (ActiveMode(action, shipId, now) is not { } core || !CapitalModeRules.IsIndustrialCore(core.Effect))
         {
-            throw new InvalidDataException("Activate the capital industrial core before starting compression.");
+            throw new InvalidDataException("Activate the industrial core before starting compression.");
         }
         var item = action.Set<OwnedItem>().Find(moduleId);
+        var hull = catalog.RequireItem(pilot.ActiveShip.TypeId);
         if (
             !IsFittedCompressor(item, shipId, pilotId)
-            || pilot.ActiveShip.TypeId != UtilityDroneRules.Rorqual
+            || !ShipCompressionRules.SupportsHull(hull.Id)
             || FittingCatalog.DefaultEffect(catalog, item!.TypeId) != DogmaEffect.IndustrialItemCompression
+            || !InventoryDefinitions.CanFitShip(catalog.FittingAttributes(item.TypeId), hull.Id, hull.GroupId)
         )
         {
-            throw new InvalidDataException("Use an online fitted capital compressor on your active Rorqual.");
+            throw new InvalidDataException("Use an online fitted compressor on your active industrial command ship.");
         }
         var cooldown = action.Set<ModuleCooldown>().Find(moduleId);
         if (cooldown?.ReadyAt > now)
@@ -57,7 +59,7 @@ internal sealed partial class PilotCapitalTravelStore
         }
         var facility = CompressionFacility(action, catalog, pilotId, item.TypeId);
         double capacitor = ShipResources.SpendCapacitor(action, shipId, ship, attributes[DogmaAttributeId.CapacitorNeed], now);
-        long end = checked(now + ShipCompressionRules.CycleMilliseconds * TimeSpan.TicksPerMillisecond);
+        long end = checked(now + CompressionCycleTicks);
         var active = action.Set<ActiveFittedModule>().Find(moduleId) ?? action.Add(new ActiveFittedModule { ModuleId = moduleId }).Entity;
         active.ShipId = shipId;
         active.ExpiresAt = end;
@@ -152,7 +154,8 @@ internal sealed partial class PilotCapitalTravelStore
     {
         if (
             world is not EconomyTransaction action
-            || ActiveMode(world, shipId, now) is not { Effect: DogmaEffect.CapitalIndustrialCore } core
+            || ActiveMode(world, shipId, now) is not { } core
+            || !CapitalModeRules.IsIndustrialCore(core.Effect)
         )
         {
             return [];
@@ -160,13 +163,19 @@ internal sealed partial class PilotCapitalTravelStore
         return action
             .TimedModules(shipId)
             .Select(id => (Cycle: world.Set<ActiveFittedModule>().Find(id), Item: world.Set<OwnedItem>().Find(id)))
-            .Where(pair => pair.Cycle?.ExpiresAt > now && IsFittedCompressor(pair.Item, shipId, core.PilotId))
+            // An older compressor cycle cannot resume on a newly paid core.
+            .Where(pair =>
+                pair.Cycle is { } cycle
+                && cycle.ExpiresAt > now
+                && cycle.ExpiresAt - CompressionCycleTicks >= core.StartedAt
+                && IsFittedCompressor(pair.Item, shipId, core.PilotId)
+            )
             .OrderBy(pair => pair.Item!.Id)
             .Select(pair => new ShipCompressorCycle(
                 core.PilotId,
                 shipId,
                 pair.Item!.Id,
-                pair.Cycle!.ExpiresAt - ShipCompressionRules.CycleMilliseconds * TimeSpan.TicksPerMillisecond,
+                pair.Cycle!.ExpiresAt - CompressionCycleTicks,
                 Math.Min(core.EndsAt, pair.Cycle.ExpiresAt),
                 CompressionFacility(world, catalog, core.PilotId, pair.Item.TypeId)
             ))

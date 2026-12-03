@@ -1,4 +1,5 @@
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
 
 namespace Eden.Gameplay.Structures;
@@ -23,6 +24,9 @@ public static class StructureRules
     public const double Separation = 1_000_000;
     public const double HighSecurityBoundary = 0.45;
     public const long AnchoringDuration = TimeSpan.TicksPerDay;
+
+    // Build 3662168 structures.const starts dockable deployment with a quarter-hour hull repair.
+    public const long InitialAnchorRepairDuration = 15 * TimeSpan.TicksPerMinute;
     public const long RepairDuration = 15 * TimeSpan.TicksPerMinute;
     public const long FlexAnchoringDuration = 45 * TimeSpan.TicksPerMinute;
     public const long UnanchoringDuration = 7 * TimeSpan.TicksPerDay;
@@ -30,6 +34,96 @@ public static class StructureRules
     public const long FuelInterval = TimeSpan.TicksPerHour;
     public const long AbandonmentDuration = 7 * TimeSpan.TicksPerDay;
     public const double FuelBayCapacity = 30_000;
+
+    // Build 3662168 structures.deployment and inventorycommon.const.
+    private const decimal HostileMediumDeploymentAdm = 4m;
+    private const int Astrahus = 35832;
+    private const int Raitaru = 35825;
+    private const int Athanor = 35835;
+    private const int Moon = 8;
+    private const int Stargate = 10;
+    private const int CargoContainer = 12;
+    private const int Biomass = 14;
+    private const int Wreck = 186;
+    private const int LargeCollidableObject = 226;
+    private const int SpawnContainer = 306;
+    private const int SecureCargoContainer = 340;
+    private const int AuditLogSecureContainer = 448;
+    private const int FreightContainer = 649;
+    private const int ControlBunker = 925;
+    private const int InfrastructureHub = 1012;
+    private const int EncounterSurveillanceSystem = 1273;
+    private const int JumpGate = 1408;
+    private const int NpcEngineeringComplex = 1876;
+    private const int MoonMiningBeacon = 1915;
+    private const int IndustrialSupportFacility = 1978;
+    private const int StationConversionMonument = 1998;
+    private const int CynoJammer = 2016;
+    private const int CynoBeacon = 2017;
+
+    public static bool BlocksHostileDeployment(int typeId, decimal defenseMultiplier) =>
+        defenseMultiplier >= HostileMediumDeploymentAdm && typeId is Astrahus or Raitaru or Athanor;
+
+    public static bool IsDeploymentHold(int flag) =>
+        (InventoryFlag)flag is InventoryFlag.Cargo or InventoryFlag.FleetHangar or InventoryFlag.InfrastructureHold;
+
+    public static double DeploymentSeparation(
+        int structureGroup,
+        int blockerGroup,
+        int blockerCategory,
+        bool nearMiningBeacon,
+        bool warpPoint = false
+    )
+    {
+        if (blockerGroup == Stargate && structureGroup == JumpGate)
+        {
+            return 100_000_000;
+        }
+        if (blockerGroup == Moon && !nearMiningBeacon && !warpPoint)
+        {
+            return 4_000_000;
+        }
+        double distance = DeploymentDistance(blockerGroup, (InventoryCategory)blockerCategory);
+        return blockerCategory == CategoryId
+            ? Math.Min(distance, DeploymentDistance(structureGroup, InventoryCategory.Structure))
+            : distance;
+    }
+
+    private static double DeploymentDistance(int group, InventoryCategory category) =>
+        group switch
+        {
+            MoonMiningBeacon => 0,
+            Biomass
+            or Wreck
+            or CargoContainer
+            or SpawnContainer
+            or SecureCargoContainer
+            or AuditLogSecureContainer
+            or FreightContainer
+            or IndustrialSupportFacility => 5_000,
+            LargeCollidableObject or StationConversionMonument => 100_000,
+            EncounterSurveillanceSystem or ControlBunker => Separation,
+            NpcEngineeringComplex => 2_000_000,
+            JumpGate or CynoJammer => 500_000,
+            CynoBeacon => 200_000,
+            InfrastructureHub => 10_000_000,
+            _ => category switch
+            {
+                InventoryCategory.Entity
+                or InventoryCategory.Ship
+                or InventoryCategory.Drone
+                or InventoryCategory.Fighter
+                or InventoryCategory.Deployable
+                or InventoryCategory.Asteroid => 5_000,
+                InventoryCategory.Celestial
+                or InventoryCategory.Orbitals
+                or InventoryCategory.SovereigntyStructure
+                or InventoryCategory.Station
+                or InventoryCategory.Starbase
+                or InventoryCategory.Structure => Separation,
+                _ => 0,
+            },
+        };
 
     public static StructureUpkeepState Upkeep(long? lowPowerAt, bool fullPower, long now, int typeId = 0, long? abandonAt = null) =>
         fullPower ? StructureUpkeepState.FullPower
@@ -68,6 +162,7 @@ public static class StructureRules
                 or StructureService.Repair
                 or StructureService.Insurance
                 or StructureService.Reprocessing
+                or StructureService.Market
                 or StructureService.Industry
                 or StructureService.Manufacturing
                 or StructureService.BasicManufacturing
@@ -79,6 +174,7 @@ public static class StructureRules
                 or StructureService.Copying
                 or StructureService.Invention
                 or StructureService.MoonMining
+                or StructureService.AutomaticMoonMining
                 or StructureService.JumpClone
                 or StructureService.CynoBeacon
                 or StructureService.CynoJammer
@@ -175,7 +271,8 @@ public static class StructureRules
         }
     }
 
-    public static long AnchorDuration(StructureProfile profile) => profile.Dockable ? AnchoringDuration : FlexAnchoringDuration;
+    public static long AnchorDuration(StructureProfile profile, int hostileStrategicIndex = 0) =>
+        (profile.Dockable ? AnchoringDuration : FlexAnchoringDuration) * (1 + hostileStrategicIndex);
 
     public static long Duration(long ticks, decimal speed)
     {

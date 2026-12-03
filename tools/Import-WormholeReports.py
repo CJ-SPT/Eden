@@ -42,6 +42,12 @@ GAS = [
     ("Token Perimeter Reservoir", 1), ("Bountiful Frontier Reservoir", 3),
     ("Vast Frontier Reservoir", 3), ("Instrumental Core Reservoir", 5), ("Vital Core Reservoir", 5),
 ]
+MINING = [
+    ("Common Perimeter Deposit", 1), ("Ordinary Perimeter Deposit", 1), ("Unexceptional Frontier Deposit", 1),
+    ("Unusual Core Deposit", 5), ("Infrequent Core Deposit", 5), ("Rarified Core Deposit", 5),
+    ("Exceptional Core Deposit", 5), ("Uncommon Core Deposit", 5),
+    ("Shattered Debris Field", 1), ("Shattered Ice Field", 1),
+]
 
 
 def text(raw):
@@ -52,6 +58,7 @@ def main(args):
     jobs = [(name, level + 1, kind) for kind, classes in enumerate([ANOMALIES, DATA, RELIC])
             for level, names in enumerate(classes) for name in names]
     jobs.extend((name, level, 3) for name, level in GAS)
+    jobs.extend((name, level, 4) for name, level in MINING)
     args.cache.mkdir(parents=True, exist_ok=True)
 
     def fetch(job):
@@ -82,16 +89,16 @@ def main(args):
             for (name, level, kind), url, raw in pool.map(fetch, jobs):
                 try:
                     tables = re.findall(r"<table\b.*?</table>", raw, re.S | re.I)
-                    table = next(t for t in tables if "Sleeper Ship Name" in text(t) and "Wave" in text(t))
-                    waves = []
+                    table = next(t for t in tables if "Sleeper Ship Name" in text(t) and (kind == 4 or "Wave" in text(t)))
+                    waves = [dict(heading="Wave 1", groups=[], trigger=0)] if kind == 4 else []
                     unknown = []
                     next_trigger = 0
                     for row in re.findall(r"<tr\b[^>]*>(.*?)</tr>", table, re.S | re.I):
                         cells = re.findall(r"<t[dh]\b[^>]*>(.*?)</t[dh]>", row, re.S | re.I)
                         line = text(row)
-                        if re.search(r"capital|escalation|drifter", line, re.I):
+                        if kind != 4 and re.search(r"capital|escalation|drifter", line, re.I):
                             break
-                        if re.match(r"Wave \d", line):
+                        if kind != 4 and re.match(r"Wave \d", line):
                             trigger = 3 if "cans have been hacked or failed" in line else next_trigger
                             waves.append(dict(heading=line, groups=[], trigger=trigger))
                             next_trigger = 0

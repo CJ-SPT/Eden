@@ -85,8 +85,11 @@ internal sealed record StructureMapRow(StructureSnapshot Structure, int? SunId) 
 internal sealed record StructureInfoReply(StructureSnapshot Structure, bool Access, bool NativeInstance = true) : BlueModel
 {
     internal IReadOnlyList<long> WarIds { get; init; } = [];
+    internal IReadOnlyList<StructureService>? AvailableServices { get; init; }
+    internal IReadOnlyDictionary<StructureService, decimal>? IndustryRates { get; init; }
     internal long? CloneFeeCents { get; init; }
     internal long? OfficeFeeCents { get; init; }
+    internal decimal? MarketRate { get; init; }
 
     public override object ToBlue()
     {
@@ -100,16 +103,29 @@ internal sealed record StructureInfoReply(StructureSnapshot Structure, bool Acce
             ["itemName"] = new BlueUnicode(s.Name),
             ["inSpace"] = s.State != StructureState.Unanchored,
             ["wars"] = new BlueList<long>(WarIds),
-            ["services"] = new StructureServicesReply(Access ? s.Services : [], CloneFeeCents, OfficeFeeCents).ToBlue(),
+            ["services"] = new StructureServicesReply(
+                AvailableServices ?? (Access ? s.Services : []),
+                CloneFeeCents,
+                OfficeFeeCents,
+                MarketRate
+            )
+            {
+                IndustryRates = IndustryRates,
+            }.ToBlue(),
             ["state"] = (int)s.State,
             ["stateTimerStart"] = s.TimerEnd.HasValue ? s.StateStartedAt : null,
             ["stateTimerEnd"] = s.TimerEnd,
             ["stateTimerPaused"] = s.TimerPausedAt,
             ["unanchoring"] = s.UnanchorAt,
             ["upkeepState"] = (int)s.Upkeep,
-            ["profileID"] = s.CorporationId,
+            ["profileID"] = s.AccessProfileId,
             ["reinforceHour"] = s.ReinforceHour,
             ["reinforceWeekday"] = s.ReinforceWeekday,
+            ["reinforce_hour"] = s.ReinforceHour,
+            ["reinforce_weekday"] = s.ReinforceWeekday,
+            ["next_reinforce_hour"] = s.PendingReinforcement?.Hour,
+            ["next_reinforce_weekday"] = s.PendingReinforcement?.Weekday,
+            ["next_reinforce_apply"] = s.PendingReinforcement?.AppliesAt,
             ["fuelExpires"] = s.Modules.Where(m => m.NextFuelAt.HasValue).Select(m => m.NextFuelAt).Min(),
         };
         return NativeInstance ? new BlueInstance("util.KeyVal", fields) : fields;
@@ -124,16 +140,19 @@ internal sealed record StructureDirectoryReply(IReadOnlyList<StructureInfoReply>
 internal sealed record StructureServicesReply(
     IReadOnlyList<StructureService> Services,
     long? CloneFeeCents = null,
-    long? OfficeFeeCents = null
+    long? OfficeFeeCents = null,
+    decimal? MarketRate = null
 ) : BlueModel
 {
+    internal IReadOnlyDictionary<StructureService, decimal>? IndustryRates { get; init; }
+
     internal static bool IsCloneBayService(StructureService service) => service is StructureService.Medical or StructureService.JumpClone;
 
     public override object ToBlue()
     {
         var values = Services
-            .Where(service => !IsCloneBayService(service) && service != StructureService.Offices)
-            .ToDictionary(service => (long)service, _ => (object?)0d);
+            .Where(service => !IsCloneBayService(service) && service is not (StructureService.Offices or StructureService.Market))
+            .ToDictionary(service => (long)service, service => (object?)(double)(IndustryRates?.GetValueOrDefault(service) * 100 ?? 0));
         // The pinned module-to-service map uses Medical for the priced entry in Show Info and the browser.
         if (CloneFeeCents is long fee && Services.Any(IsCloneBayService))
         {
@@ -142,6 +161,10 @@ internal sealed record StructureServicesReply(
         if (OfficeFeeCents is long rent && Services.Contains(StructureService.Offices))
         {
             values[(long)StructureService.Offices] = (double)rent / MarketDefinitions.CentsPerIsk;
+        }
+        if (MarketRate is decimal rate && Services.Contains(StructureService.Market))
+        {
+            values[(long)StructureService.Market] = (double)(rate * 100);
         }
         return values;
     }
@@ -163,21 +186,6 @@ internal sealed record StructureHangarReply(StructureSnapshot Structure) : BlueM
                 ["_timerStartAt"] = Structure.TimerEnd.HasValue ? Structure.StateStartedAt : null,
                 ["_timerEndAt"] = Structure.TimerEnd,
                 ["_timerPauseAt"] = Structure.TimerPausedAt,
-            }
-        );
-}
-
-internal sealed record StructureAccessProfileReply(int CorporationId) : BlueModel
-{
-    public override object ToBlue() =>
-        new BlueInstance(
-            "util.KeyVal",
-            new Dictionary<string, object?>
-            {
-                ["profileID"] = CorporationId,
-                ["name"] = new BlueUnicode("Corporation members"),
-                ["description"] = new BlueUnicode("Access for members of the owning corporation."),
-                ["isDefault"] = true,
             }
         );
 }

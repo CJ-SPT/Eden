@@ -113,7 +113,7 @@ public sealed partial class CapacitorWarfareTests
                     c =>
                         c.Operation == ContentOperation.ConsumerCoverage
                         && c.Milestone == ShipContentMilestone.EnergyAndRemoteSupport
-                        && !c.Implemented
+                        && c.Implemented
                 )
         );
     }

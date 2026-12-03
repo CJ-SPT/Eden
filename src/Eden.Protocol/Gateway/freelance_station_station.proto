@@ -1,0 +1,13 @@
+syntax = "proto3";
+package eve_public.station;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.Station";
+
+// Pinned build 3662168 eve_public/station/station.proto.
+
+message Identifier {
+  uint64 sequential = 1;
+}
+
+message Attributes {
+  string name = 1;
+}

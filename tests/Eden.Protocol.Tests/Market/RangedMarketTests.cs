@@ -84,7 +84,7 @@ public sealed class RangedMarketTests
         Assert.Empty(fixture.Market.Transactions(buyer.PilotId));
         Assert.Empty(client.Context.Notifications);
 
-        (int Station, int System, int Quantity)[] expected = range switch
+        (long Station, int System, int Quantity)[] expected = range switch
         {
             MarketDefinitions.StationRange => [(anchor, buyer.SystemId, 3)],
             0 => [(sameSystemStation, buyer.SystemId, 2), (anchor, buyer.SystemId, 3)],

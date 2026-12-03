@@ -1,8 +1,12 @@
 using Eden.Data.World.Characters;
+using Eden.Data.World.Combat;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Planetary;
 using Eden.Data.World.Propulsion;
+using Eden.Data.World.Repair;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
@@ -12,6 +16,7 @@ using Eden.World.Inventory;
 using Eden.World.Loot;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
+using Eden.World.Structures;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Planetary;
@@ -27,66 +32,113 @@ internal static class PlanetaryOrbitStore
         {
             return;
         }
+        var position = DefaultPosition(planet);
         world.Add(
             new SavedPlanetaryOffice
             {
                 PlanetId = planet.Id,
                 SystemId = planet.SystemId,
-                X = planet.Position.X + planet.Radius + OrbitAltitude,
-                Y = planet.Position.Y,
-                Z = planet.Position.Z,
+                X = position.X,
+                Y = position.Y,
+                Z = position.Z,
             }
         );
     }
 
-    internal static long NextExpiry(WorldAction world, int systemId, long now) =>
-        world.Filter<SavedPlanetaryLaunch>(l => l.SystemId == systemId && l.ExpiresAt > now).Min(l => (long?)l.ExpiresAt) ?? long.MaxValue;
+    internal static SpacePosition DefaultPosition(PlanetaryPlanet planet) =>
+        planet.Position with
+        {
+            X = planet.Position.X + planet.Radius + OrbitAltitude,
+        };
+
+    internal static bool OfficeOnline(SavedPlanetaryOffice office, long now) =>
+        office.Stage == PlanetaryOfficeStage.Online || office.Stage == PlanetaryOfficeStage.Onlining && office.StageEndsAt <= now;
+
+    internal static int OfficeType(SavedPlanetaryOffice office, long now) =>
+        office.Stage switch
+        {
+            PlanetaryOfficeStage.Destroyed => 0,
+            PlanetaryOfficeStage.Unanchored or PlanetaryOfficeStage.Gantry => PlanetaryCustomsRules.GantryType,
+            _ => PlanetaryRules.CustomsOfficeType,
+        };
+
+    internal static long NextExpiry(WorldAction world, int systemId, long now)
+    {
+        long next =
+            world.Filter<SavedPlanetaryLaunch>(l => l.SystemId == systemId && l.ExpiresAt > now).Min(l => (long?)l.ExpiresAt)
+            ?? long.MaxValue;
+        foreach (var office in world.Filter<SavedPlanetaryOffice>(o => o.SystemId == systemId && o.Stage != PlanetaryOfficeStage.Destroyed))
+        {
+            if (office.StageEndsAt > now)
+            {
+                next = Math.Min(next, office.StageEndsAt);
+            }
+            if (office.ReinforcedUntil > now)
+            {
+                next = Math.Min(next, office.ReinforcedUntil);
+            }
+        }
+        return next;
+    }
 
     internal static IReadOnlyList<WreckContact> Contacts(WorldAction world, CatalogDbContext catalog, int systemId, long now)
     {
-        var offices = world.Filter<SavedPlanetaryOffice>(o => o.SystemId == systemId).ToArray();
+        var offices = world
+            .Filter<SavedPlanetaryOffice>(o => o.SystemId == systemId && o.Stage != PlanetaryOfficeStage.Destroyed)
+            .ToArray();
         var launches = world.Filter<SavedPlanetaryLaunch>(l => l.SystemId == systemId && l.ExpiresAt > now).ToArray();
         if (offices.Length == 0 && launches.Length == 0)
         {
             return [];
         }
-        var officeType = catalog.RequireItem(PlanetaryRules.CustomsOfficeType);
-        var launchType = catalog.RequireItem(PlanetaryRules.LaunchContainerType);
         var ids = launches.Select(l => (long)l.Id).ToHashSet();
-        var occupied = world.Filter<OwnedItem>(i => ids.Contains(i.LocationId)).Select(i => i.LocationId).Distinct().ToHashSet();
+        var occupied =
+            launches.Length == 0
+                ? []
+                : world.Filter<OwnedItem>(i => ids.Contains(i.LocationId)).Select(i => i.LocationId).Distinct().ToHashSet();
         return offices
-            .Select(o => new WreckContact(
-                PlanetaryRules.OfficeId(o.PlanetId),
-                o.PlanetId,
-                InterbusCorporation,
-                InterbusCorporation,
-                officeType.Id,
-                "Customs Office",
-                systemId,
-                new(o.X, o.Y, o.Z),
-                officeType.Mass ?? 0,
-                (float)(officeType.Radius ?? 0),
-                false,
-                officeType.GroupId,
-                officeType.CategoryId,
-                o.PlanetId
-            ))
-            .Concat(
-                launches.Select(l => new WreckContact(
-                    l.Id,
-                    l.PlanetId,
-                    l.PilotId,
-                    0,
-                    launchType.Id,
-                    "Planetary Launch Container",
+            .Select(o =>
+            {
+                var type = catalog.RequireItem(OfficeType(o, now));
+                int owner = o.CorporationId == 0 ? InterbusCorporation : o.CorporationId;
+                return new WreckContact(
+                    PlanetaryRules.OfficeId(o.PlanetId),
+                    o.PlanetId,
+                    owner,
+                    owner,
+                    type.Id,
+                    type.Id == PlanetaryRules.CustomsOfficeType ? "Customs Office" : "Customs Office Gantry",
                     systemId,
-                    new(l.X, l.Y, l.Z),
-                    launchType.Mass ?? 0,
-                    (float)(launchType.Radius ?? 0),
-                    !occupied.Contains(l.Id),
-                    launchType.GroupId,
-                    launchType.CategoryId
-                ))
+                    new(o.X, o.Y, o.Z),
+                    type.Mass ?? 0,
+                    (float)(type.Radius ?? 0),
+                    false,
+                    type.GroupId,
+                    type.CategoryId,
+                    o.PlanetId,
+                    Orbital: PlanetaryOfficeCombat.Presentation(world, catalog, o, now)
+                );
+            })
+            .Concat(
+                launches.Select(l =>
+                {
+                    var launchType = catalog.RequireItem(PlanetaryRules.LaunchContainerType);
+                    return new WreckContact(
+                        l.Id,
+                        l.PlanetId,
+                        l.PilotId,
+                        0,
+                        launchType.Id,
+                        "Planetary Launch Container",
+                        systemId,
+                        new(l.X, l.Y, l.Z),
+                        launchType.Mass ?? 0,
+                        (float)(launchType.Radius ?? 0),
+                        !occupied.Contains(l.Id),
+                        launchType.GroupId,
+                        launchType.CategoryId
+                    );
+                })
             )
             .ToArray();
     }
@@ -109,10 +161,11 @@ internal static class PlanetaryOrbitStore
         if (
             PlanetaryRules.IsOffice(containerId)
             && world.Set<SavedPlanetaryOffice>().Find(PlanetaryRules.OfficePlanet(containerId)) is { } office
+            && OfficeType(office, now) != 0
         )
         {
             systemId = office.SystemId;
-            typeId = PlanetaryRules.CustomsOfficeType;
+            typeId = OfficeType(office, now);
             target = new(office.X, office.Y, office.Z);
         }
         else if (
@@ -161,6 +214,9 @@ internal static class PlanetaryOrbitStore
         Access(world, catalog, pilotId, officeId, now, requireProximity: false);
     }
 
+    internal static void RequireNearby(WorldAction world, CatalogDbContext catalog, long pilotId, long officeId, long now) =>
+        Access(world, catalog, pilotId, officeId, now);
+
     internal static PlanetaryOrbitInventory Read(WorldAction world, CatalogDbContext catalog, long pilotId, long containerId, long now)
     {
         var (_, systemId, typeId, _) = Access(
@@ -172,11 +228,26 @@ internal static class PlanetaryOrbitStore
             requireProximity: !PlanetaryRules.IsOffice(containerId)
         );
         var type = catalog.RequireItem(typeId);
+        long owner = pilotId;
+        if (PlanetaryRules.IsOffice(containerId))
+        {
+            var office = PilotPlanetaryIndustryStore.RequireOffice(world, containerId);
+            if (typeId == PlanetaryCustomsRules.GantryType)
+            {
+                owner = office.CorporationId;
+                PilotPlanetaryIndustryStore.RequireManager(world, pilotId, office.CorporationId, CorporationRole.StarbaseConfig);
+                RequireNearby(world, catalog, pilotId, containerId, now);
+            }
+            else if (!OfficeOnline(office, now))
+            {
+                throw new InvalidDataException("This customs office is still onlining.");
+            }
+        }
         return new(
             new(
                 containerId,
                 typeId,
-                pilotId,
+                owner,
                 systemId,
                 (int)InventoryFlag.AutoFit,
                 1,
@@ -185,7 +256,7 @@ internal static class PlanetaryOrbitStore
                 PilotInventoryStore.Volume(catalog, typeId),
                 true
             ),
-            PilotInventoryStore.List(world, catalog, pilotId, containerId)
+            PilotInventoryStore.List(world, catalog, owner, containerId)
         );
     }
 
@@ -211,7 +282,22 @@ internal static class PlanetaryOrbitStore
         PlanetaryPolicy? policy = null
     )
     {
-        var (pilot, _, _, _) = Access(world, catalog, pilotId, containerId, now);
+        var (pilot, _, type, _) = Access(world, catalog, pilotId, containerId, now);
+        var office = PlanetaryRules.IsOffice(containerId) ? PilotPlanetaryIndustryStore.RequireOffice(world, containerId) : null;
+        bool gantry = type == PlanetaryCustomsRules.GantryType;
+        if (gantry)
+        {
+            PilotPlanetaryIndustryStore.RequireManager(world, pilotId, office!.CorporationId, CorporationRole.StarbaseConfig);
+            if (office.Stage != PlanetaryOfficeStage.Gantry || office.StageEndsAt > now)
+            {
+                throw new InvalidDataException("Wait for the gantry to finish anchoring before transferring materials.");
+            }
+            return MoveMaterials(world, catalog, pilot, office.CorporationId, containerId, request, toOrbit);
+        }
+        if (office is not null && !OfficeOnline(office, now))
+        {
+            throw new InvalidDataException("This customs office is still onlining.");
+        }
         if (!toOrbit)
         {
             if (request.SourceId != containerId)
@@ -275,6 +361,98 @@ internal static class PlanetaryOrbitStore
         return changes;
     }
 
+    private static IReadOnlyList<InventoryChange> MoveMaterials(
+        WorldAction world,
+        CatalogDbContext catalog,
+        Pilot pilot,
+        int corporation,
+        long containerId,
+        InventoryMoveRequest request,
+        bool deposit
+    )
+    {
+        int materialBay = (int)InventoryFlag.SpecializedMaterialBay;
+        if (
+            request.SourceId != (deposit ? pilot.ActiveShipId : containerId)
+            || deposit && request.FlagId != materialBay
+            || request.ItemIds.Count is < 1 or > 128
+            || request.ItemIds.Distinct().Count() != request.ItemIds.Count
+            || request.Quantity is <= 0
+            || request.Quantity.HasValue && request.ItemIds.Count != 1
+        )
+        {
+            throw new InvalidDataException("Select gantry upgrade materials.");
+        }
+        var permitted = PlanetaryCustomsRules.UpgradeMaterials.ToDictionary(item => item.TypeId, item => item.Quantity);
+        var hold = deposit ? null : ShipHoldRules.Definition(request.FlagId);
+        double free = deposit
+            ? 0
+            : PilotInventoryStore.HoldCapacity(world, catalog, pilot.Id, pilot.ActiveShipId, request.FlagId)
+                - InventoryPersistence.UsedVolume(world, catalog, pilot.Id, pilot.ActiveShipId, request.FlagId);
+        List<InventoryChange> changes = [];
+        foreach (long id in request.ItemIds)
+        {
+            var item = world.Set<OwnedItem>().Find(id);
+            if (
+                item is null
+                || item.LocationId != request.SourceId
+                || item.OwnerId != (deposit ? pilot.Id : corporation)
+                || !permitted.ContainsKey(item.TypeId)
+                || item.Singleton
+                || (deposit ? !ShipHoldRules.IsHold(item.FlagId) : item.FlagId != materialBay)
+            )
+            {
+                throw new InvalidDataException("The selected upgrade materials are unavailable.");
+            }
+            int quantity = request.Quantity ?? item.Quantity;
+            if (quantity <= 0 || quantity > item.Quantity)
+            {
+                throw new InvalidDataException("Choose an available upgrade material quantity.");
+            }
+            if (!deposit)
+            {
+                var row = PilotInventoryStore.Read(catalog, item);
+                double volume = row.Volume * quantity;
+                if (hold is null || !hold.Allows(row))
+                {
+                    throw new InvalidDataException("This hold cannot accept gantry upgrade materials.");
+                }
+                if (volume > free + InventoryDefinitions.ResourceTolerance)
+                {
+                    throw new CargoCapacityException(Math.Max(0, free), volume);
+                }
+                free -= volume;
+            }
+            changes.Add(PilotPlanetaryIndustryStore.Consume(world, catalog, item, quantity));
+            changes.Add(
+                InventoryPersistence.MergeOutput(
+                    world,
+                    catalog,
+                    deposit ? corporation : pilot.Id,
+                    deposit ? containerId : pilot.ActiveShipId,
+                    deposit ? materialBay : request.FlagId,
+                    item.TypeId,
+                    quantity
+                )
+            );
+        }
+        if (deposit)
+        {
+            var stacks = world
+                .Filter<OwnedItem>(i => i.LocationId == containerId && i.FlagId == materialBay)
+                .AsEnumerable()
+                .Concat(world.Set<OwnedItem>().Local)
+                .DistinctBy(i => i.Id)
+                .Where(i => i.LocationId == containerId && i.FlagId == materialBay && world.Entry(i).State != EntityState.Deleted)
+                .GroupBy(i => i.TypeId);
+            if (stacks.Any(group => group.Sum(i => (long)i.Quantity) > permitted.GetValueOrDefault(group.Key)))
+            {
+                throw new InvalidDataException("Deposit only the quantity required to upgrade the gantry.");
+            }
+        }
+        return changes;
+    }
+
     internal static void CheckOfficeCapacity(
         WorldAction world,
         CatalogDbContext catalog,
@@ -301,5 +479,27 @@ internal static class PlanetaryOrbitStore
     {
         world.RemoveRange(world.Filter<OwnedItem>(i => i.LocationId == launch.Id));
         world.Remove(launch);
+    }
+
+    internal static void RetireOffice(WorldAction world, SavedPlanetaryOffice office, long now)
+    {
+        long id = PlanetaryRules.OfficeId(office.PlanetId);
+        world.RemoveRange(world.Filter<OwnedItem>(item => item.LocationId == id));
+        world.RemoveRange(world.Filter<WorldRemoteRepair>(repair => repair.TargetId == id));
+        world.RemoveRange(world.Filter<SavedPilotHostility>(row => row.TargetShipId == id));
+        StructureCombatTargets.ClearContributions(world, id);
+        office.Stage = PlanetaryOfficeStage.Destroyed;
+        office.StageEndsAt = now;
+        office.ReinforcedUntil = 0;
+        foreach (
+            var missile in world.Filter<WorldMissile>(row =>
+                row.TargetId == id && row.TargetKind == MissileTargetKind.Structure && row.Status == MissileFlightStatus.Flying
+            )
+        )
+        {
+            missile.Status = MissileFlightStatus.Expired;
+            missile.EndedAt = now;
+        }
+        world.AfterCommit(() => world.TargetLocks?.RemoveShip(id));
     }
 }

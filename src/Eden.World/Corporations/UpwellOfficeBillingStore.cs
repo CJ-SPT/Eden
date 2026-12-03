@@ -236,8 +236,8 @@ internal sealed class UpwellOfficeBillingStore(WorldDatabase database) : ICorpor
             bill.ProcessedAt = due;
             // EVE.js resolves future office terms without a session, so group 0 supplies the new price.
             // An absent default retains the last billed amount, including a quote originally set for a group.
-            long amount = world.Set<SavedStructureOfficeFee>().Find(structure.CorporationId, 0L) is { } fee
-                ? checked(fee.Isk * MarketDefinitions.CentsPerIsk)
+            long amount = StructureAccessProfileStore.PublicOfficeRent(world, structure) is long fee
+                ? checked(fee * MarketDefinitions.CentsPerIsk)
                 : bill.AmountCents;
             return Issue(world, office, structure.CorporationId, due, amount);
         }

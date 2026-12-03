@@ -28,6 +28,24 @@ internal sealed partial class AssetSafetyStore(WorldDatabase database, TimeProvi
 
     public long Revision(long ownerId) => LiveWorld.Find(database.Path)?.Economy.AssetSafetyRevision(ownerId) ?? 0;
 
+    public void PostponeForGameMaster(long wrapId, int days)
+    {
+        // Build 3662168 assetSafetyEntry.py presents these two GM actions.
+        if (days is not (5 or 30))
+        {
+            throw new InvalidDataException("Choose a five-day or thirty-day delay.");
+        }
+        var live = LiveWorld.Find(database.Path) ?? throw new InvalidDataException("Asset safety requires the resident world.");
+        using var world = live.Economy.Begin(TransactionParticipants.None);
+        var wrap = world.Set<SavedAssetSafety>().Find(wrapId);
+        if (wrap is not { DeliveredAt: null })
+        {
+            throw new InvalidDataException("Choose an asset safety wrap awaiting delivery.");
+        }
+        wrap.CreatedAt = checked(wrap.CreatedAt + TimeSpan.TicksPerDay * days);
+        world.Commit();
+    }
+
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
     private T Execute<T>(
@@ -322,7 +340,7 @@ internal sealed partial class AssetSafetyStore(WorldDatabase database, TimeProvi
         }
     }
 
-    private static int NearestStation(CatalogDbContext catalog, int system) =>
+    internal static int NearestStation(CatalogDbContext catalog, int system) =>
         checked((int)catalog.Definition(s_nearestStations, system).Id);
 
     private static AssetSafetyDestination LoadNearestStation(CatalogDbContext catalog, int system)

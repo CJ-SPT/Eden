@@ -6,6 +6,8 @@ using Eden.Gameplay.Content;
 using Eden.Gameplay.Defenses;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
+using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Inventory;
@@ -13,12 +15,17 @@ using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Ships;
+using Eden.Gameplay.Sovereignty;
 using Eden.World.Ammunition;
 using Eden.World.Catalog;
+using Eden.World.Characters;
+using Eden.World.Combat.Npcs;
 using Eden.World.Defenses;
 using Eden.World.Drones;
+using Eden.World.Exploration;
 using Eden.World.Flight;
 using Eden.World.Inventory;
+using Eden.World.Mining;
 using Eden.World.Propulsion;
 using Eden.World.Sovereignty;
 using Eden.World.Thermal;
@@ -28,19 +35,20 @@ namespace Eden.World.Fittings;
 
 // Offline diagnostics only. Admission checks describe current production support,
 // not native-client acceptance, supply availability or proof of every gameplay path.
-internal static class ShipContentAudit
+internal static partial class ShipContentAudit
 {
     private const int FormatVersion = 1;
     private const int AbyssalMetaGroup = 15;
     private const int OverloadEffectCategory = 5;
+    private const int LegacyMiningForemanLinkGroup = 316;
     private const int LargeMicroJumpDrive = 4383;
     private const int MediumMicroJumpDrive = 33915;
-    private static readonly CatalogDefinition<bool> s_weaponHulls = new(
-        "audited-weapon-hulls",
-        (catalog, weapon) =>
+    private static readonly CatalogDefinition<bool> s_restrictedModuleHulls = new(
+        "audited-restricted-module-hulls",
+        (catalog, module) =>
         {
-            var restrictions = ShipFittingRestrictions.Read(catalog.FittingAttributes(weapon));
-            var group = catalog.RequireItem(weapon).GroupId;
+            var restrictions = ShipFittingRestrictions.Read(catalog.FittingAttributes(module));
+            var group = catalog.RequireItem(module).GroupId;
             IReadOnlySet<int> groups =
                 group == AreaWeaponRules.ProjectorGroup ? new HashSet<int> { (int)HullClass.Supercarrier } : restrictions.Groups;
             return catalog.Definitions.Items.Values.Any(hull =>
@@ -116,13 +124,59 @@ internal static class ShipContentAudit
                 )
             );
         }
+        else if (
+            category == InventoryCategory.Module
+            && RetiredMiningForemanLinks.IsModule(type.Id)
+            && RetiredMiningForemanLinks.Replacement(type.Id) is int replacement
+        )
+        {
+            bool convertsToBurst =
+                type.GroupId == LegacyMiningForemanLinkGroup
+                && FittingCatalog.DefaultEffect(catalog, type.Id) is null
+                && FittingCatalog.Definition(catalog, type.Id) is null
+                && FittingCatalog.Definition(catalog, replacement) is { Rack: ModuleRack.High }
+                && FittingCatalog.DefaultEffect(catalog, replacement) == DogmaEffect.MiningForemanBurst
+                && catalog.Read(CatalogData.Client.Types, (long)replacement)?.TechLevel == source.TechLevel;
+            checks.Add(
+                new(
+                    ContentOperation.Operation,
+                    convertsToBurst,
+                    ShipContentMilestone.FleetServices,
+                    $"The saved-world migration converts this retired link to Mining Foreman Burst type {replacement} of the same tier."
+                )
+            );
+        }
+        else if (category == InventoryCategory.Module && NpcIntegratedWeaponCatalog.IsIntegratedWeapon(type.Id))
+        {
+            if (NpcIntegratedWeaponCatalog.HasOperationalHost(catalog, type.Id) && FittingCatalog.Definition(catalog, type.Id) is null)
+            {
+                checks.Add(
+                    new(
+                        ContentOperation.Operation,
+                        true,
+                        ShipContentMilestone.WeaponMechanics,
+                        "An admitted NPC host fires its catalog turret profile and reports this weapon type in space and combat history."
+                    )
+                );
+            }
+            else
+            {
+                issues.Add(
+                    new(
+                        ContentSupportState.EvidenceBlocked,
+                        ShipContentMilestone.WeaponMechanics,
+                        "An integrated weapon requires a verified NPC firing host and the NPC-only fitting boundary."
+                    )
+                );
+            }
+        }
         else if (roadmap.NonfunctionalTypes.Contains(type.Id))
         {
             issues.Add(
                 new(
                     ContentSupportState.Nonfunctional,
                     ShipContentMilestone.StaticCatalogClosure,
-                    "Lux entry lacks normal fitting/firing definitions; see the energy-turret milestone 16 in docs/protocol/fitting.md."
+                    "This published record has no supported operation in build 3662168."
                 )
             );
         }
@@ -228,6 +282,19 @@ internal static class ShipContentAudit
     {
         var hullClass = (HullClass)type.GroupId;
         var milestone = ShipContentRoadmap.ForHull(hullClass, tech);
+        if (hullClass == HullClass.Capsule)
+        {
+            bool recoverable = CapsuleCatalog.Supports(catalog, type);
+            checks.Add(
+                new(
+                    ContentOperation.Operation,
+                    recoverable,
+                    milestone,
+                    "Ship boarding and loss settlement use the active clone's capsule profile."
+                )
+            );
+            return recoverable;
+        }
         bool admitted = HullCatalog.CanAssemble(catalog, type, type.Group.CategoryId);
         checks.Add(new(ContentOperation.Assembly, admitted, milestone, "HullCatalog.CanAssemble / HullSupportRules.CanAssemble"));
         bool bonuses = HullCatalog.UsesCatalogBonuses(catalog, type.Id);
@@ -243,27 +310,40 @@ internal static class ShipContentAudit
         {
             roles[role] =
                 admitted
-                && (
-                    role is HullCapability.BreacherPods or HullCapability.Bombs
-                    || role == HullCapability.Interdiction && hullClass is HullClass.Interdictor or HullClass.HeavyInterdictionCruiser
-                    || role == HullCapability.CommandBursts && roles.GetValueOrDefault(role)
-                    || role == HullCapability.ShipModes
-                        && hullClass == HullClass.Marauder
-                        && CapitalModeCatalog.Supported(catalog, CapitalModeRules.BastionOne)
-                    || role == HullCapability.CynosuralFields
-                        && hullClass == HullClass.BlackOps
-                        && roles.GetValueOrDefault(role)
-                        && CanFit(CapitalTravelRules.CovertGenerator)
-                    || role == HullCapability.MicroJumpDrives
-                        && (CanUseMicroJumpDrive(LargeMicroJumpDrive) || CanUseMicroJumpDrive(MediumMicroJumpDrive))
-                    || role == HullCapability.MicroJumpFields
-                        && hullClass == HullClass.CommandDestroyer
-                        && SpatialModuleCatalog.Supported(
-                            catalog,
-                            SpatialModuleRules.SubcapitalField,
-                            SpatialModuleRules.MicroJumpFieldGroup
-                        )
-                );
+                && role switch
+                {
+                    HullCapability.BreacherPods or HullCapability.Bombs => true,
+                    HullCapability.MiningCrystals => CanUseMiningCrystal(
+                        MiningLaserType.ModulatedStripMinerII,
+                        MiningCrystalRules.SimpleTypeAOne
+                    ),
+                    HullCapability.DeepCoreMining => CanUseMiningCrystal(
+                        MiningLaserType.ModulatedDeepCoreStripMinerII,
+                        MiningCrystalRules.MercoxitTypeAOne
+                    )
+                        && MiningDefinitions.IsDeepCore(catalog.FittingAttributes((int)MiningLaserType.ModulatedDeepCoreStripMinerII))
+                        && catalog.FittingType(MiningPollutionRules.TypeId)?.GroupId == MiningPollutionRules.GroupId,
+                    HullCapability.Probes when type.Id == (int)TechOneHullType.Zephyr => CanFit(ProbeScanRules.PrototypeIrisLauncher)
+                        && ProbeCatalog.Launcher(catalog, ProbeScanRules.PrototypeIrisLauncher, ProbeScanRules.LauncherGroup),
+                    HullCapability.Hacking when type.Id == (int)TechOneHullType.Echelon => CanFit(HackingRules.PurloinedSanshaAnalyzer)
+                        && HackingCatalog.Supported(catalog, HackingRules.PurloinedSanshaAnalyzer, HackingRules.AnalyzerGroup),
+                    HullCapability.Interdiction => hullClass is HullClass.Interdictor or HullClass.HeavyInterdictionCruiser,
+                    HullCapability.CommandBursts => roles.GetValueOrDefault(role),
+                    HullCapability.ShipModes when hullClass == HullClass.Marauder => CapitalModeCatalog.Supported(
+                        catalog,
+                        CapitalModeRules.BastionOne
+                    ),
+                    HullCapability.CynosuralFields when hullClass == HullClass.BlackOps => roles.GetValueOrDefault(role)
+                        && CanFit(CapitalTravelRules.CovertGenerator),
+                    HullCapability.MicroJumpDrives => CanUseMicroJumpDrive(LargeMicroJumpDrive)
+                        || CanUseMicroJumpDrive(MediumMicroJumpDrive),
+                    HullCapability.MicroJumpFields when hullClass == HullClass.CommandDestroyer => SpatialModuleCatalog.Supported(
+                        catalog,
+                        SpatialModuleRules.SubcapitalField,
+                        SpatialModuleRules.MicroJumpFieldGroup
+                    ),
+                    _ => false,
+                };
         }
         if (TacticalStanceRules.Supports(type.Id))
         {
@@ -275,19 +355,30 @@ internal static class ShipContentAudit
         {
             roles[HullCapability.Entosis] = attributes.GetValueOrDefault(EntosisCatalog.DurationMultiplier) > 0;
         }
-        if (capitalServices && roles.ContainsKey(HullCapability.IndustrialCores))
+        if (type.GroupId == EntosisRules.InterceptorGroup && roles.GetValueOrDefault(HullCapability.Entosis))
         {
-            roles[HullCapability.IndustrialCores] =
-                CapitalModeCatalog.Supported(catalog, CapitalModeRules.IndustrialCoreOne) && CanFit(CapitalModeRules.IndustrialCoreOne);
+            roles[HullCapability.Entosis] = EntosisCatalog.CpuModifier(catalog, EntosisRules.LinkOne) is not null;
+        }
+        if (admitted && roles.ContainsKey(HullCapability.IndustrialCores))
+        {
+            roles[HullCapability.IndustrialCores] = CapitalModeRules
+                .Types.ToArray()
+                .Any(core =>
+                    CapitalModeRules.Effect(core) is { } effect
+                    && CapitalModeRules.IsIndustrialCore(effect)
+                    && CapitalModeRules.CanActivate(effect, type.GroupId)
+                    && CanFit(core)
+                    && CapitalModeCatalog.Supported(catalog, core)
+                );
         }
         if (attributes.GetValueOrDefault(DogmaAttributeId.DroneCapacity) > 0)
         {
             roles[HullCapability.CombatDrones] =
                 DroneRules.SupportsHull(type.Id) && (!roles.TryGetValue(HullCapability.CombatDrones, out bool implemented) || implemented);
         }
-        AddBay(DogmaAttributeId.ShipMaintenanceBayCapacity, HullCapability.FleetRefitting, capitalServices);
-        AddBay(DogmaAttributeId.FleetHangarCapacity, HullCapability.FleetAccess, capitalServices);
-        AddBay(DogmaAttributeId.FrigateEscapeBayCapacity, HullCapability.FrigateEscapeRecovery, admitted);
+        AddBay(InventoryFlag.ShipMaintenanceBay, HullCapability.FleetRefitting);
+        AddBay(InventoryFlag.FleetHangar, HullCapability.FleetAccess);
+        AddBay(InventoryFlag.FrigateEscapeBay, HullCapability.FrigateEscapeRecovery);
         foreach (var (role, implemented) in roles.OrderBy(pair => pair.Key))
         {
             if (role == HullCapability.Unclassified)
@@ -307,10 +398,22 @@ internal static class ShipContentAudit
             string evidence = role switch
             {
                 HullCapability.Entosis when capitalServices => "PilotEntosisStore uses the pinned capital duration and assistance rules.",
-                HullCapability.IndustrialCores when capitalServices => "CapitalModeCatalog and PilotCapitalTravelStore paid fuel cycle.",
+                HullCapability.Entosis when type.GroupId == EntosisRules.InterceptorGroup =>
+                    "Pinned Entosis CPU penalty and PilotEntosisStore's interceptor activation restriction.",
+                HullCapability.IndustrialCores =>
+                    "CapitalModeCatalog and PilotCapitalTravelStore apply the hull's eligible paid core cycle.",
                 HullCapability.CynosuralFields when hullClass == HullClass.BlackOps => "Pinned covert cyno fitting and module duration.",
-                HullCapability.FleetRefitting when capitalServices => "PilotShipSharingStore uses the ship maintenance bay capacity.",
-                HullCapability.FleetAccess when capitalServices => "PilotShipSharingStore uses the fleet hangar capacity.",
+                HullCapability.FleetRefitting => "PilotShipSharingStore provides mobile fitting from the catalog ship maintenance bay.",
+                HullCapability.FleetAccess => "PilotShipSharingStore uses the fleet hangar capacity and sharing permissions.",
+                HullCapability.MiningCrystals => "Fitting and mining catalogs validate the eligible strip miner and its ore crystals.",
+                HullCapability.DeepCoreMining =>
+                    "The pinned deep core strip miner fits, loads Mercoxit crystals and can create pollution clouds.",
+                HullCapability.Probes when type.Id == (int)TechOneHullType.Zephyr =>
+                    "The hull's Prototype Iris Probe Launcher is supported.",
+                HullCapability.Hacking when type.Id == (int)TechOneHullType.Echelon =>
+                    "The hull's Purloined Sansha Data Analyzer is supported.",
+                HullCapability.SurveyProbes => "Moon survey uses the fitted probe's flight duration after the hull and skill effects.",
+                HullCapability.BoosterTraits => "The fitting graph applies hull bonuses to the active booster's rolled side effects.",
                 _ => "HullCatalog.Capabilities / HullBonusRules.DeferredRoles / DroneRules.SupportsHull / catalog bay attributes",
             };
             checks.Add(new(ContentOperation.Role, implemented, ShipContentRoadmap.ForRole(role), evidence, role));
@@ -328,11 +431,18 @@ internal static class ShipContentAudit
             catalog.FittingType(module) is not null
             && InventoryDefinitions.CanFitShip(catalog.FittingAttributes(module), type.Id, type.GroupId);
 
-        void AddBay(DogmaAttributeId attribute, HullCapability role, bool implemented = false)
+        bool CanUseMiningCrystal(MiningLaserType miner, int crystal) =>
+            CanFit((int)miner)
+            && FittingCatalog.Definition(catalog, (int)miner) is not null
+            && catalog.FittingType(crystal) is { } charge
+            && MiningCrystalRules.Compatible(catalog.FittingAttributes((int)miner), charge.GroupId)
+            && MiningCrystalCatalog.Supported(catalog, crystal, charge.GroupId);
+
+        void AddBay(InventoryFlag bay, HullCapability role)
         {
-            if (attributes.GetValueOrDefault(attribute) > 0)
+            if (ShipHoldRules.Definition((int)bay) is { } hold && attributes.GetValueOrDefault(hold.CapacityAttribute) > 0)
             {
-                roles[role] = implemented;
+                roles[role] = admitted;
             }
         }
     }
@@ -362,7 +472,7 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    catalog.Definition(s_weaponHulls, type.Id),
+                    catalog.Definition(s_restrictedModuleHulls, type.Id),
                     ShipContentMilestone.Supercapitals,
                     "Paid projector programs, native point targeting and an admitted eligible supercarrier."
                 )
@@ -370,14 +480,23 @@ internal static class ShipContentAudit
         }
         var effects = PassiveCatalog.Effects(catalog, type.Id);
         bool rig = RigRules.Groups.Contains(type.GroupId);
+        var moduleAttributes = catalog.FittingAttributes(type.Id);
+        if (type.GroupId == EntosisRules.ModuleGroup)
+        {
+            _ = EntosisCatalog.Module(moduleAttributes, 1);
+        }
         checks.Add(
             new(
                 ContentOperation.Operation,
                 true,
                 milestone,
-                rig
-                    ? "RigCatalog.Supported / PassiveCatalog.Parse; fitted modifiers admitted."
-                    : "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile."
+                type.GroupId switch
+                {
+                    EntosisRules.ModuleGroup => "PilotEntosisStore pays the pinned capacitor and fuel costs for sovereignty capture.",
+                    ProbeScanRules.SurveyLauncherGroup => "PilotProbeScanningStore launches loaded probes for timed moon surveys.",
+                    _ when rig => "RigCatalog.Supported / PassiveCatalog.Parse; fitted modifiers admitted.",
+                    _ => "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
+                }
             )
         );
         if (effects.Any(effect => effect.EffectCategory == OverloadEffectCategory))
@@ -419,8 +538,7 @@ internal static class ShipContentAudit
                 )
             );
         }
-        AddDroneConsumers(effects, checks);
-        var moduleAttributes = catalog.FittingAttributes(type.Id);
+        AddDroneConsumers(effects, rig, checks);
         if (
             type.GroupId == (int)MissileLauncherGroup.RapidTorpedo
             || CombatDefinitions.IsSupportedAmmoTurret(type.GroupId, moduleAttributes)
@@ -433,7 +551,7 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    catalog.Definition(s_weaponHulls, type.Id),
+                    catalog.Definition(s_restrictedModuleHulls, type.Id),
                     ShipContentMilestone.CapitalModes,
                     "Fitting and firing are implemented on admitted hulls matching the pinned type and group restrictions."
                 )
@@ -455,23 +573,20 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    false,
+                    NpcCapacitorRules.SupportsRepairSuppression(moduleAttributes),
                     ShipContentMilestone.EnergyAndRemoteSupport,
-                    "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked."
+                    "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs."
                 )
             );
         }
-        if (
-            type.GroupId == (int)InformationGroup.TractorBeam
-            && InventoryDefinitions.RequiresSpecificShip(catalog.FittingAttributes(type.Id))
-        )
+        if (type.GroupId == (int)InformationGroup.TractorBeam && InventoryDefinitions.RequiresSpecificShip(moduleAttributes))
         {
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    false,
+                    catalog.Definition(s_restrictedModuleHulls, type.Id),
                     ShipContentMilestone.IndustrialCommand,
-                    "Capital tractor profiles validate; their required capital industrial hull cohort remains unavailable."
+                    "PilotInformationStore pays the pinned tractor cycle on an admitted hull matching the fitting restrictions."
                 )
             );
         }
@@ -479,31 +594,44 @@ internal static class ShipContentAudit
         {
             const int salvageAccessEffect = 2794;
             bool salvage = effects.Any(e => e.EffectID == salvageAccessEffect);
-            bool probes = effects
-                .SelectMany(e => e.ModifierInfo ?? [])
-                .Any(m => m.ModifiedAttributeID is (int)DogmaAttributeId.ProbeStrength or (int)DogmaAttributeId.ProbeDeviation);
-            bool hacking = effects
-                .SelectMany(e => e.ModifierInfo ?? [])
-                .Any(m => m.ModifiedAttributeID is (int)DogmaAttributeId.VirusCoherence or (int)DogmaAttributeId.VirusStrength);
+            var modifiers = RigCatalog.Modifiers(catalog, type.Id);
+            bool probes = modifiers.Any(m => m.Attribute is DogmaAttributeId.ProbeStrength or DogmaAttributeId.ProbeDeviation);
+            bool hacking = modifiers.Any(m => m.Attribute is DogmaAttributeId.VirusCoherence or DogmaAttributeId.VirusStrength);
+            bool scanDuration = HasFittedModifier(DogmaAttributeId.Duration, (int)FittingSkill.CpuManagement);
+            bool miningYield = HasFittedModifier(DogmaAttributeId.MiningAmount, MiningDefinitions.DeepCoreMiningSkill);
+            bool iceDuration = HasFittedModifier(DogmaAttributeId.Duration, (int)MiningSkill.IceHarvesting);
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    salvage || probes || hacking,
-                    milestone == ShipContentMilestone.InformationAndSalvage && !salvage ? ShipContentMilestone.Mining : milestone,
+                    salvage || probes || hacking || scanDuration || miningYield || iceDuration,
+                    miningYield || iceDuration ? ShipContentMilestone.Mining
+                        : scanDuration ? ShipContentMilestone.InformationAndSalvage
+                        : milestone,
                     salvage ? "Salvage Tackle feeds the paid salvager's additive access chance."
                         : probes ? "Scanning rig modifiers feed authoritative probe strength and deviation."
                         : hacking ? "Analyzer rigs feed the authoritative hacking virus profile."
-                        : "Rig fitting/modifiers work; the owning mining consumer remains unfinished."
+                        : scanDuration ? "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles."
+                        : miningYield ? "The paid deep-core mining cycle uses the rig's fitted mining yield."
+                        : iceDuration ? "The paid ice harvesting cycle uses the rig's fitted duration."
+                        : "No supported consumer for this rig profile."
                 )
             );
+
+            bool HasFittedModifier(DogmaAttributeId attribute, int skill) =>
+                modifiers.Any(m =>
+                    m is { Domain: ModifierDomain.Ship, Selector: ModifierSelector.RequiredSkill, Operation: DogmaOperation.PostPercent }
+                    && m.Attribute == attribute
+                    && m.SelectionId == skill
+                );
         }
         return true;
     }
 
-    private static void AddDroneConsumers(IReadOnlyList<ClientDogmaeffects> effects, List<ContentCapabilityCheck> checks)
+    private static void AddDroneConsumers(IReadOnlyList<ClientDogmaeffects> effects, bool rig, List<ContentCapabilityCheck> checks)
     {
         HashSet<ShipContentMilestone> consumers = [];
-        foreach (var source in effects.SelectMany(effect => effect.ModifierInfo ?? []))
+        bool fighterModifiersSupported = true;
+        foreach (var (effect, source) in effects.SelectMany(effect => (effect.ModifierInfo ?? []).Select(source => (effect, source))))
         {
             if (source.Domain != "charID" || source.ModifiedAttributeID is not long attribute)
             {
@@ -540,6 +668,14 @@ internal static class ShipContentAudit
             if (consumer is { } stage)
             {
                 consumers.Add(stage);
+                if (stage == ShipContentMilestone.Fighters)
+                {
+                    fighterModifiersSupported &=
+                        selector == ModifierSelector.OwnerRequiredSkill
+                        && DroneEquipmentRules.SupportsOwnerModifier(DroneEquipmentRules.FighterOperationSkill, (DogmaAttributeId)attribute)
+                        && effect.EffectCategory is long phase
+                        && PassiveCatalog.Parse(source, phase, rig: rig) is not null;
+                }
             }
         }
         foreach (var stage in consumers.Order())
@@ -547,10 +683,12 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    stage is ShipContentMilestone.CombatDrones or ShipContentMilestone.Mining or ShipContentMilestone.UtilityDrones,
+                    stage != ShipContentMilestone.Fighters || fighterModifiersSupported,
                     stage,
                     stage == ShipContentMilestone.Fighters
-                        ? "Fighter selectors retain their unfinished consumer milestone."
+                        ? fighterModifiersSupported
+                            ? "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields."
+                            : "Unsupported fitted fighter modifier."
                         : "DroneCatalog.Skilled / FittingCalculation; deployed combat, mining and utility drones consume these effects."
                 )
             );
@@ -559,6 +697,14 @@ internal static class ShipContentAudit
 
     private static bool Charge(CatalogDbContext catalog, ItemType type, ShipContentMilestone milestone, List<ContentCapabilityCheck> checks)
     {
+        if (type.GroupId == (int)HoldCargoGroup.SurveyProbe)
+        {
+            return SurveyCharge(catalog, type, milestone, checks);
+        }
+        if (StructureChargeConsumer((HoldCargoGroup)type.GroupId) is { } consumer)
+        {
+            return StandupCharge(catalog, type, milestone, checks, consumer.TypeId, consumer.Effect);
+        }
         bool admitted = AmmunitionCatalog.Supported(catalog, type.Id, type.GroupId);
         checks.Add(new(ContentOperation.ChargeLoading, admitted, milestone, "AmmunitionCatalog.Supported; shared with real loading."));
         if (type.GroupId == AncillaryRepairRules.PasteGroup && admitted)

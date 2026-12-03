@@ -326,7 +326,7 @@ remains protected when existing command centers require it.
 | Factory output | Scales the product units per completed schematic cycle. Ingredients and input buffers stay unchanged; Factory speed controls duration separately. Applies to outstanding cycles and offline catch-up processed after restart. |
 | Factory speed | Divides processor cycle duration by this value, with a one-second minimum. 10× turns a 30-minute basic cycle into 3 minutes and a 60-minute advanced/high-tech cycle into 6 minutes. Extractor timing stays unchanged. |
 | Planetary storage capacity | Scales launchpad, storage-facility, command-center and per-pilot customs-office capacity. 100× gives each launchpad 1,000,000 m³ and each customs office 3,500,000 m³. Processor input buffers retain one batch. |
-| Customs tax (%) | 0–100%, default 17%. Customs exports pay this percentage of taxable commodity value; imports pay half. 0 disables both customs fees. Command-center launches retain their separate 15% fee. Applies after restart. |
+| Interbus customs tax (%) | 0–100%, default 17%. Interbus exports pay this percentage of taxable commodity value and imports pay half. Corporation tariffs and the separate high-security CONCORD fee follow the [customs office policy](protocol/planetary.md#corporation-customs-offices). Command-center launches retain their 15% fee. |
 | Command center CPU | Scales available CPU at all six command-center levels. Buildings, extractor heads and links still consume their normal CPU. |
 | Command center powergrid | Scales available powergrid at all six levels. Buildings, heads and links still consume their normal power. |
 
@@ -398,7 +398,13 @@ policy remains in the [historical protocol record](protocol/industry.md#progress
 
 ## Overrides and compatibility
 
-Supported overrides change the server-supplied **adjusted price** for an existing catalog item or the **manufacturing index** for an existing system. The client obtains these values through `config.GetAverageMarketPrices` and the industry facility response. IDs must exist in the installed catalog, prices must be positive, indices must be within zero and one, and entries cannot repeat. Enabling service costs requires adjusted prices for catalog materials with positive source base prices.
+Supported overrides change the server-supplied **adjusted price** for a catalog item or fix the index for all six industry
+activities in one system. In other systems, the saved default index is a floor for the activity rate. Eden derives the
+activity rate from the system's share of hosted job time over the last 28 days. The client obtains prices through
+`config.GetAverageMarketPrices` and rates through the industry facility response. IDs must exist in the installed catalog,
+prices must be positive, indices must be within zero and one, and entries cannot repeat. Enabling service costs requires
+adjusted prices for catalog materials with positive source base prices.
+[Industry pricing rules](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs)
 
 The same native price feed exposes a separate `averagePrice` for inventory and other estimated values, even with service
 costs disabled. It uses the existing snapshot midpoint or sole observed quote side. Simulated reference history

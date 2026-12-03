@@ -9,10 +9,10 @@ public interface IStructureCargoDelivery
 
 public static class StructureCargoDeliveryRules
 {
-    public static bool ReceivesNavigationFuel(StructureFamily family) =>
-        family is StructureFamily.JumpBridge or StructureFamily.CynoBeacon or StructureFamily.CynoJammer;
+    public static bool ReceivesFuel(StructureFamily family) =>
+        family is StructureFamily.JumpBridge or StructureFamily.CynoBeacon or StructureFamily.CynoJammer or StructureFamily.MoonDrill;
 
-    public static bool CanReceiveNavigationFuel(StructureState state) =>
+    public static bool CanReceiveFuel(StructureState state) =>
         state
             is StructureState.Fitting
                 or StructureState.Onlining

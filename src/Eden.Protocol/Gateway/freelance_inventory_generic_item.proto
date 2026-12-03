@@ -1,0 +1,15 @@
+syntax = "proto3";
+package eve_public.inventory.genericitem;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.InventoryGenericitem";
+
+// Pinned build 3662168 eve_public/inventory/generic_item.proto.
+import "freelance_inventory_inventory.proto";
+
+message Identifier {
+  uint64 sequential = 1;
+}
+
+message Location {
+  .eve_public.inventory.genericitem.Identifier item = 1;
+  .eve_public.inventory.LocationFlag flag = 2;
+}

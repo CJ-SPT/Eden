@@ -7,10 +7,8 @@ using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Economy;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
-using Eden.Gameplay.Market;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
-using Eden.World.Corporations;
 using Eden.World.Economy;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -91,7 +89,9 @@ internal sealed partial class PilotIndustryStore
         int formula,
         int runs,
         long now,
-        double security
+        double security,
+        double facilityCostMultiplier = 1,
+        decimal facilityTax = EconomicRules.NpcFacilityTax
     ) =>
         EconomicStore.IndustryCharge(
             world,
@@ -100,7 +100,9 @@ internal sealed partial class PilotIndustryStore
             (double)EconomicStore.AdjustedPrice(world, formula) * runs,
             IndustryActivity.Reaction,
             now,
-            security
+            security,
+            facilityCostMultiplier: facilityCostMultiplier,
+            facilityTax: facilityTax
         );
 
     internal IndustryResult InstallReaction(
@@ -113,6 +115,8 @@ internal sealed partial class PilotIndustryStore
     {
         long now = Now;
         AdvanceFacility(world, catalog, request.FacilityId, now);
+        var account = CheckCorporationAccount(world, pilotId, request.FacilityId, request);
+        long ownerId = account?.CorporationId ?? pilotId;
         var station = supplyCorporation.HasValue
             ? CurrentStation(world, catalog, pilotId, request.FacilityId, null)
             : ReactionStation(world, catalog, pilotId, request.FacilityId, now, requireOnlineReactor: true);
@@ -121,7 +125,7 @@ internal sealed partial class PilotIndustryStore
         var recipe = ReactionCatalog.Recipes(catalog).GetValueOrDefault(request.BlueprintTypeId);
         if (
             item is null
-            || item.OwnerId != pilotId
+            || item.OwnerId != ownerId
             || BlueprintStation(world, catalog, item) != station.Id
             || item.TypeId != request.BlueprintTypeId
             || item.BlueprintRuns >= 0
@@ -133,7 +137,7 @@ internal sealed partial class PilotIndustryStore
         {
             throw new InvalidDataException("Use an available reaction formula in this refinery's Item Hangar.");
         }
-        CheckBlueprintContainer(world, catalog, item, request);
+        CheckBlueprintContainer(world, catalog, pilotId, item, request, now);
         if (
             station.StructureServices?.Contains(recipe.Service) != true
             || !double.IsFinite(security)
@@ -156,18 +160,37 @@ internal sealed partial class PilotIndustryStore
             )
             .Count();
         var bonuses = Bonuses(world, catalog, pilotId);
-        double facilityTime = FacilityMultiplier(catalog, station, (int)DogmaAttributeId.RefineryReactionTimeMultiplier);
+        var multipliers = IndustryFacilityCatalog.ForProduct(catalog, station, IndustryActivity.Reaction, recipe.Output);
         var plan = supplyCorporation.HasValue
-            ? ReactionRules.Plan(request.Runs, recipe.Seconds, activeJobs, bonuses, recipe.Materials, facilityTime)
-            : ReactionRules.Plan(request, recipe.Seconds, activeJobs, bonuses, recipe.Materials, facilityTime);
-        var charge = ReactionCharge(world, pilotId, station.SolarSystemId, item.TypeId, request.Runs, now, security);
+            ? ReactionRules.Plan(
+                request.Runs,
+                recipe.Seconds,
+                activeJobs,
+                bonuses,
+                recipe.Materials,
+                multipliers.Time,
+                multipliers.Material
+            )
+            : ReactionRules.Plan(request, recipe.Seconds, activeJobs, bonuses, recipe.Materials, multipliers.Time, multipliers.Material);
+        decimal facilityTax = FacilityTax(world, station, pilotId, recipe.Service);
+        var charge = ReactionCharge(
+            world,
+            pilotId,
+            station.SolarSystemId,
+            item.TypeId,
+            request.Runs,
+            now,
+            security,
+            multipliers.Cost,
+            facilityTax
+        );
         if (request.QuotedCharge is { } quote && (quote.CostCents != charge.CostCents || quote.TaxCents != charge.TaxCents))
         {
             throw new InvalidDataException("Reaction price changed; reopen the formula to refresh the quote.");
         }
 
         List<InventoryChange> changes = [];
-        ConsumeMaterials(world, catalog, pilotId, Storage(world, catalog, pilotId, station.Id, request.Input), plan.Materials, changes);
+        ConsumeMaterials(world, catalog, ownerId, JobStorage(world, catalog, pilotId, request, now), plan.Materials, changes);
         item = ReserveBlueprint(world, catalog, item, changes);
         IndustryJob job = new()
         {
@@ -187,29 +210,10 @@ internal sealed partial class PilotIndustryStore
             MaterialsJson = JsonSerializer.Serialize(plan.Materials),
             CostCents = charge.TotalCents,
         };
-        SetJobOutput(world, catalog, job, request);
+        SetJobOutput(world, catalog, job, request, item, now);
         world.Add(job);
         world.SaveChanges();
-        long? balance = null;
-        if (charge.TotalCents > 0)
-        {
-            if (supplyCorporation is int corporation)
-            {
-                CorporationWalletStore.Pay(
-                    world,
-                    corporation,
-                    station.OwnerId,
-                    job.Id,
-                    WalletEntryType.Manufacturing,
-                    -charge.TotalCents,
-                    now
-                );
-            }
-            else
-            {
-                balance = EconomicStore.Pay(world, pilotId, station.OwnerId, job.Id, WalletEntryType.Manufacturing, charge.TotalCents, now);
-            }
-        }
-        return new(ReadJob(world, catalog, job), changes, balance);
+        long? balance = PayCharge(world, pilotId, station, job, charge, account, supplyCorporation, now);
+        return new(ReadJob(world, catalog, job), changes, balance, account);
     }
 }

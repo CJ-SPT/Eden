@@ -2,9 +2,12 @@ using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Content;
+using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
+using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Thermal;
 using Eden.Protocol.Tests.Fixtures;
 using Eden.World.Catalog;
@@ -17,7 +20,7 @@ namespace Eden.Protocol.Tests.Persistence;
 public sealed class ShipContentCoverageTests
 {
     [Fact]
-    public void PublishedInventoryRetainsUnknownExternalDeferredAndNonfunctionalEntries()
+    public void PublishedInventoryRetainsUnknownExternalAndDeferredEntriesAndRequiresAnNpcHost()
     {
         using CatalogFixture fixture = new();
         fixture.Add(900001, 900101, InventoryCategory.Module);
@@ -41,7 +44,10 @@ public sealed class ShipContentCoverageTests
         Assert.Contains(Entry(900006).Checks, check => check.Milestone == ShipContentMilestone.TechThree && !check.Implemented);
         Assert.Contains(Entry(900007).Checks, check => check.Operation == ContentOperation.Assembly && !check.Implemented);
         Assert.Equal(ContentSupportState.DeferredSpecial, Entry(900008).State);
-        Assert.Equal(ContentSupportState.Nonfunctional, Entry(34580).State);
+        var integratedWeapon = Entry(34580);
+        Assert.False(integratedWeapon.Admitted);
+        Assert.Equal(ContentSupportState.EvidenceBlocked, integratedWeapon.State);
+        Assert.Contains(integratedWeapon.Issues, issue => issue.Reason.Contains("verified NPC firing host", StringComparison.Ordinal));
         Assert.All(
             report.Entries,
             entry =>
@@ -67,6 +73,59 @@ public sealed class ShipContentCoverageTests
         Assert.True(probe.Admitted);
         Assert.Equal(ContentSupportState.Complete, probe.State);
         Assert.Contains(probe.Checks, check => check.Operation == ContentOperation.ChargeLoading && check.Implemented);
+    }
+
+    [Fact]
+    public void PublishedStandupChargesPassLoadingAndOperationCoverage()
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadStructures(fixture.Path);
+        using CatalogDbContext catalog = new(fixture.Path);
+        var entries = ShipContentAudit.Read(catalog).Entries.ToDictionary(entry => entry.TypeId);
+        int[] charges = [37821, 37822, 37823, 37824, 37843, 37844, 37846, 37847, 37848, 37849, 37850, 47300, 47301, 47336, 63195];
+        Assert.All(
+            charges,
+            typeId =>
+            {
+                var entry = entries[typeId];
+                Assert.Equal(InventoryCategory.Charge, entry.Category);
+                Assert.True(entry.Admitted, $"{entry.Name}: {string.Join(", ", entry.Issues.Select(issue => issue.Reason))}");
+                Assert.Equal(ContentSupportState.Complete, entry.State);
+                Assert.Contains(entry.Checks, check => check.Operation == ContentOperation.ChargeLoading && check.Implemented);
+                Assert.Contains(entry.Checks, check => check.Operation == ContentOperation.Operation && check.Implemented);
+            }
+        );
+    }
+
+    [Theory]
+    [InlineData(4274, 2, 43551)]
+    [InlineData(4276, 2, 43551)]
+    [InlineData(4278, 2, 43551)]
+    [InlineData(22553, 1, 42528)]
+    [InlineData(22555, 1, 42528)]
+    [InlineData(22557, 1, 42528)]
+    public void RetiredMiningForemanLinkCoverageRequiresTheWorkingSameTierReplacement(int type, int tier, int replacement)
+    {
+        const int retiredGroup = 316;
+        using CatalogFixture fixture = new();
+        fixture.Add(type, retiredGroup, InventoryCategory.Module, tech: tier);
+        using (CatalogDbContext catalog = new(fixture.Path))
+        {
+            var unresolved = Assert.Single(ShipContentAudit.Read(catalog).Entries, entry => entry.TypeId == type);
+            Assert.False(unresolved.Admitted);
+            Assert.Equal(ContentSupportState.Planned, unresolved.State);
+        }
+
+        PassiveCatalogFixture.LoadCommandBursts(fixture.Path);
+        using CatalogDbContext loaded = new(fixture.Path);
+        var entries = ShipContentAudit.Read(loaded).Entries;
+        var converted = Assert.Single(entries, entry => entry.TypeId == type);
+        Assert.False(converted.Admitted);
+        Assert.Equal(ContentSupportState.Complete, converted.State);
+        var check = Assert.Single(converted.Checks);
+        Assert.Equal(ContentOperation.Operation, check.Operation);
+        Assert.Contains(replacement.ToString(), check.Evidence, StringComparison.Ordinal);
+        Assert.True(Assert.Single(entries, entry => entry.TypeId == replacement).Admitted);
     }
 
     [Fact]
@@ -103,6 +162,10 @@ public sealed class ShipContentCoverageTests
         AssertRole(52907, HullCapability.Smartbombs); // Zirnitra
         AssertRole(37604, HullCapability.CombatDrones); // Apostle
         AssertRole(28352, HullCapability.IndustrialCores); // Rorqual
+        AssertRole(ShipCompressionRules.Orca, HullCapability.IndustrialCores);
+        AssertRole(ShipCompressionRules.Orca, HullCapability.FleetAccess);
+        AssertRole(ShipCompressionRules.Orca, HullCapability.FleetRefitting);
+        AssertRole(ShipCompressionRules.Porpoise, HullCapability.FleetAccess);
         foreach (int hull in new[] { 23757, 23915, 23911, 24483, 92822, 92823, 92824, 92825 })
         {
             AssertRole(hull, HullCapability.Fighters);
@@ -115,8 +178,45 @@ public sealed class ShipContentCoverageTests
             Assert.True(Assert.Single(entries[hull].Checks, check => check.Role == role).Implemented, $"Hull {hull} role {role}");
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MiningBargeRoleChecksRequireSupportedCrystalsAndEligibleMiners(bool hasCrystals)
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadUtilityHulls(fixture.Path);
+        PassiveCatalogFixture.LoadTechTwoHulls(fixture.Path);
+        PassiveCatalogFixture.LoadMining(fixture.Path);
+        if (!hasCrystals)
+        {
+            using CatalogDbContext writable = new(fixture.Path, writable: true);
+            writable.Database.ExecuteSql(
+                $"""
+                DELETE FROM SourceRecord WHERE Dataset='client/types'
+                AND Key IN ({MiningCrystalRules.SimpleTypeAOne.ToString()}, {MiningCrystalRules.MercoxitTypeAOne.ToString()})
+                """
+            );
+        }
+
+        using CatalogDbContext catalog = new(fixture.Path);
+        var barges = ShipContentAudit
+            .Read(catalog)
+            .Entries.Where(entry => entry.GroupId is (int)HullClass.MiningBarge or (int)HullClass.Exhumer)
+            .ToArray();
+        Assert.Equal(6, barges.Length);
+        Assert.All(
+            barges,
+            barge =>
+            {
+                Assert.True(barge.Admitted);
+                Assert.Equal(hasCrystals, Assert.Single(barge.Checks, check => check.Role == HullCapability.MiningCrystals).Implemented);
+                Assert.Equal(hasCrystals, Assert.Single(barge.Checks, check => check.Role == HullCapability.DeepCoreMining).Implemented);
+            }
+        );
+    }
+
     [Fact]
-    public void RigFittingIsRecognizedWhileUnfinishedConsumersRemainVisible()
+    public void RigFittingIncludesTheImplementedScanningMiningAndFighterConsumers()
     {
         using CatalogFixture fixture = new();
         PassiveCatalogFixture.LoadRigs(fixture.Path);
@@ -133,15 +233,58 @@ public sealed class ShipContentCoverageTests
                 Assert.True(entry.Admitted);
                 Assert.Contains(entry.Checks, check => check.Operation == ContentOperation.Fitting && check.Implemented);
                 Assert.Contains(entry.Checks, check => check.Operation == ContentOperation.Operation && check.Implemented);
+                Assert.Equal(ContentSupportState.Complete, entry.State);
             }
         );
-        Assert.Contains(rigs, entry => entry.State == ContentSupportState.Complete);
-        Assert.Contains(
-            rigs,
-            entry =>
-                entry.State == ContentSupportState.Partial
-                && entry.Checks.Any(check => check.Operation == ContentOperation.ConsumerCoverage && !check.Implemented)
+        AssertConsumer(26104, ShipContentMilestone.InformationAndSalvage); // Large Signal Focusing Kit I
+        AssertConsumer(32817, ShipContentMilestone.Mining); // Medium Deep Core Mining Optimization I
+        AssertConsumer(32819, ShipContentMilestone.Mining); // Medium Ice Harvester Accelerator I
+        AssertConsumer(33281, ShipContentMilestone.Fighters); // Capital Drone Durability Enhancer I
+
+        void AssertConsumer(int type, ShipContentMilestone consumer) =>
+            Assert.Contains(
+                Assert.Single(rigs, entry => entry.TypeId == type).Checks,
+                check => check.Operation == ContentOperation.ConsumerCoverage && check.Milestone == consumer && check.Implemented
+            );
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void CapitalTractorCoverageRequiresItsAdmittedHull(bool hasHull)
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadInformation(fixture.Path, new HashSet<int> { 4252, 24644, 81949 });
+        if (hasHull)
+        {
+            PassiveCatalogFixture.LoadCapitalTravel(fixture.Path);
+        }
+        using CatalogDbContext catalog = new(fixture.Path);
+        var tractors = ShipContentAudit.Read(catalog).Entries.Where(entry => entry.TypeId is 4252 or 24644 or 81949).ToArray();
+        Assert.Equal(3, tractors.Length);
+        Assert.All(
+            tractors,
+            tractor =>
+            {
+                Assert.True(tractor.Admitted);
+                Assert.Equal(
+                    hasHull,
+                    Assert.Single(tractor.Checks, check => check.Operation == ContentOperation.ConsumerCoverage).Implemented
+                );
+                Assert.Equal(hasHull ? ContentSupportState.Complete : ContentSupportState.Partial, tractor.State);
+            }
         );
+    }
+
+    [Fact]
+    public void EntosisCoverageValidatesThePublishedPaidProfiles()
+    {
+        using CatalogFixture fixture = new();
+        PassiveCatalogFixture.LoadSovereignty(fixture.Path);
+        using CatalogDbContext catalog = new(fixture.Path);
+        var modules = ShipContentAudit.Read(catalog).Entries.Where(entry => entry.GroupId == EntosisRules.ModuleGroup).ToArray();
+        Assert.Equal(6, modules.Length);
+        Assert.All(modules, module => Assert.Equal(ContentSupportState.Complete, module.State));
     }
 
     [Theory]

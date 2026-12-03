@@ -208,7 +208,7 @@ internal sealed class SmartbombStore(
             var result = PilotHealthStore.Apply(world, id, defense, module.Damage, now);
             DroneCombatPersistence.Module(world, shipId, id, true, now);
             DroneCombatPersistence.Incoming(world, id, shipId, now);
-            PilotInteractionHistoryStore.Damage(world, id, attacker, result.Applied);
+            PilotInteractionHistoryStore.Damage(world, catalog, victim, attacker, result.Applied, system, now);
             var loss = result.Remaining.Destroyed
                 ? losses.Apply(world, catalog, victim, id, system, victim.ActiveShip.Position!, now, attacker)
                 : null;
@@ -296,7 +296,7 @@ internal sealed class SmartbombStore(
 
     private static Pilot? FindPilot(WorldAction world, CatalogDbContext catalog, long ship, long source, int system, long now)
     {
-        if (ship == source)
+        if (ship == source || TacticalRecloneProtection.Active(world, ship, now))
         {
             return null;
         }
@@ -381,7 +381,7 @@ internal sealed class SmartbombStore(
             if (
                 world.Set<WorldMissile>().Find(id) is not { Status: MissileFlightStatus.Flying } row
                 || row.SystemId != system
-                || row.GroupId == (int)MissileChargeGroup.Festival
+                || MissileDefinitions.IsFestivalCharge(row.GroupId)
             )
             {
                 continue;

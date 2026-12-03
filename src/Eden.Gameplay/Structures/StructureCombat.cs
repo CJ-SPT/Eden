@@ -58,6 +58,9 @@ public static class StructureCombatRules
                 or StructureState.AnchorVulnerable
                 or StructureState.DeployVulnerable;
 
+    public static bool VulnerableAt(StructureBattle battle, long now) =>
+        Vulnerable(battle.State) && !(battle.State == StructureState.AnchorVulnerable && battle.RepairAt <= now);
+
     // Build 3662168 structures.const.STATE_SHIELD_ARMOR_HULL.
     public static HullDamage StateHealth(StructureState state, HullDefense defense) =>
         state switch
@@ -77,6 +80,7 @@ public static class StructureCombatRules
         StructureProfile structure,
         double security,
         StructureBattle battle,
+        long now,
         bool retaliation = false,
         bool warTarget = false
     )
@@ -90,7 +94,7 @@ public static class StructureCombatRules
             // High-security attacks require war authority or retaliation against this exact attacking structure.
             throw new InvalidDataException("A declared war is required to attack a high-security structure.");
         }
-        if (!Vulnerable(battle.State))
+        if (!VulnerableAt(battle, now))
         {
             throw new InvalidDataException("The structure is invulnerable.");
         }
@@ -165,7 +169,7 @@ public static class StructureCombatRules
             throw new InvalidDataException("Structure damage cannot move its saved clock backwards.");
         }
         battle = Advance(context, battle, now);
-        if (!Vulnerable(battle.State))
+        if (!VulnerableAt(battle, now))
         {
             throw new InvalidDataException("The structure is invulnerable.");
         }

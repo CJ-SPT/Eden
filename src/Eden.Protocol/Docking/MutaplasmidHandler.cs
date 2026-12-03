@@ -41,6 +41,10 @@ internal sealed class MutaplasmidHandler(IMutaplasmids mutations) : ISelectedPil
             }
             throw new InvalidDataException("Invalid mutation request.");
         }
+        catch (CargoCapacityException error)
+        {
+            return new PilotCallResult.NamedFailure("NotEnoughCargoSpace", new CargoSpaceErrorValues(error.Available, error.Required));
+        }
         catch (InvalidDataException error)
         {
             return new PilotCallResult.Failure(error.Message);

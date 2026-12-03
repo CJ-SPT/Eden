@@ -131,6 +131,7 @@ internal sealed class PilotMailingListStore(WorldDatabase database, TimeProvider
                     Name = normalized.Display,
                     DefaultAccess = defaults.Access,
                     DefaultRole = defaults.Role,
+                    MailCostIsk = defaults.MailCostIsk,
                 }
             )
             .Entity;
@@ -316,7 +317,10 @@ internal sealed class PilotMailingListStore(WorldDatabase database, TimeProvider
             world =>
             {
                 var list = Manage(world, pilotId, listId);
-                return new MailingListSettings(new(list.DefaultAccess, list.DefaultRole), Access(world, listId));
+                return new MailingListSettings(
+                    new(list.DefaultAccess, list.DefaultRole) { MailCostIsk = list.MailCostIsk },
+                    Access(world, listId)
+                );
             }
         );
     }
@@ -330,6 +334,7 @@ internal sealed class PilotMailingListStore(WorldDatabase database, TimeProvider
         // Closing public enrollment does not evict existing subscribers or mute them.
         list.DefaultAccess = defaults.Access;
         list.DefaultRole = defaults.Role;
+        list.MailCostIsk = defaults.MailCostIsk;
         world.SaveChanges();
         transaction.Commit();
     }
@@ -458,7 +463,7 @@ internal sealed class PilotMailingListStore(WorldDatabase database, TimeProvider
             origin
         );
 
-    internal static IReadOnlyList<long> Audience(WorldAction world, long pilotId, long listId)
+    internal static (IReadOnlyList<long> Audience, long CostIsk) Post(WorldAction world, long pilotId, long listId)
     {
         var list = Active(world, listId);
         if (Role(world, pilotId, listId) == MailingListRole.Muted)
@@ -472,7 +477,7 @@ internal sealed class PilotMailingListStore(WorldDatabase database, TimeProvider
             throw new InvalidDataException("You are blocked from this mailing list.");
         }
         var blocked = world.Filter<SavedBlockedContact>(b => b.ContactId == pilotId).Select(b => b.PilotId).ToHashSet();
-        return Subscribers(world, list, rules).Where(id => !blocked.Contains(id)).ToArray();
+        return (Subscribers(world, list, rules).Where(id => !blocked.Contains(id)).ToArray(), list.MailCostIsk);
     }
 
     private static IEnumerable<long> Subscribers(

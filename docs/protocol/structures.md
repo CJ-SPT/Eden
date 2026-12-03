@@ -152,6 +152,26 @@ in 42.36 seconds of runner time.
 **Optional maintainer checks.** Change the default and open a new anchoring window to confirm the
 hour is preset. Before anchoring, choose a different hour and verify it in the new structure's settings.
 
+## Reinforcement schedule changes
+
+Build **3662168** `reinforcementTimeWnd.pyj:ApplyChanges` calls
+`structureVulnerability.UpdateReinforceTimesFromClient(selection, weekday, hour)`. Each selected entry is a
+`(structureID, solarSystemID, typeID)` tuple from `structureEntryMyCorp.pyj`. `structureEntryController.pyj` reads
+the effective `reinforce_weekday` and `reinforce_hour` separately from `next_reinforce_weekday`, `next_reinforce_hour`
+and the Windows file time `next_reinforce_apply`.
+
+Station Managers and directors can update multiple owned structures in one action. The pending schedule applies after
+30 days when the structure is fully repaired. Repeating a pending choice keeps the original deadline, and choosing the
+effective schedule cancels the pending change. Existing reinforcement deadlines remain set. The structure owner receives
+the native Structures notification **209** for changes. Schema **278** persists the pending schedule through checkpoint
+and reopen. The selected hour affects subsequent combat reinforcement calculations.
+
+The pinned client archive fingerprint is recorded in [Corporation ownership transfer](#corporation-ownership-transfer).
+EVE.js **261108.1** `structureVulnerabilityService.js` corroborates the delay, idempotence and corporation notification.
+Its `structureState.js:maybeApplyQueuedReinforcementTiming` waits for full repair. Pinned `notificationconst.pyj` and
+`notifications/common/formatters/structures.pyj:StructuresReinforcementChanged.MakeData` establish ID and payload.
+[CCP deployment rules](https://support.eveonline.com/hc/en-us/articles/208289335-Upwell-Structure-Deployment-and-Unanchoring)
+
 ## Warp disruption and Upwell docking
 
 A ship under targeted warp disruption cannot dock at an Upwell structure while the active strength exceeds its warp
@@ -248,8 +268,8 @@ stock for startup and hourly fuel charges. Deposits use Eden's existing **30,000
 that cannot fit in full.
 
 Build 3662168 still offers Liquid Ozone in the Cargo Deposit filter. Ansiblex uses capacitor for jumps, and Eden accepts
-fuel blocks for its hourly upkeep. Metenox fueling depends on its automatic harvest and reagent consumption lifecycle.
-[CCP Version 24.01 patch notes](https://www.eveonline.com/news/view/patch-notes-version-24-01)
+fuel blocks for its hourly upkeep. Metenox Cargo Deposit accepts both fuel blocks and Magmatic Gas for paid harvest cycles.
+[Metenox moon harvesting](metenox.md) · [CCP Version 24.01 patch notes](https://www.eveonline.com/news/view/patch-notes-version-24-01)
 
 **Automated validation.** The exact
 `Eden.Protocol.Tests.Structures.StructureFlexCargoDropoffTests.NativeDropOffFuelsPrivateFlexStructuresWithWholeStacksAcrossRestart`
@@ -335,6 +355,76 @@ notification regression. The same filter exercised NPC corporation deliveries an
 **Optional maintainer checks.** Send an inactive fitted hull from a corporation division and claim it from the
 recipient's Deliveries after docking. Check its name, fitting and cargo.
 
+## Corporation ownership transfer
+
+Directors can use the in-space **Transfer ownership** menu on an online Upwell structure. Build **3662168**
+`menucheckers/celestialCheckers.pyj:OfferTransferStructureOwnership` checks the local structure, its online state and
+director role. `menuSvcExtras/menuFunctions.pyj:TransferCorporationOwnership@217` sends
+`beyonce.CmdTransferCorpAssetOwnership(structureID, oldOwnerCorpID, newOwnerCorpID)`. The live directory refresh uses
+`OnCorporationStructuresUpdated()` from `structureDirectory.pyj`.
+
+The receiving player corporation must enable **Accept structure transfers**. Eden preserves the existing organization
+boundary for wartime transfers. The new owner receives the core, fuel, fitted equipment and fighters. Personal items,
+offices and corporate hangars retain their owners. The new corporation's profile applies immediately, and an active
+moon extraction retains its deadline with the new owner. A successful transfer releases the old controller and makes
+both corporations' browsers refresh. Both corporations receive native Structures inbox notification **95** with the
+structure, system, former owner, recipient and actor. The transfer and its inbox entries share one resident commit.
+
+The pinned archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`notificationconst.pyj` supplies the notification ID and group, and
+`notifications/common/formatters/structures.pyj:StructureOwnershipTransferred.MakeData` supplies the fields.
+Read-only EVE.js **261108.1** `structureState.js:createStructureOwnershipTransferredNotifications` corroborates
+the notification for both corporations. CCP documents the recipient preference and control release.
+[Transfer preference](https://www.eveonline.com/news/view/war-declaration-changes-the-war-adjacent-to-christmas) ·
+[Control release](https://www.eveonline.com/news/view/patch-notes-for-january-2019-release)
+
+## Native structure access profiles
+
+Station Managers and Directors can create, duplicate, rename, set a corporation default, and delete custom profiles. The
+deployment picker sends the chosen profile ID with `structureDeployment.Anchor`. `ChangeProfiles` assigns a profile to a
+batch of corporation structures in one resident transaction. Existing structures retain their original corporation
+profile until reassigned. The new corporation default applies to future deployments and inbound transfers.
+
+The original corporation profile loads its existing office, clone, market, and industry fees. Custom profiles own their
+group grants and service prices. Each profile checks the matching Access List for docking, structure control, navigation
+and Metenox access and for the pricing of offices, clone bays, markets, reprocessing and individual industry activities.
+Selected pilots see services they can use and the applicable service prices. Docking and tethering use the same docking
+grant. Saving the editor's complete list removes any omitted grants and prices. A gunner granted control through an
+access list can read the controlled fitting and load ammunition. Structure
+management and access to the fuel bay still require the owner's corporation authority.
+
+Build **3662168** `structures/settings.py` defines group-only settings 17, 19, 34, 35 and 36. The profile editor sends
+each saved row as `(settingID, value, groupID)`, using zero for group-only settings. `GetProfiles` returns a list of
+`util.KeyVal` profile records. `GetProfileSettings` returns a dictionary of integer setting IDs to lists of
+`util.KeyVal(groupID, value)`. Profile mutations publish `OnProfileSettingsChange([profileIDs])` to corporation peers
+after commit. Assignments and deletions refresh the corporation directory. Sessions in affected solar systems receive
+`OnDockingAccessChangedForCurrentSolarSystem()` to refresh local docking choices. Schema **277** stores profile
+definitions, assignments, and setting rows together in the resident state and checkpoint.
+
+The pinned call sites are `allProfilesController.py`, `slimProfileController.py`, `structureProfileController.py`,
+`structureSettingsWnd.py`, and `structureBrowserController.py`. The original archive has SHA-256 prefix `37fb2af4fa0e`.
+The decompressed profile-controller hashes are `208638338477`, `4f2374035002` and `99ac67fafac8`.
+The settings module hash begins `d784f970fc17`. The read-only EVE.js
+**261108.1** comparison used `structureProfilesService.js` and `structureProfilesState.js`.
+[Structure profile reference files](../structure-reference.json) ·
+[CCP profiles guide](https://support.eveonline.com/hc/en-us/articles/208289635-Profiles) ·
+[UniWiki structure permissions](https://wiki.eveuniversity.org/Structure_permissions)
+
+## Fuel jettison and Asset Safety timer controls
+
+The `structure` moniker binds the currently controlled structure ID. The fuel menu sends `JettisonStructureFuel([itemIDs])`
+and returns Python None. An authorized gunner controlling an undockable structure can move the owning corporation's fuel blocks and Liquid Ozone
+stacks into a corporation-owned cargo container. The container has a two-hour lifetime, sits clear of the structure
+hull, and uses the existing theft and loot rules. Invalid or repeated selections leave other items in place.
+Schema **279** retains public departure loot and allows fuel containers to carry a distinct type and custody rule.
+
+Build **3662168** `assetSafetyEntry.py` exposes `MoveEjectTimeGM(wrapID, days)` to the low-GM role. The two menu terms
+postpone both deadlines of an undelivered wrap by five or thirty days. The change participates in the normal owner
+revision and resident checkpoint. The decompressed module hashes for `menuSvcExtras/invItemFunctions.py` and
+`shared/assets/assetSafetyEntry.py` begin `add346b1e1bc` and `858036bd9d52`. EVE.js **261108.1** corroborates the fuel selection, corporation protection and
+deadline adjustment in `structureService.js` and `structureAssetSafetyState.js`.
+[Structure reference files](../structure-reference.json)
+
 ## Upwell completion program — November 16, 2026
 
 The completion program continues the existing foundation with resident authority and checkpoint persistence.
@@ -348,10 +438,13 @@ Later service coverage is documented in [Upwell corporation offices](corporation
 | Asset safety | Personal/corporate collection, timed delivery, paid recovery, native inventory and public loot | Implemented; validation below |
 | Incoming combat and loss | Paid weapons against structures, legal targeting, destruction settlement and automatic custody transitions | Implemented; validation below |
 | Tethering | Resident protection, native effects, access and timer checks, saved repair settlement | Implemented; validation below |
-| Defense | Combat fitting/control, supported defensive weapons and target updates | In progress. Resident control, fitting, targeting, ammunition, defensive missiles, energy neutralizers, ECM, target painters, sensor dampeners, weapon disruption, stasis webifiers and focused warp tackle are implemented. Area defenses remain |
-| Service completion | Remaining native structure profiles/access, economic/clone services, ownership and specialized structure consumers | Planned |
+| Defense | Combat fitting and control, published Standup weapons and target updates | Implemented, including [Standup area weapons and fireworks](#standup-area-weapons-and-fireworks) and [Standup fighter combat](#standup-fighter-combat) |
+| Service completion | Native profiles, docking and defensive access, service prices, and ownership | Implemented. See [access profiles](#native-structure-access-profiles) and [corporation transfers](#corporation-ownership-transfer). |
 
 ### Structures gap audit
+
+This is the November 16 baseline. The [Upwell feature audit update](../feature-audit-3662168.md#upwell-structures-update-december-2-2026)
+records the later milestones.
 
 The defense branch covers resident gunner leases, fitting, target locks, ammunition, defensive missiles against ships and
 drones, capacitor warfare, targeted ECM, painters, dampeners, weapon disruption and webs. The integration uses that lease for Standup fighter assignment and automatic
@@ -364,7 +457,7 @@ schema 213 and also accepts the earlier structure-branch format.
 | Defense | Launch, recall and mobility abilities for Standup fighters work alongside guided missiles, point defense, ECM, painters, dampeners, weapon disruptors, webs, neutralizers and scripted warp tackle. Other area and superweapon modules and fighter attack commands need dedicated gameplay and protocol coverage. |
 | Dockable services | Tether, repair, manual moon extraction, compression and supported industry are implemented. Player market orders, jump clones, corporation offices and native structure deliveries remain open. |
 | Access and ownership | A corporation-default profile and per-structure access overrides exist. Native editing, per-service ACLs and fees, and ownership transfer remain open. |
-| Specialized structures | Pharolux, Tenebrex, reciprocal Ansiblex links, sovereignty hubs and Skyhook resource production already have gameplay authority. Metenox harvesting and Skyhook combat, theft and transfer remain open. |
+| Specialized structures | Pharolux, Tenebrex, reciprocal Ansiblex links, sovereignty hubs, Skyhook resource production and [Metenox harvesting](metenox.md) have gameplay authority. Skyhook combat, theft and transfer remain open. |
 | Deployment | Corporation age, collision separation, some restricted systems, cores and hull restrictions are enforced. The full restricted-system list and conquest-index anchoring rules still need pinned coverage. |
 
 The service audit compared Eden's onlining allowlist and directory routes with EVE.js **261108.1** and CCP's published
@@ -457,6 +550,59 @@ recall. The resident background tick can finish the return while the gunner is d
 Standup variants use the same pinned ability table, squadron size and damage rules as the corresponding ship roles.
 The observer and gunner receive native squadron, attack and motion updates. See the [published fighter ability matrix](capital-logistics.md#published-fighter-abilities)
 and [movement, recovery, and refuelling](capital-logistics.md#fighter-movement-recovery-and-refuelling) for the common lifecycle.
+
+### Standup area weapons and fireworks
+
+The seven Standup Burst Projectors use `superWeaponMgr.ActivateSinglePointTargetedModule(moduleID, effectID, destination)`.
+Pinned build **3662168** `eve/client/script/ui/inflight/positionalControl.py:100–143` sends the three-coordinate point and
+selects the projected sphere from shape **4**. The client archive SHA-256 starts with `37fb2af4fa0e`.
+The pinned [structure fixture](../../tests/Eden.Protocol.Tests/Fixtures/StructureCatalog.json) lists **35944** and
+**47069–47074** in group **1331**, all in medium slots. Range is **300 km**, warning is **20 seconds**, and the effect
+radius is **10 km**. Neuts pulse once. The timed EWAR sphere applies ECM, dampening, stasis, painting or weapon disruption
+while eligible contacts are inside. The warp disruption sphere is restricted to null-security and wormhole space.
+The module spends structure capacitor and the resident field publishes a Modular Effect Beacon. Each paid field has
+one warning and active window, including after a checkpoint. Fitting and onlining use the catalog's
+`onlineMaxSecurityClass` attribute **2581** to apply the hull system's security class.
+
+The Keepstar Arcing Vorton Projector **35928** uses `dogmaIM.Activate` with effect `lightningWeapon` **6447**.
+It requires a locked capital target outside high security, spends **160,000 GJ**, and fires after **13.75 seconds**.
+It starts with four million damage and follows the closest legal ship, NPC or drone within **20 km** of the previous
+target, up to five targets including the first. Each jump retains **85%** of the previous damage. Rig bonuses and the
+Structure Doomsday Operation skill are read from the fitted dogma and trained level.
+
+Standup Guided Bomb Launcher **35923** and **47325** fire the **37849** heavy or **37850** light charge using the same
+`useMissiles` route as the other Standup launchers. The projectile uses the existing flight simulation and drifts
+until expiry if it loses its target. On contact, the resident world settles the **20 km** blast once using each
+contact's speed and signature. The Large Festival Launcher **47303** uses the same route with group **1976** fireworks.
+Its launches spend ammunition and produce the cosmetic projectile without aggression or damage.
+
+The reference comparison used EVE.js **261108.1**, `space/modules/superweapons/superweaponRuntime.js`
+(`b586a388951a`) for the warning windows, area effects, capital requirement and damage chain, and
+`space/combat/weaponDogma.js` (`7346a3718ace`) for the guided launcher and charge registration.
+[CCP guided bomb balance notes](https://www.eveonline.com/de/news/view/patch-notes-version-20-04#2022-04-05.1) ·
+[CCP Standup Burst Projectors](https://www.eveonline.com/de/news/view/upwell-2.0-structures-changes-coming-on-february-13th)
+
+**Automated validation**
+
+The focused run selected `StructureArcingVortonTests.NativeArcingVortonPaysOnceAndChainsAtThePinnedDeadline`,
+`StructureGuidedBombTests.NativeStandupLaunchPaysOneChargeAndSettlesTheCorrectImpact`,
+`StructurePointDefenseTests.NativePointDefensePaysFlakAndCapacitorAndHitsOnlyLegalNearbyContacts` and
+`StructureBurstProjectorTests`. All **12** cases passed in **17.44 seconds** after a zero-warning **14.11-second** build.
+The recorded cases check activation, ammunition, capacitor, launch and impact, burst boundaries, arcing attenuation,
+repeat handling, and point-defense interoperability.
+The expanded filter added both Point Defense profiles, `StructureEquipmentTests`, `StructureFittingRulesTests`,
+`StructureWeaponTests` and `AreaWeaponBoundaryTests` after the security-class check landed. All **48** cases passed
+in **36.12 seconds** after a zero-warning **5.53-second** build.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
+
+**Optional maintainer checks**
+
+- Aim a Standup Burst Projector and observe its beacon, warning period and effect window.
+- Fire a guided bomb from a low-security Fortizar and compare the guided flight with the splash damage.
+- Fire a Keepstar Arcing Vorton Projector at a capital ship with other eligible ships nearby.
 
 ### Standup Point Defense Batteries
 
@@ -2121,7 +2267,7 @@ The native in-space menus send a single command string to `slash.SlashCmd`. A se
 
 | Native menu | Command | Behavior |
 | --- | --- | --- |
-| GM: Set State | `/structure state <id> <state>` | Forces the operating state, resets the operating timer and sets the appropriate damage layers. |
+| GM: Set State | `/structure state <id> <state>` | Forces the operating state and resets its timer. Forcing `unanchored` settles equipment and hangar custody before exposing the hull. |
 | GM: Set Timer | `/structure timer <id> <seconds>` | Replaces the current operating or repair countdown. |
 | GM: Set Deploy Timer | `/structure deploytimer <id> <seconds>` | Sets the separate construction countdown while `deploy_vulnerable`. |
 | GM: Set Unanchoring | `/structure unanchor <id> [cancel or seconds]` | Starts with Eden's normal duration, cancels, or replaces the deadline. Completion runs the existing custody settlement and evacuation. |
@@ -2165,12 +2311,58 @@ a newly started phase uses the active setting at that time. Fuel's hourly cadenc
 Ordinary dockable hulls anchor for 24 hours and online for 15 minutes after core installation.
 Flex hulls use 45-minute anchoring and decommissioning; ordinary dockable hulls decommission
 for seven days and Metenox for three days. These base timers are scaled when started.
-An overdue decommission waits for all docked ships and personal assets to leave rather than
-deleting them. Service modules stop at the saved deadline while assets delay packaging; fuel
-settlement stops at that deadline as well. The owner then recovers the packaged hull and remaining corporate contents
-into nearby cargo with a capacity check. Integral equipment returns inside its packaged hull,
-never as a second loose copy. Other fitted equipment and an installed loose quantum core
-return as contents. Duplicate recovery is rejected.
+Service modules and fuel settlement stop at the saved decommissioning deadline. The resident departure moves docked
+ships and personal assets through the custody rules and leaves the hull available for public recovery.
+
+## Pinned anchoring restrictions
+
+The native `structureDeployment.Anchor` operation validates the active ship, the packaged hull, and the owning corporation
+before consuming one hull from cargo, the fleet hangar, or the infrastructure hold. The pinned solar-system content's
+`disallowedAnchorCategories` rejects category 65 in 591 systems, including restricted trade hubs, starter and career
+systems, Thera and shattered wormholes. The authorization also respects group exclusions, the hull's high-security
+dogma restriction and the separate client denial for Pochven.
+
+Deployment checks the hull and obstacle radii plus their placement separation. Ansiblex gates must clear stargates by
+100,000 km. The default moon clearance is 4,000 km. A refinery or Metenox within a valid mining beacon uses the ordinary
+celestial clearance instead. The fixed celestial warp-in coordinates have their own clearance. An existing navigation
+structure can use a shorter separation than a citadel.
+
+An Astrahus, Raitaru or Athanor cannot deploy in foreign sovereignty at Activity Defense Multiplier 4.0 or higher.
+Where deployment is permitted, each strategic index level of a foreign claim adds one base anchoring duration to the
+anchoring phase. The configured anchoring speed is applied before the absolute deadline is saved. Corporations in the
+claiming alliance use the ordinary timer.
+
+New dockable structures begin with the 15-minute hull-only `anchor_vulnerable` repair window. Incoming damage that meets
+the hull pause threshold extends that window. When repair completes, the invulnerable anchoring phase starts at the
+saved repair deadline. Its completion exposes the hull again and allows core installation. Existing anchors keep their
+saved operating deadlines across the change.
+
+Build 3662168 `structureDeployment.pyj` (`3dc573cdbc92ac9dbc5037dfa7b09fe30acc91f00acda6f144648e01b7d10c12`)
+supplies the system gates. `structures/deployment.pyj` (`79dfb2a1b36674ca34dbfbcee8f615b4b474ec471bd9ea04aafae9d6feadc1f8`)
+supplies the hostile ADM thresholds and range table. The native placement preview passes the visible ballpark objects
+from `deploymentEntity.pyj` (`13da1e533d6ada04a6d899c5bdad8b304f0d1c140fa07a3b9e74ac4e9d018476`) to its shared
+conflict check. Eden's server admission covers fixed scenery, fixed warp-in points and saved structures. EVE.js 261108.1
+corroborates these checks in
+`sovPlayerDeployment.js` and `structureDeploymentPlacement.js`. [EVE.js input hashes](../structure-reference.json) ·
+[CCP deployment and unanchoring](https://support.eveonline.com/hc/en-us/articles/208289335-Upwell-Structure-Deployment-and-Unanchoring) ·
+[CCP Upwell quick facts](https://support.eveonline.com/hc/en-us/articles/209985225-Upwell-Structures-Quick-Facts)
+
+## Upwell decommissioning and public recovery
+
+The owning corporation's CEO or a Director can start or cancel decommissioning. At the deadline the resident world
+ends the structure's services, evacuates active pilots, and moves personal and corporate hangar assets to the
+applicable custody destination. Installed rigs are lost. The fitted equipment, loaded charges, loose quantum core,
+fuel and stored fighters go into a public container. Integral equipment is part of the packaged hull.
+
+A nearby pilot can scoop the hull to cargo, a fleet hangar, or an infrastructure hold through the corresponding
+native `ship` call. The selected hold must have sufficient room. Recovery removes the hull from the system while the
+fitting container remains separately available. Old resident saves with decommissioned equipment still attached eject
+that equipment when the hull is recovered.
+
+Build 3662168 `menusvc.pyj` (`4c5c8c402efef5077a908bc63bf791f7a6650af5ca25e4f5a85afea00170cb40`)
+defines the `Scoop`, `ScoopToFleetHangar`, and `ScoopToInfrastructureHold` calls. EVE.js 261108.1
+`structureState.js` corroborates separate fitting and asset-custody handling. [CCP deployment and unanchoring](https://support.eveonline.com/hc/en-us/articles/208289335-Upwell-Structure-Deployment-and-Unanchoring) ·
+[CCP infrastructure-hold scooping](https://www.eveonline.com/news/view/patch-notes-version-22-01)
 
 ## Admission policy and remaining mechanics
 

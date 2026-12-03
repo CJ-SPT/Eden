@@ -38,10 +38,11 @@ public static class AbyssalEnvironmentRules
     // Stable Eden layouts and strength selection; CCP's private generation probabilities are unavailable.
     public static int Penalty(int tier, int seed) => (tier < 4 ? 30 : 50) + (seed % 2) * 20;
 
-    public static IReadOnlyList<AbyssalField> Layout(int room, int seed)
+    public static IReadOnlyList<AbyssalField> Layout(int room, int seed) => Layout(new AbyssalRoomLayout(room, 0, 0), seed);
+
+    public static IReadOnlyList<AbyssalField> Layout(AbyssalRoomLayout layout, int seed)
     {
-        int variant = (seed % 3 + room) % 3;
-        var center = AbyssalRules.Center(room);
+        int variant = (seed % 3 + layout.Room) % 3;
         return
         [
             new(
@@ -52,7 +53,7 @@ public static class AbyssalEnvironmentRules
                     1 => BioluminescenceCloud,
                     _ => TachyonCloud,
                 },
-                center + new SpacePosition(20_000, 20_000, 0),
+                layout.Field(0),
                 15_000,
                 variant switch
                 {
@@ -64,33 +65,43 @@ public static class AbyssalEnvironmentRules
             new(
                 1,
                 seed % 2 == 0 ? ShortTracking : MediumTracking,
-                center + new SpacePosition(20_000, -20_000, 0),
+                layout.Field(1),
                 seed % 2 == 0 ? 15_000 : 40_000,
                 seed % 2 == 0 ? AbyssalFieldMask.ShortTracking : AbyssalFieldMask.MediumTracking
             ),
             new(
                 2,
                 seed % 2 == 0 ? ShortSuppressor : MediumSuppressor,
-                center + new SpacePosition(-30_000, 0, 0),
+                layout.Field(2),
                 seed % 2 == 0 ? 15_000 : 40_000,
                 AbyssalFieldMask.None
             ),
-            new(3, BoundaryType, center, AbyssalRules.BoundaryRadius, AbyssalFieldMask.None),
+            new(3, BoundaryType, layout.Center, AbyssalRules.BoundaryRadius, AbyssalFieldMask.None),
         ];
     }
 
     public static long FieldId(long runId, int room, int slot) =>
         checked(FirstFieldId + (runId - AbyssalRules.FirstRunId) * FieldsPerRun + room * FieldsPerRoom + slot);
 
-    public static AbyssalFieldMask Fields(int room, int seed, SpacePosition position)
+    public static AbyssalFieldMask Fields(int room, int seed, SpacePosition position) =>
+        Fields(new AbyssalRoomLayout(room, 0, 0), seed, position);
+
+    public static AbyssalFieldMask Fields(AbyssalRoomLayout layout, int seed, SpacePosition position)
     {
         AbyssalFieldMask mask = AbyssalFieldMask.None;
-        foreach (var field in Layout(room, seed))
+        if (position.DistanceTo(layout.Field(0)) <= 15_000)
         {
-            if (position.DistanceTo(field.Position) <= field.Range)
+            mask = ((seed % 3 + layout.Room) % 3) switch
             {
-                mask |= field.Mask;
-            }
+                0 => AbyssalFieldMask.Filament,
+                1 => AbyssalFieldMask.Bioluminescence,
+                _ => AbyssalFieldMask.Tachyon,
+            };
+        }
+        bool shortRange = seed % 2 == 0;
+        if (position.DistanceTo(layout.Field(1)) <= (shortRange ? 15_000 : 40_000))
+        {
+            mask |= shortRange ? AbyssalFieldMask.ShortTracking : AbyssalFieldMask.MediumTracking;
         }
         return mask;
     }

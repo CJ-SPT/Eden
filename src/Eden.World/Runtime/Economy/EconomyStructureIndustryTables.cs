@@ -92,6 +92,13 @@ internal sealed partial class ResidentEconomy
                     ),
                 state => new(state.ItemId),
                 indexes: [new("StructureId", row => row.StructureId), new("Online", row => row.Online)],
+                changed: (before, after) =>
+                {
+                    if (before?.Online != after?.Online)
+                    {
+                        RefreshIndustryFacilities();
+                    }
+                },
                 primaryColumn: "ItemId"
             )
         );
@@ -257,7 +264,7 @@ internal sealed partial class ResidentEconomy
                 state => new(state.SystemId),
                 readOnly: true,
                 indexes: [],
-                changed: (_, _) => _industryMapCosts = null,
+                changed: (_, _) => IndustryCostSettingsChanged(),
                 primaryColumn: "SystemId"
             )
         );
@@ -419,7 +426,8 @@ internal sealed partial class ResidentEconomy
                     Id,SuspendedAt,Activity,LicensedRuns,BlueprintCopy,MaterialEfficiency,TimeEfficiency,OutputRuns,
                     Probability,SuccessfulRuns,OptionalTypeId,PilotId,BlueprintId,BlueprintTypeId,StationId,ProductTypeId,
                     Runs,OutputQuantity,StartTime,EndTime,DurationSeconds,Status,CompletedAt,MaterialsJson,
-                    CostCents,OutputLocationId,OutputFlagId,OutputCorporationId,CapsuleerEndTicks,CapsuleerSuspendedTicks
+                    CostCents,OutputLocationId,OutputFlagId,OutputCorporationId,CapsuleerEndTicks,CapsuleerSuspendedTicks,
+                    CorporationId,BlueprintLocationId,BlueprintLocationFlagId,CompletedBy
                 )
                 SELECT
                     json_extract(value,'$.Id'),json_extract(value,'$.SuspendedAt'),json_extract(value,'$.Activity'),
@@ -432,7 +440,9 @@ internal sealed partial class ResidentEconomy
                     json_extract(value,'$.Status'),json_extract(value,'$.CompletedAt'),json_extract(value,'$.MaterialsJson'),
                     json_extract(value,'$.CostCents'),json_extract(value,'$.OutputLocationId'),json_extract(value,'$.OutputFlagId'),
                     json_extract(value,'$.OutputCorporationId'),json_extract(value,'$.CapsuleerEndTicks'),
-                    json_extract(value,'$.CapsuleerSuspendedTicks')
+                    json_extract(value,'$.CapsuleerSuspendedTicks'),json_extract(value,'$.CorporationId'),
+                    json_extract(value,'$.BlueprintLocationId'),json_extract(value,'$.BlueprintLocationFlagId'),
+                    json_extract(value,'$.CompletedBy')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET
                     SuspendedAt=excluded.SuspendedAt,Activity=excluded.Activity,LicensedRuns=excluded.LicensedRuns,
@@ -446,7 +456,9 @@ internal sealed partial class ResidentEconomy
                     CompletedAt=excluded.CompletedAt,MaterialsJson=excluded.MaterialsJson,CostCents=excluded.CostCents,
                     OutputLocationId=excluded.OutputLocationId,OutputFlagId=excluded.OutputFlagId,
                     OutputCorporationId=excluded.OutputCorporationId,CapsuleerEndTicks=excluded.CapsuleerEndTicks,
-                    CapsuleerSuspendedTicks=excluded.CapsuleerSuspendedTicks
+                    CapsuleerSuspendedTicks=excluded.CapsuleerSuspendedTicks,CorporationId=excluded.CorporationId,
+                    BlueprintLocationId=excluded.BlueprintLocationId,BlueprintLocationFlagId=excluded.BlueprintLocationFlagId,
+                    CompletedBy=excluded.CompletedBy
                 """
             );
         }

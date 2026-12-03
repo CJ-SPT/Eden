@@ -53,6 +53,9 @@ internal sealed class SupportModuleWire(
             "sensorBoosterActivePercentage" => DogmaEffect.SensorBooster,
             "missileGuidanceComputerBonus4" => DogmaEffect.MissileGuidanceComputer,
             "moduleBonusOmnidirectionalTrackingLink" => DogmaEffect.OmnidirectionalTrackingLink,
+            "moduleBonusNetworkedSensorArray" => DogmaEffect.NetworkedSensorArray,
+            "moduleBonusIntegratedSensorArray" => DogmaEffect.IntegratedSensorArray,
+            "massEntanglerEffect5" => DogmaEffect.MassEntangler,
             _ => null,
         };
 
@@ -67,24 +70,40 @@ internal sealed class SupportModuleWire(
             DogmaEffect.PassiveTargeting or DogmaEffect.AutomaticTargeting => null,
             // Pinned effect 6557 declares no world graphic; the HUD cycle still uses ShipEffectChanged.
             DogmaEffect.OmnidirectionalTrackingLink => null,
-            DogmaEffect.SensorBooster => "effects.ElectronicAttributeModifyActivate",
+            DogmaEffect.MassEntangler => null,
+            DogmaEffect.SensorBooster or DogmaEffect.NetworkedSensorArray => "effects.ElectronicAttributeModifyActivate",
+            DogmaEffect.IntegratedSensorArray => "effects.TriageMode",
             DogmaEffect.RemoteTrackingComputer => "effects.TurretWeaponRangeTrackingSpeedMultiplyTarget",
             DogmaEffect.RemoteSensorBooster => "effects.ElectronicAttributeModifyTarget",
             _ => "effects.TurretWeaponRangeTrackingSpeedMultiplyActivate",
         };
 
-    internal void Refresh(PilotCallContext context, double? capacitor = null)
+    internal void Refresh(PilotCallContext context, double? capacitor = null, bool refreshFlight = false)
     {
         long pilot = context.Pilot.PilotId;
         long ship = context.Pilot.ShipId;
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         List<ModuleAttributeChange> changes = [];
-        Add(new DogmaItemKey.Item(ship), fitting.ShipAttributes(pilot), ShipAttributes);
+        var hull = fitting.ShipAttributes(pilot);
+        Add(new DogmaItemKey.Item(ship), hull, ShipAttributes);
+        if (refreshFlight)
+        {
+            Add(new DogmaItemKey.Item(ship), hull, [DogmaAttributeId.Mass]);
+        }
         if (capacitor is double charge)
         {
             changes.Add(new(pilot, new DogmaItemKey.Item(ship), DogmaAttributeId.CapacitorCharge, now, charge));
         }
         var items = inventory.List(pilot, ship);
+        if (refreshFlight)
+        {
+            IReadOnlyDictionary<DogmaAttributeId, double>? propulsion = null;
+            if (context.Flight.ActivePropulsionModuleId is long moduleId && items.FirstOrDefault(item => item.Id == moduleId) is { } drive)
+            {
+                propulsion = fitting.ModuleAttributes(pilot, drive);
+            }
+            context.Flight.RefreshSupportFitting(hull, propulsion);
+        }
         foreach (var module in items.Where(i => InventoryDefinitions.IsFittedSlot(i.FlagId)))
         {
             bool turret =

@@ -1,0 +1,16 @@
+syntax = "proto3";
+package eve_public.freelance.contributionmethod.itemdelivery.api;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.ContributionmethodItemdeliveryApi";
+
+// Pinned build 3662168 eve_public/freelance/contributionmethod/itemdelivery/api/notices.proto.
+import "freelance_contributionmethod_itemdelivery_itemdelivery.proto";
+
+message ContributionSucceededNotice {
+  .eve_public.freelance.contributionmethod.itemdelivery.Identifier delivery = 1;
+  uint64 contributed = 2;
+  uint64 remainder = 3;
+}
+
+message ContributionFailedNotice {
+  .eve_public.freelance.contributionmethod.itemdelivery.Identifier identifier = 1;
+}

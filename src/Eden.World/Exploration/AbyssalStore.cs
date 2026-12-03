@@ -36,12 +36,13 @@ internal sealed partial class AbyssalStore(
     IPilotCombatPresence? presence = null
 ) : IAbyssalDeadspace
 {
-    private const int DroneFaction = 500025;
+    private const int DroneFaction = AbyssalEncounters.RogueDrones;
     private const int Sparkneedle = 47847;
     private const int Emberneedle = 47848;
     private const int Strikeneedle = 47849;
     private const int CacheSlot = 15;
     private const double AcquisitionRange = 150_000;
+    private static readonly NpcProfileCatalog s_npcProfiles = new();
 
     private LiveWorld Live =>
         LiveWorld.Find(database.Path) ?? throw new InvalidOperationException("Abyssal runs require the resident world.");
@@ -59,18 +60,24 @@ internal sealed partial class AbyssalStore(
                 : null;
         });
 
-    private static AbyssalRun View(SavedAbyssalRun run, int? room = null) =>
-        new(
+    private static AbyssalRun View(SavedAbyssalRun run, int? room = null)
+    {
+        int number = room ?? run.Room;
+        var layout = AbyssalEnvironmentStore.RoomLayout(run, number);
+        var weather = (AbyssalWeather)run.Weather;
+        return new(
             run.Id,
             run.SystemId,
-            room ?? run.Room,
+            number,
             run.Tier,
-            (AbyssalWeather)run.Weather,
+            weather,
             (AbyssalStatus)run.Status,
             run.ExpiresAt,
-            AbyssalRules.Conduit(run.Id, room ?? run.Room),
-            AbyssalContent.Nebula((AbyssalWeather)run.Weather, room ?? run.Room)
+            AbyssalRules.Conduit(run.Id, number),
+            weather == AbyssalWeather.Dark ? layout.Scene.NebulaGraphicId : AbyssalContent.Nebula(weather, number),
+            layout
         );
+    }
 
     public AbyssalTransition Deploy(long pilotId, long shipId, long filamentId, AbyssalMode mode)
     {
@@ -79,7 +86,10 @@ internal sealed partial class AbyssalStore(
         var used = Live.Economy.Inspect(world =>
             world.Filter<SavedAbyssalRun>(r => r.Status < (int)AbyssalStatus.Completed).Select(r => r.SystemId).ToHashSet()
         );
-        int system = catalog.Definitions.Systems.Keys.Where(AbyssalRules.IsSystem).Order().FirstOrDefault(id => !used.Contains(id));
+        int system = catalog
+            .Definitions.Systems.Keys.Where(id => AbyssalRules.IsSystem(id) && !ProvingRules.IsArenaSystem(id))
+            .Order()
+            .FirstOrDefault(id => !used.Contains(id));
         if (system == 0)
         {
             throw new InvalidDataException("No Abyssal pocket is currently available.");
@@ -177,6 +187,7 @@ internal sealed partial class AbyssalStore(
                     ExpiresAt = checked(Now + (mode == AbyssalMode.Cruiser ? AbyssalRules.Duration : AbyssalRules.TraceDuration)),
                     Status = (int)(mode == AbyssalMode.Cruiser ? AbyssalStatus.Active : AbyssalStatus.Deployed),
                     Seed = RandomNumberGenerator.GetInt32(int.MaxValue),
+                    ContentVersion = AbyssalRoomLayout.CurrentVersion,
                 }
             )
             .Entity;
@@ -294,7 +305,8 @@ internal sealed partial class AbyssalStore(
                     && n.RetiredAt == null
                 )
                 .Any();
-            AbyssalRules.RequireConduit(new(position.X, position.Y, position.Z), room, hostiles);
+            var layout = AbyssalEnvironmentStore.RoomLayout(run, room);
+            AbyssalRules.RequireConduit(new(position.X, position.Y, position.Z), layout.Conduit, hostiles);
             participant.OutsideSince = 0;
             if (room + 1 == AbyssalRules.RoomCount)
             {
@@ -395,6 +407,7 @@ internal sealed partial class AbyssalStore(
     private IReadOnlyList<StaticSpaceObject> RoomObjects(WorldAction world, SavedAbyssalRun run, int room)
     {
         int typeId = room == AbyssalRules.RoomCount - 1 ? AbyssalRules.OriginConduit : AbyssalRules.TransferConduit;
+        var layout = AbyssalEnvironmentStore.RoomLayout(run, room);
         var type = database.Catalog.Items[typeId];
         bool open = !world
             .Filter<WorldNpc>(n =>
@@ -414,7 +427,7 @@ internal sealed partial class AbyssalStore(
                 type.GroupId,
                 type.CategoryId,
                 1,
-                AbyssalRules.ConduitPosition(room),
+                layout.Conduit,
                 (float)(type.Radius ?? 0)
             )
             {
@@ -422,82 +435,111 @@ internal sealed partial class AbyssalStore(
                 Abyssal = new(run.Id, run.FilamentTypeId, (AbyssalMode)run.Mode, open, false),
             },
             .. AbyssalEnvironmentRules
-                .Layout(room, run.Seed)
+                .Layout(layout, run.Seed)
                 .Where(field => field.Slot is 0 or 3)
-                .Select(field =>
-                {
-                    var definition = database.Catalog.Items[field.TypeId];
-                    return new StaticSpaceObject(
-                        AbyssalEnvironmentRules.FieldId(run.Id, room, field.Slot),
-                        field.TypeId,
-                        definition.GroupId,
-                        definition.CategoryId,
-                        1,
-                        field.Position,
-                        (float)field.Range
-                    )
-                    {
-                        Solid = false,
-                        Abyssal = new(run.Id, run.FilamentTypeId, (AbyssalMode)run.Mode, false, false, true),
-                    };
-                }),
+                .Select(field => EnvironmentObject(field.Slot, field.TypeId, field.Position, (float)field.Range)),
+            .. layout.Scenery.Select((scenery, index) => EnvironmentObject(4 + index, scenery.TypeId, scenery.Position, 0)),
         ];
+
+        StaticSpaceObject EnvironmentObject(int slot, int id, SpacePosition position, float radius)
+        {
+            var definition = database.Catalog.Items[id];
+            return new(
+                AbyssalEnvironmentRules.FieldId(run.Id, room, slot),
+                definition.Id,
+                definition.GroupId,
+                definition.CategoryId,
+                1,
+                position,
+                radius > 0 ? radius : (float)(definition.Radius ?? 0)
+            )
+            {
+                Solid = false,
+                Abyssal = new(run.Id, run.FilamentTypeId, (AbyssalMode)run.Mode, false, false, true),
+            };
+        }
     }
 
     private static void Spawn(WorldAction world, CatalogDbContext catalog, SavedAbyssalRun run, long now)
     {
-        int typeId = ((run.Seed % 3 + run.Room) % 3) switch
+        var layout = AbyssalEnvironmentStore.RoomLayout(run, run.Room);
+        if (run.ContentVersion == 0)
         {
-            0 => Sparkneedle,
-            1 => Emberneedle,
-            _ => Strikeneedle,
-        };
-        int corporation = checked((int)catalog.Require(CatalogData.Client.Factions, (long)DroneFaction).CorporationID!.Value);
-        int count = AbyssalContent.HostileCount(run.Tier, run.Room, run.Seed);
-        for (int slot = 0; slot < count; slot++)
-        {
-            Add(run.Tier > 0 && slot == 0 ? AbyssalContent.Overmind(run.Tier) : typeId, slot, NpcRole.Pirate);
+            int typeId = ((run.Seed % 3 + run.Room) % 3) switch
+            {
+                0 => Sparkneedle,
+                1 => Emberneedle,
+                _ => Strikeneedle,
+            };
+            int count = AbyssalContent.HostileCount(run.Tier, run.Room, run.Seed);
+            for (int slot = 0; slot < count; slot++)
+            {
+                int type = run.Tier > 0 && slot == 0 ? AbyssalContent.Overmind(run.Tier) : typeId;
+                SpawnRoomNpc(world, catalog, run, now, type, slot, NpcRole.Pirate, layout.Hostile(slot));
+            }
         }
-        Add(
-            run.Mode == (int)AbyssalMode.Cruiser ? AbyssalRules.CacheType : AbyssalRules.CooperativeCacheType,
-            CacheSlot,
-            NpcRole.MissionStructure
+        else
+        {
+            var encounter = AbyssalEncounters.Read(run.Tier, (AbyssalWeather)run.Weather, run.Room, run.Seed);
+            for (int slot = 0; slot < encounter.Opponents.Count; slot++)
+            {
+                var enemy = encounter.Opponents[slot];
+                SpawnRoomNpc(world, catalog, run, now, enemy.TypeId, slot, NpcRole.Pirate, layout.Hostile(slot), enemy.FactionId);
+            }
+        }
+
+        int cacheType = run.Mode == (int)AbyssalMode.Cruiser ? AbyssalRules.CacheType : AbyssalRules.CooperativeCacheType;
+        SpawnRoomNpc(world, catalog, run, now, cacheType, CacheSlot, NpcRole.MissionStructure, layout.Cache);
+        if (run.ContentVersion > 0)
+        {
+            SpawnExtractionNodes(catalog, world, run, run.Room, now);
+        }
+        foreach (var field in AbyssalEnvironmentRules.Layout(layout, run.Seed).Where(field => field.Slot is 1 or 2))
+        {
+            SpawnRoomNpc(world, catalog, run, now, field.TypeId, CacheSlot - field.Slot, NpcRole.MissionStructure, field.Position);
+        }
+    }
+
+    private static void SpawnRoomNpc(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedAbyssalRun run,
+        long now,
+        int typeId,
+        int slot,
+        NpcRole role,
+        SpacePosition at,
+        int factionId = DroneFaction
+    )
+    {
+        int corporation = checked((int)catalog.Require(CatalogData.Client.Factions, (long)factionId).CorporationID!.Value);
+        var profile = s_npcProfiles.Read(catalog, typeId);
+        world.Add(
+            new WorldNpc
+            {
+                SystemId = run.SystemId,
+                TypeId = typeId,
+                Name = profile.Type.Name,
+                FactionId = factionId,
+                CorporationId = corporation,
+                Role = role,
+                AnchorKind = NpcAnchorKind.Abyssal,
+                EncounterId = run.Id,
+                SpawnSlot = run.Room * AbyssalRules.ObjectsPerRun + slot,
+                AcquisitionRange = AcquisitionRange,
+                X = at.X,
+                Y = at.Y,
+                Z = at.Z,
+                HomeX = at.X,
+                HomeY = at.Y,
+                HomeZ = at.Z,
+                ShieldCharge = ShipHealth
+                    .DefenseFrom(AbyssalEnvironmentRules.Apply(profile.Attributes, AbyssalEnvironmentStore.At(run, at)))
+                    .Shield,
+                UpdatedAt = now,
+                MotionAt = now,
+            }
         );
-        foreach (var field in AbyssalEnvironmentRules.Layout(run.Room, run.Seed).Where(field => field.Slot is 1 or 2))
-        {
-            Add(field.TypeId, CacheSlot - field.Slot, NpcRole.MissionStructure, field.Position);
-        }
-        void Add(int type, int slot, NpcRole role, SpacePosition? at = null)
-        {
-            var profile = new NpcProfileCatalog().Read(catalog, type);
-            var point = at ?? AbyssalRules.Center(run.Room) + new SpacePosition(30_000, slot * 100, 0);
-            world.Add(
-                new WorldNpc
-                {
-                    SystemId = run.SystemId,
-                    TypeId = type,
-                    Name = profile.Type.Name,
-                    FactionId = DroneFaction,
-                    CorporationId = corporation,
-                    Role = role,
-                    AnchorKind = NpcAnchorKind.Abyssal,
-                    EncounterId = run.Id,
-                    SpawnSlot = run.Room * AbyssalRules.ObjectsPerRun + slot,
-                    AcquisitionRange = AcquisitionRange,
-                    X = point.X,
-                    Y = point.Y,
-                    Z = point.Z,
-                    HomeX = point.X,
-                    HomeY = point.Y,
-                    HomeZ = point.Z,
-                    ShieldCharge = ShipHealth
-                        .DefenseFrom(AbyssalEnvironmentRules.Apply(profile.Attributes, AbyssalEnvironmentStore.At(run, point)))
-                        .Shield,
-                    UpdatedAt = now,
-                    MotionAt = now,
-                }
-            );
-        }
     }
 
     private static void Retire(WorldAction world, SavedAbyssalRun run, long now, int? room = null)

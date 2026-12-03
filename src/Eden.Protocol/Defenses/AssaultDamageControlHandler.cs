@@ -18,6 +18,7 @@ internal sealed class AssaultDamageControlHandler(TimeProvider clock, IPilotAssa
 {
     internal const string EffectName = "moduleBonusAssaultDamageControl";
     internal const string BreachControlEffect = "moduleBonusBreacherPodDamageControl";
+    internal const string EnergizerEffect = "emergencyHullEnergizer";
     internal const string Graphic = "effects.Invulnerability";
 
     private sealed record Cycle(long PilotId, long ShipId, AssaultDamageControl Module, AssaultDamageControlSchedule Schedule);
@@ -32,7 +33,7 @@ internal sealed class AssaultDamageControlHandler(TimeProvider clock, IPilotAssa
             cycle.PilotId,
             cycle.ShipId,
             null,
-            cycle.Module.TypeId == BreacherRules.CounterType ? DogmaEffect.BreachControl : DogmaEffect.AssaultDamageControl,
+            cycle.Module.Effect,
             cycle.Schedule.StartedAt,
             cycle.Module.DurationMilliseconds,
             0
@@ -40,7 +41,7 @@ internal sealed class AssaultDamageControlHandler(TimeProvider clock, IPilotAssa
 
     public void CancelModule(PilotCallContext context, long module)
     {
-        if (_cycles.TryGetValue(module, out var cycle) && cycle.Module.TypeId != BreacherRules.CounterType)
+        if (_cycles.TryGetValue(module, out var cycle) && cycle.Module.Effect == DogmaEffect.AssaultDamageControl)
         {
             Stop(context, cycle);
         }
@@ -56,11 +57,16 @@ internal sealed class AssaultDamageControlHandler(TimeProvider clock, IPilotAssa
         PilotCallContext context,
         Cycle cycle,
         IReadOnlyDictionary<DogmaAttributeId, double> values,
-        double? capacitor = null
+        double? capacitor = null,
+        double burnoutDamage = 0
     )
     {
         List<ModuleAttributeChange> changes = [];
-        foreach (var binding in AssaultDamageControlRules.Resistances)
+        var resistances =
+            cycle.Module.Effect == DogmaEffect.EmergencyHullEnergizer
+                ? AssaultDamageControlRules.HullResistances
+                : AssaultDamageControlRules.Resistances;
+        foreach (var binding in resistances)
         {
             if (values.TryGetValue(binding.ShipAttribute, out double resonance))
             {
@@ -80,6 +86,10 @@ internal sealed class AssaultDamageControlHandler(TimeProvider clock, IPilotAssa
                 cycle.Schedule.ReadyAt
             )
         );
+        if (burnoutDamage > 0)
+        {
+            changes.Add(new(cycle.PilotId, new DogmaItemKey.Item(cycle.Module.ItemId), DogmaAttributeId.Damage, Now(), burnoutDamage));
+        }
         context.Notifications.Add(new ModuleAttributesChanged(changes));
     }
 
@@ -108,7 +118,7 @@ internal sealed class AssaultDamageControlHandler(TimeProvider clock, IPilotAssa
             if (
                 cycle.ShipId != context.Pilot.ShipId
                 || !context.Flight.CanUseSelfModules
-                || context.Flight.InWarp
+                || context.Flight.InWarp && cycle.Module.Effect != DogmaEffect.EmergencyHullEnergizer
                 || !cycle.Schedule.Active(Now())
                 || !controls.Active(cycle.PilotId, cycle.ShipId, cycle.Module.ItemId, Now())
             )
@@ -128,10 +138,19 @@ internal sealed class AssaultDamageControlHandler(TimeProvider clock, IPilotAssa
 
     public PilotCallResult Call(PilotCallContext context, string service, string method, object?[] args)
     {
+        var effect =
+            args.Length < 2
+                ? null
+                : BlueMarshal.Text(args[1]) switch
+                {
+                    EffectName => DogmaEffect.AssaultDamageControl,
+                    BreachControlEffect => DogmaEffect.BreachControl,
+                    EnergizerEffect => DogmaEffect.EmergencyHullEnergizer,
+                    _ => (DogmaEffect?)null,
+                };
         if (
             service != "dogmaIM"
-            || args.Length < 2
-            || BlueMarshal.Text(args[1]) is not (EffectName or BreachControlEffect)
+            || effect is null
             || (method, args) is not ("Activate", [long, _, _, long]) and not ("Deactivate", [long, _])
         )
         {
@@ -154,23 +173,18 @@ internal sealed class AssaultDamageControlHandler(TimeProvider clock, IPilotAssa
                 || (long)args[3]! is < 0 or > int.MaxValue
             )
             {
-                return new PilotCallResult.Failure("Activate an assault damage control on your own eligible ship outside warp.");
+                return new PilotCallResult.Failure("Activate a damage control on your own eligible ship outside warp.");
             }
             if (_cycles.ContainsKey(module))
             {
                 return PilotCallResult.None;
             }
-            var result = controls.Activate(
-                context.Pilot.PilotId,
-                module,
-                Now(),
-                BlueMarshal.Text(args[1]) == BreachControlEffect ? DogmaEffect.BreachControl : DogmaEffect.AssaultDamageControl
-            );
+            var result = controls.Activate(context.Pilot.PilotId, module, Now(), effect);
             Cycle cycle = new(context.Pilot.PilotId, context.Pilot.ShipId, result.Module, result.Schedule);
             _cycles[module] = cycle;
             Notify(context, cycle, true);
             context.Flight.SetAssaultDamageControlEffect(Contact(cycle), true);
-            Attributes(context, cycle, result.ShipAttributes, result.Capacitor);
+            Attributes(context, cycle, result.ShipAttributes, result.Capacitor, result.BurnoutDamage);
             return PilotCallResult.None;
         }
         catch (Exception error) when (error is InvalidDataException or OverflowException)

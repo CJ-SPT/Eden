@@ -17,6 +17,34 @@ namespace Eden.Protocol.Tests.Structures;
 public sealed class StructureBattleTests
 {
     [Fact]
+    public void FreshDeploymentExposesHullAndDamagePausesAnchoringAtTheSavedDeadline()
+    {
+        using Fixture fixture = new(liveWorld: true);
+        var deployed = fixture.Deploy();
+        long initialEnd = fixture.Clock.Now + StructureRules.InitialAnchorRepairDuration;
+        Assert.Equal(StructureState.AnchorVulnerable, deployed.State);
+        Assert.Equal(initialEnd, deployed.TimerEnd);
+        Assert.Equal(0, deployed.Battle!.Health.Shield);
+        Assert.Equal(0, deployed.Battle.Health.Armor);
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(StructureRules.InitialAnchorRepairDuration - 1));
+
+        var damaged = Damage(fixture, deployed.Id, new(1000, 0, 0, 0)).Battle;
+        long repairEnd = initialEnd + StructureCombatRules.DamageWindow;
+        Assert.Equal(repairEnd, damaged.RepairAt);
+        Assert.True(damaged.Health.Structure < deployed.Battle.Health.Structure);
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        Assert.Equal(StructureState.AnchorVulnerable, fixture.Structures.Read(fixture.PilotId, deployed.Id)!.State);
+
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(StructureCombatRules.DamageWindow));
+        Assert.Throws<InvalidDataException>(() => Damage(fixture, deployed.Id, new(1000, 0, 0, 0)));
+        var anchoring = fixture.Structures.Read(fixture.PilotId, deployed.Id)!;
+        Assert.Equal(StructureState.Anchoring, anchoring.State);
+        Assert.Equal(repairEnd, anchoring.StateStartedAt);
+        Assert.Equal(repairEnd + StructureRules.AnchoringDuration, anchoring.TimerEnd);
+        Assert.Equal(deployed.Battle.Health.Structure, anchoring.Battle!.Health.Structure);
+    }
+
+    [Fact]
     public async Task ResidentDamageRollsBackAndCheckpointReopenRetainsTheSharedCapAndRepairDeadline()
     {
         using Fixture f = new(liveWorld: true);

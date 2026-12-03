@@ -11,11 +11,13 @@ using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Exploration;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.Persistence;
 using Eden.World.Ammunition;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
@@ -267,7 +269,6 @@ public sealed partial class ProbeScanningTests
         var site = Assert.Single(sites.Signatures(system, f.Clock.Now));
         var placements = Formation(probes, site.Position);
         var scan = scanning.Begin(f.PilotId, placements, f.Clock.Now);
-        var deployed = scanning.List(f.PilotId, system, f.Clock.Now);
         f.Db.Store.SetPosition(f.ShipId, null);
         f.Clock.Milliseconds += (scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
         Assert.Throws<InvalidDataException>(() => scanning.Launch(f.PilotId, module, 1, f.Clock.Now));
@@ -276,7 +277,7 @@ public sealed partial class ProbeScanningTests
         Assert.Throws<InvalidDataException>(() => scanning.Begin(f.PilotId, placements, f.Clock.Now));
         Assert.Empty(scanning.Complete(f.PilotId, scan, f.Clock.Now).Signatures);
         Assert.False(scanning.Resolved(f.PilotId, site.Id, system, f.Clock.Now));
-        Assert.Equal(deployed, scanning.List(f.PilotId, system, f.Clock.Now));
+        Assert.Equal(scan.Probes.Select(probe => probe with { Transit = null }), scanning.List(f.PilotId, system, f.Clock.Now));
         using WorldDbContext world = new(f.Db.Path);
         Assert.Empty(world.Set<OwnedItem>().Where(i => i.TypeId == 30013));
         Assert.Empty(world.Set<SavedProbeScan>());
@@ -288,7 +289,7 @@ public sealed partial class ProbeScanningTests
         using var f = Prepare();
         using CatalogDbContext catalog = new(f.CatalogPath);
         var launchers = catalog.Set<Eden.Data.Catalog.ItemType>().Where(t => t.GroupId == ProbeScanRules.LauncherGroup).ToArray();
-        Assert.Equal(7, launchers.Length);
+        Assert.Equal(8, launchers.Length);
         foreach (var type in launchers)
         {
             Assert.True(ProbeCatalog.Launcher(catalog, type.Id, type.GroupId), type.Name);
@@ -297,6 +298,26 @@ public sealed partial class ProbeScanningTests
         var probes = catalog.Set<Eden.Data.Catalog.ItemType>().Where(t => t.GroupId == ProbeScanRules.ProbeGroup).ToArray();
         Assert.Equal(6, probes.Length);
         Assert.All(probes, p => Assert.True(ProbeCatalog.Probe(catalog, p.Id, p.GroupId), p.Name));
+    }
+
+    [Fact]
+    public void ZephyrFitsItsDedicatedLauncherAndDeploysCoreProbes()
+    {
+        using var f = Prepare();
+        int hull = (int)TechOneHullType.Zephyr;
+        int launcher = ProbeScanRules.PrototypeIrisLauncher;
+        PassiveCatalogFixture.LoadSmallHull(f.CatalogPath, hull);
+        Assert.Throws<InvalidDataException>(() => f.Fit(launcher));
+        long ship = SmallHullTests.Board(f, hull);
+        long module = Load(f, launcher);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var scanning = f.Db.Services.GetRequiredService<IPilotProbeScanning>();
+        var launch = scanning.Launch(f.PilotId, module, ProbeScanRules.MaximumProbes, f.Clock.Now);
+        Assert.Equal(ship, f.ShipId);
+        Assert.Equal(0, launch.Magazine.Quantity);
+        Assert.Equal(ProbeScanRules.MaximumProbes, launch.Probes.Count);
+        Assert.All(launch.Probes, probe => Assert.Equal(30013, probe.TypeId));
+        Assert.Equal(launch.Probes, scanning.List(f.PilotId, CombatAnomalyRules.SystemId, f.Clock.Now));
     }
 
     [Fact]
@@ -411,6 +432,20 @@ public sealed partial class ProbeScanningTests
             );
         var decoded = Assert.IsType<object[]>(BlueMarshal.Decode(BlueMarshal.Encode(new object[] { request })));
         Assert.IsType<PilotCallResult.Success>(handler.Call(context, "@systemScan", "RequestScans", decoded));
+        var pending = Assert.IsType<ProbeScan>(scanning.Pending(f.PilotId));
+        var warps = context.Notifications.OfType<ScanProbeWarpStarted>().ToArray();
+        Assert.Equal(probes.Count, warps.Length);
+        Assert.Empty(context.Notifications.OfType<SystemScanStarted>());
+        var transit = warps[0].Transit;
+        Assert.Equal(probes[0].Position, transit.Origin);
+        Assert.Equal(transit.Origin, scanning.List(f.PilotId, pilot.SystemId, f.Clock.Now)[0].Position);
+        long halfway = transit.DepartsAt + (transit.ArrivesAt - transit.DepartsAt) / 2;
+        Assert.Equal(transit.PositionAt(halfway), scanning.List(f.PilotId, pilot.SystemId, halfway)[0].Position);
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(pending.StartedAt - f.Clock.Now - 1));
+        handler.Advance(context);
+        Assert.Empty(context.Notifications.OfType<SystemScanStarted>());
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        handler.Advance(context);
         var started = Assert.Single(context.Notifications.OfType<SystemScanStarted>());
         Assert.Equal(3, started.Arguments.Length);
         handler.Advance(context);
@@ -439,7 +474,7 @@ public sealed partial class ProbeScanningTests
         var site = Assert.Single(sites.Signatures(CombatAnomalyRules.SystemId, f.Clock.Now));
         var first = scanning.Begin(f.PilotId, Formation(launch.Probes, site.Position), f.Clock.Now);
         Assert.Equal(9500, (first.ReadyAt - first.StartedAt) / (double)TimeSpan.TicksPerMillisecond, 8);
-        f.Clock.Milliseconds += 9500;
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(first.ReadyAt - f.Clock.Now));
         scanning.Complete(f.PilotId, first, f.Clock.Now);
         f.Train(ProbeScanRules.AstrometricsSkill, 5);
         f.Train(25739, 5);
@@ -585,10 +620,12 @@ public sealed partial class ProbeScanningTests
         using var snapshot = Assert.IsType<WorldSnapshot>(live.CaptureSnapshot());
         f.Clock.Milliseconds += (scan.ReadyAt - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
         Assert.Single(scanning.Complete(f.PilotId, scan, f.Clock.Now).Signatures);
-        scanning.Recover(f.PilotId, probes.Select(p => p.Id).ToArray(), f.Clock.Now);
+        var recovery = scanning.Recover(f.PilotId, probes.Select(p => p.Id).ToArray(), f.Clock.Now);
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(recovery.Returning.Max(p => p.Transit!.ArrivesAt) - f.Clock.Now));
+        scanning.SettleDue(f.PilotId, site.SystemId, f.Clock.Now);
         snapshot.Project();
         using WorldDbContext captured = new(snapshot.Database);
-        Assert.Equal(8, captured.Set<SavedScanProbe>().Count());
+        Assert.Equal(8, captured.Set<SavedScanProbe>().Count(probe => probe.TransitJson != null && probe.ReturnAt == null));
         Assert.Equal(scan.ReadyAt, captured.Set<SavedProbeScan>().Single().ReadyAt);
         Assert.Empty(captured.Set<SavedResolvedSignature>());
         using var metrics = SessionPerformance.Begin("resident probe state", _ => { }, force: true)!;
@@ -597,6 +634,80 @@ public sealed partial class ProbeScanningTests
         Assert.True(scanning.Resolved(f.PilotId, site.Id, site.SystemId, f.Clock.Now));
         Assert.Equal(0, metrics.Commands);
         Assert.Equal(0, metrics.Connections);
+    }
+
+    [Fact]
+    public void DetachedCheckpointBindsLargePendingScanPayloadsDirectly()
+    {
+        using TestWorld db = new();
+        const long newPilot = 90000001;
+        const long updatedPilot = 90000002;
+        const long removedPilot = 90000003;
+        using (WorldDbContext saved = new(db.Path))
+        {
+            saved.Add(
+                new SavedProbeScan
+                {
+                    PilotId = updatedPilot,
+                    StartedAt = 1,
+                    ReadyAt = 2,
+                    ScanJson = "{}",
+                }
+            );
+            saved.Add(
+                new SavedProbeScan
+                {
+                    PilotId = removedPilot,
+                    StartedAt = 1,
+                    ReadyAt = 2,
+                    ScanJson = "{}",
+                }
+            );
+            saved.SaveChanges();
+        }
+
+        const string result = """{"Site":{"TargetId":"Scène d'hiver \"雪\" \\"},"Certainty":0.7,"Position":{"X":1,"Y":2,"Z":3}}""";
+        string results = string.Join(',', Enumerable.Repeat(result, 2048));
+        string insertedJson = $$"""{"Results":[{{results}}]}""";
+        string updatedJson = $$"""{"Results":[{{results}}],"CombatPlacements":[]}""";
+        using LiveWorld live = new(new(db.Path), new TestClock(), _ => { });
+        using (var action = live.Economy.Begin(TransactionParticipants.None))
+        {
+            var scans = action.Set<SavedProbeScan>();
+            action.Add(
+                new SavedProbeScan
+                {
+                    PilotId = newPilot,
+                    StartedAt = 10,
+                    ReadyAt = 20,
+                    ScanJson = insertedJson,
+                }
+            );
+            var updated = scans.Find(updatedPilot)!;
+            updated.StartedAt = 30;
+            updated.ReadyAt = 40;
+            updated.ScanJson = updatedJson;
+            action.Remove(scans.Find(removedPilot)!);
+            action.Commit();
+        }
+
+        using var snapshot = Assert.IsType<WorldSnapshot>(live.CaptureSnapshot());
+        List<string> commands = [];
+        using (SessionPerformance.Begin("probe scan checkpoint", _ => { }, force: true, command: commands.Add))
+        {
+            snapshot.Project();
+        }
+        var upserts = commands.Where(sql => sql.Contains("INSERT INTO WorldProbeScan", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(upserts);
+        Assert.All(upserts, sql => Assert.DoesNotContain("json_each", sql, StringComparison.OrdinalIgnoreCase));
+
+        using WorldDbContext captured = new(snapshot.Database);
+        var savedScans = captured.Set<SavedProbeScan>().OrderBy(row => row.PilotId).ToArray();
+        Assert.Collection(
+            savedScans,
+            row => Assert.Equal((newPilot, 10L, 20L, insertedJson), (row.PilotId, row.StartedAt, row.ReadyAt, row.ScanJson)),
+            row => Assert.Equal((updatedPilot, 30L, 40L, updatedJson), (row.PilotId, row.StartedAt, row.ReadyAt, row.ScanJson))
+        );
     }
 
     [Fact]

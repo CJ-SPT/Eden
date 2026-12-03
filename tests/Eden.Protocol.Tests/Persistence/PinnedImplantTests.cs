@@ -22,7 +22,6 @@ public sealed class PinnedImplantTests
 {
     private const long PilotAccount = 1000001;
     private const int Cybernetics = 3411;
-    private const int CosmeticAuroralImplant = 33329;
     private const int CyberneticSourceSubprocessor = 33807;
     private const int HighGradeAmuletAlpha = 20499;
     private const int HighGradeAmuletOmega = 20509;
@@ -68,10 +67,14 @@ public sealed class PinnedImplantTests
         foreach (var type in implants)
         {
             var source = catalog.Require(CatalogData.Client.Types, (long)type.Id);
-            if (source.Published != 1 || type.Id == CosmeticAuroralImplant)
+            if (type.Id == ImplantRules.AuroralType)
+            {
+                continue;
+            }
+            if (source.Published != 1)
             {
                 Assert.Throws<InvalidDataException>(() => PilotImplantStore.Profile(catalog, type.Id, type.GroupId, type.CategoryId));
-                unpublished += source.Published == 1 ? 0 : 1;
+                unpublished++;
                 continue;
             }
             var error = Record.Exception(() =>
@@ -84,7 +87,7 @@ public sealed class PinnedImplantTests
         }
         Assert.Equal(837, admitted);
         Assert.Equal(9, unpublished);
-        Assert.Contains(implants, type => type.Id == CosmeticAuroralImplant);
+        Assert.Contains(implants, type => type.Id == ImplantRules.AuroralType);
     }
 
     [Fact]

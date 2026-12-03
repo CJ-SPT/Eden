@@ -50,13 +50,13 @@ internal sealed partial class PilotCapitalTravelStore
         PilotSkillReader.CheckRequirements(action, catalog, pilotId, item.TypeId);
         NaniteRepairPersistence.RequireAvailable(action, catalog, moduleId, now);
         RequireLiving(action, pilot, PilotFittingStore.ShipAttributes(action, catalog, pilot), now);
-        long end = checked(now + CapitalModeRules.DurationMilliseconds(effect) * TimeSpan.TicksPerMillisecond);
+        long end = checked(now + CapitalModeRules.DurationMilliseconds(item.TypeId) * TimeSpan.TicksPerMillisecond);
         IReadOnlyList<InventoryChange> changes = [];
         if (effect == DogmaEffect.Bastion)
         {
             BeginBastion(action, catalog, pilot, shipId, now, end);
         }
-        else
+        else if (effect != DogmaEffect.CloneRespawnBay)
         {
             changes = SpendModeFuel(action, catalog, pilot, shipId, item.TypeId, effect);
         }
@@ -111,11 +111,14 @@ internal sealed partial class PilotCapitalTravelStore
         double required =
             attributes[DogmaAttributeId.ConsumptionQuantity] - PilotSkillReader.OperationalLevel(world, catalog, pilot.Id, skill) * bonus;
         int fuelType = checked((int)attributes[DogmaAttributeId.ConsumptionType]);
-        bool industrial = effect == DogmaEffect.CapitalIndustrialCore;
+        bool industrial = CapitalModeRules.IsIndustrialCore(effect);
         if (industrial)
         {
-            double role = catalog.FittingAttributes(pilot.ActiveShip.TypeId).GetValueOrDefault(DogmaAttributeId.IndustrialCoreFuelPercent);
-            int level = PilotSkillReader.OperationalLevel(world, catalog, pilot.Id, CapitalModeRules.CapitalIndustrialShips);
+            bool compact = effect == DogmaEffect.CompactIndustrialCore;
+            var fuelPercent = compact ? DogmaAttributeId.CompactIndustrialCoreFuelPercent : DogmaAttributeId.IndustrialCoreFuelPercent;
+            int hullSkill = compact ? CapitalModeRules.IndustrialCommandShips : CapitalModeRules.CapitalIndustrialShips;
+            double role = catalog.FittingAttributes(pilot.ActiveShip.TypeId).GetValueOrDefault(fuelPercent);
+            int level = PilotSkillReader.OperationalLevel(world, catalog, pilot.Id, hullSkill);
             required *= 1 + role * level / 100;
         }
         int quantity = checked((int)Math.Round(required, MidpointRounding.AwayFromZero));
@@ -125,9 +128,66 @@ internal sealed partial class PilotCapitalTravelStore
         return SpendFuel(world, catalog, stacks, quantity);
     }
 
-    public CapitalModeCycle? Mode(long shipId) => LiveWorld.Find(database.Path)?.Economy.Inspect(world => ActiveMode(world, shipId, Now));
+    public CapitalModeCycle? Mode(long shipId) =>
+        LiveWorld
+            .Find(database.Path)
+            ?.Economy.Inspect(world =>
+            {
+                long now = Now;
+                return ActiveMode(world, shipId, now) ?? ActiveRecloner(world, shipId, now);
+            });
 
-    internal static CapitalModeCycle? ActiveMode(WorldAction world, long shipId, long now)
+    public IReadOnlyList<FleetRecloner> FleetRecloners(long pilotId)
+    {
+        if (LiveWorld.Find(database.Path) is not { Economy: var economy } || fleets.Identity(pilotId) is not { FleetId: var fleet })
+        {
+            return [];
+        }
+        var members = fleets
+            .Fleetmates(pilotId)
+            .Select(member => (member.Id, member.ShipId))
+            .Append((Id: pilotId, ShipId: 0L))
+            .OrderBy(member => member.Id);
+        long now = Now;
+        return economy.Inspect(world =>
+        {
+            using CatalogDbContext catalog = new(database.CatalogPath);
+            List<FleetRecloner> points = [];
+            foreach (var member in members)
+            {
+                long ship = member.Id == pilotId ? world.Pilots.Find(pilotId)?.ActiveShipId ?? 0 : member.ShipId;
+                if (
+                    ActiveRecloner(world, ship, now) is not { PilotId: var owner }
+                    || owner != member.Id
+                    || world.Pilots.Find(member.Id) is not { } pilot
+                    || pilot.ActiveShipId != ship
+                    || pilot.ActiveShip.Position is null
+                    || fleets.Identity(member.Id)?.FleetId != fleet
+                )
+                {
+                    continue;
+                }
+                points.Add(new(member.Id, CrimewatchPersistence.System(catalog, pilot.ActiveShip)));
+            }
+            return points.ToArray();
+        });
+    }
+
+    internal static CapitalModeCycle? ActiveMode(WorldAction world, long shipId, long now) =>
+        ActiveMode(world, shipId, now, recloner: false);
+
+    internal static CapitalModeCycle? ActiveRecloner(WorldAction world, long shipId, long now) =>
+        ActiveMode(world, shipId, now, recloner: true);
+
+    internal static void RequireReclonerInactive(WorldAction world, long shipId, long now)
+    {
+        if (ActiveRecloner(world, shipId, now) is not null)
+        {
+            throw new InvalidDataException("Wait for the Tactical Capsuleer Recloner cycle to finish.");
+        }
+    }
+
+    private static CapitalModeCycle? ActiveMode(WorldAction world, long shipId, long now, bool recloner)
     {
         if (world is not EconomyTransaction transaction)
         {
@@ -143,9 +203,10 @@ internal sealed partial class PilotCapitalTravelStore
                 && item.LocationId == shipId
                 && InventoryDefinitions.IsHighSlot(item.FlagId)
                 && CapitalModeRules.Effect(item.TypeId) is { } effect
+                && (effect == DogmaEffect.CloneRespawnBay) == recloner
             )
             {
-                long start = active.ExpiresAt - CapitalModeRules.DurationMilliseconds(effect) * TimeSpan.TicksPerMillisecond;
+                long start = active.ExpiresAt - CapitalModeRules.DurationMilliseconds(item.TypeId) * TimeSpan.TicksPerMillisecond;
                 return new(item.OwnerId, shipId, item.Id, item.TypeId, effect, start, active.ExpiresAt);
             }
         }

@@ -5,7 +5,9 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
@@ -100,6 +102,7 @@ internal sealed partial class NpcEwarStore(WorldDatabase database, INpcEwarRoll 
         {
             int system = position.SystemId ?? catalog.RequireStation(pilot.ActiveShip.StationId).SolarSystemId;
             var target = new SpacePosition(position.X, position.Y, position.Z);
+            bool sleeperExemption = type.Id == (int)TechOneHullType.Zephyr && WormholeRules.IsWormholeSystem(system);
             IReadOnlyDictionary<DogmaAttributeId, double>? attributes = null;
             sources ??= Sources(world, catalog, shipId, now);
             foreach (var source in sources.OrderBy(s => s.Id))
@@ -108,6 +111,9 @@ internal sealed partial class NpcEwarStore(WorldDatabase database, INpcEwarRoll 
                     source.SystemId != system
                     || target.DistanceTo(source.Home) > source.Leash
                     || source.Position.DistanceTo(source.Home) > source.Leash
+                    || sleeperExemption
+                        && world.Set<WorldNpc>().Find(source.Id) is { } npc
+                        && SleeperRules.IsWormholeDrone(system, npc.FactionId, source.TypeId)
                 )
                 {
                     continue;

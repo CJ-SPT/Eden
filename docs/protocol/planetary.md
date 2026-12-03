@@ -1,5 +1,43 @@
 # Planetary industry
 
+- [Corporation customs offices, deployment and taxes](#corporation-customs-offices)
+- [Orbital combat, reinforcement and repair](planetary-customs-combat.md#pinned-combat-and-presentation)
+- [Native colony templates](planetary-templates.md#native-colony-templates)
+- [Shared resource depletion and recovery](planetary-resources.md#shared-depletion-and-recovery)
+
+## Corporation customs offices
+
+Corporations can launch a gantry for an eligible planet with a vacant orbit. A managing pilot needs Anchoring I and
+must launch from the active ship near the planet. The owning corporation anchors the gantry, fills its shared
+material bay and starts onlining. Anchoring takes 30 seconds and onlining takes 15 minutes. The upgrade consumes
+eight units each of Broadcast Node, Recursive Computing Module, Self-Harmonizing Power Core and Wetware Mainframe.
+The orbit reserves one slot throughout construction. Unanchoring and scooping can recover an empty gantry.
+
+The owner can set a reinforcement hour and seven tax rates for corporation, alliance and standing-based access.
+The office derives standing from the owning corporation's contacts for the visiting corporation or its alliance.
+It quotes the player's current rate, or Python `None` for denied access. Surface imports and exports require the
+quoted rate to still match the authoritative tariff at settlement. The owning corporation receives its share in
+the master wallet, while high-security transfers separately charge CONCORD at 10% less one percentage point per
+level of Customs Code Expertise. Imports charge half the export rate. Existing Interbus offices use the operator's
+configured NPC rate. Ship cargo remains compartmentalized by pilot, so an office owner cannot access visitors'
+stock. A nearby CEO or director can transfer an online office to another eligible corporation. Corporation closure
+removes its orbitals as part of the closure transaction.
+
+The build **3662168** record uses the original archive SHA-256 prefix `37fb2af4fa0ec5c8`. The native
+`eveMisc.LaunchFromShip` sends `ship.Drop(items, corporationID, ignoreWarning)` and reads the per-item list of
+launched IDs. `menusvc.AnchorOrbital` and `OrbitalMaterialUI.InitiateUpgrade` use the system-bound `posMgr`;
+the material window deposits using `MultiAdd` with specialized material bay flag **151**.
+`OrbitalConfigurationWindow` reads a six-field settings tuple with tax rates in a KeyVal and submits those
+fields together with the orbital ID. The ownership menu calls `beyonce.CmdTransferCorpAssetOwnership` with the
+office ID and both owners. Category, types, and orbital states follow the pinned catalog and client constants.
+
+The EVE.js comparison used `planetOrbitalRegistryBrokerService.js` (`9f587fc20393e568`),
+`planetOrbitalState.js` (`e14ab4eb7c5ec6f3`) and `posMgrService.js` (`53b9b6fdbfd2e2cb`). The
+native signatures, fixed IDs and visible states come from Eden's pinned build. Eden uses a vacant slot near the
+nearest valid planetary surface, with a maximum deployment altitude of 10,000 km. A vacated orbital stays open
+for player corporations. [CCP Customs Offices](https://support.eveonline.com/hc/en-us/articles/203269921-Customs-Offices) ·
+[EVE University POCO](https://wiki.eveuniversity.org/POCO)
+
 [Documentation index](../README.md) / [Protocol index](../protocol.md)
 
 ## QA planetary simulation verification
@@ -820,10 +858,11 @@ Existing Blue and Destiny codecs are reused; no serialization or movement algori
 
 Resource geography and extraction base yield are explicit **Eden simulation policy**: a reproducible real spherical
 harmonic field shared by scan bytes and authoritative yield, footprint scaling and symmetric head-overlap penalties.
-They are not Tranquility's proprietary distributions. Dynamic geological depletion/regeneration, security-dependent
-abundance, player-owned customs gantries, orbital combat/ownership/tax configuration, skyhooks and PI templates are
-outside this implementation. Offices are supplied on first colonization and remain NPC infrastructure. Native
-presentation, rendering and input remain unverified.
+This November 11 milestone used static resource geography and Interbus ownership. Subsequent updates add
+[shared resource depletion and recovery](planetary-resources.md#shared-depletion-and-recovery),
+[corporation customs offices](#corporation-customs-offices), and
+[native colony templates](planetary-templates.md#native-colony-templates). Skyhooks are covered by the
+[sovereignty protocol](sovereignty.md). Native presentation, rendering and input remain unverified.
 
 ### Automated validation
 

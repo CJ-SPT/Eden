@@ -1,15 +1,20 @@
 using Eden.Data.World.Economy;
 using Eden.Data.World.Industry;
+using Eden.Data.World.Market;
 using Eden.Gameplay.Industry;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Protocol.Industry;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
+using Eden.Protocol.Tests.Fixtures;
 using Eden.Protocol.Tests.Industry;
 using Eden.Server;
 using Eden.World.Catalog;
+using Eden.World.Economy;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Maps;
@@ -18,6 +23,132 @@ public sealed class IndustryMapTests
 {
     private const string Starts = "GetIndustryJobsOverLast24Hours";
     private const string Costs = "GetIndustryCostModifier";
+
+    [Fact]
+    public async Task ActivityCostsShareCommittedWorkWithNativeQuotesAndExpireAfterRestart()
+    {
+        using IndustryTests.Fixture fixture = new();
+        var pilot = fixture.Pilot;
+        WorldDatabase database = new(fixture.Db.Path);
+        const long otherStation = 60003761;
+        const int otherSystem = 30000144;
+        using (CatalogDbContext catalog = new(database.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT INTO Station(Id,TypeId,OwnerId,SolarSystemId,OperationId,OrbitId,X,Y,Z)
+                VALUES (60003761,52678,1000035,30000144,14,40009087,1,2,3)
+                """
+            );
+            TestCatalog.SetSystemSecurity(catalog, pilot.SystemId, 0.9);
+        }
+        using (WorldDbContext saved = new(database.Path))
+        {
+            saved.Set<SavedEconomicPolicy>().Single().ChargeServiceCosts = true;
+            saved.Add(new SavedAdjustedPrice { TypeId = 34, PriceIsk = 100 });
+            saved.Add(new SavedAdjustedPrice { TypeId = 35, PriceIsk = 100 });
+            var wallet = saved.Set<PilotWallet>().Find(pilot.PilotId) ?? saved.Add(new PilotWallet { PilotId = pilot.PilotId }).Entity;
+            wallet.Cents = 1_000_000;
+            saved.SaveChanges();
+        }
+        using (var services = ServerServices.Build(database, fixture.Clock, liveWorld: true))
+        {
+            using var scope = services.CreateScope();
+            var live = services.GetRequiredService<LiveWorld>();
+            var map = services.GetRequiredService<IIndustryMap>();
+            var handler = scope.ServiceProvider.GetRequiredService<IndustryHandler>();
+            var store = services.GetRequiredService<Eden.World.Docking.SqliteWorld>();
+            using PilotCallContext context = new(
+                1000001,
+                pilot.Account,
+                [pilot],
+                p => new(store, p, fixture.Clock, new(), []),
+                42,
+                SignedSettings.Empty
+            );
+            context.Select(pilot);
+            Assert.Equal(.01d, NativeIndex(IndustryActivity.Manufacturing));
+            long revision = fixture.Store.FacilityRevision();
+            using (var aborted = live.Economy.Begin())
+            {
+                AddJob(aborted, pilot.PilotId, IndustryActivity.Manufacturing, pilot.StationId, fixture.Clock.Now, 100);
+            }
+            Assert.Equal(revision, fixture.Store.FacilityRevision());
+            using (var install = live.Economy.Begin())
+            {
+                AddJob(install, pilot.PilotId, IndustryActivity.Manufacturing, pilot.StationId, fixture.Clock.Now, 100);
+                AddJob(install, pilot.PilotId, IndustryActivity.Manufacturing, otherStation, fixture.Clock.Now, 300);
+                AddJob(install, pilot.PilotId, IndustryActivity.Copying, otherStation, fixture.Clock.Now, 100);
+                install.Commit();
+            }
+            Assert.Equal(0.5d, NativeIndex(IndustryActivity.Manufacturing));
+            Assert.Equal(0.01d, NativeIndex(IndustryActivity.Copying));
+            Assert.Equal(1m, Rate(map, IndustryActivity.Copying, otherSystem));
+            handler.Advance(context);
+            Assert.Empty(Assert.Single(context.Notifications.OfType<IndustrySystemActivityUpdated>()).Arguments);
+            handler.Advance(context);
+            Assert.Single(context.Notifications.OfType<IndustrySystemActivityUpdated>());
+
+            var request = fixture.Request();
+            var charge = live.Economy.Inspect(world =>
+                EconomicStore.Manufacturing(world, pilot.PilotId, pilot.SystemId, request.QuotedMaterials, fixture.Clock.Now)
+            );
+            // Index component is 0.5 times the full material value, plus the pilot's Alpha adjustment when applicable.
+            Assert.Contains(charge.CostCents, new[] { 240_000L, 241_200L });
+            using (var metrics = SessionPerformance.Begin("warm industry cost index", _ => { }, force: true)!)
+            {
+                var indices = map.CostModifiers(IndustryActivity.Manufacturing);
+                Assert.Same(indices, map.CostModifiers(IndustryActivity.Manufacturing));
+                Assert.Equal(0, metrics.Commands);
+                Assert.Equal(0, metrics.Connections);
+                Assert.Equal(0, metrics.FittingCalculations);
+            }
+            var installed = fixture.Store.Install(pilot.PilotId, request with { QuotedCharge = charge });
+            Assert.Equal(charge.TotalCents, installed.Job.CostCents);
+            Assert.Equal(1_000_000L - charge.TotalCents, installed.BalanceCents);
+            await live.FlushAsync();
+
+            double NativeIndex(IndustryActivity activity)
+            {
+                var result = Assert.IsType<PilotCallResult.Success>(
+                    handler.Call(context, "facilityManager", "GetFacility", [(long)pilot.StationId])
+                );
+                var wire = BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(result.Reply)));
+                var global = BlueRead.Fields(wire["globalModifiers"]);
+                return Assert.IsType<double>(Assert.IsType<Dictionary<long, object?>>(global["system"])[(long)activity]);
+            }
+        }
+
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromDays(28) - TimeSpan.FromMilliseconds(1));
+        using var reopened = ServerServices.Build(database, fixture.Clock, liveWorld: true);
+        var restored = reopened.GetRequiredService<IIndustryMap>();
+        Assert.Equal((decimal)Math.Sqrt(388d / 688), Rate(restored, IndustryActivity.Manufacturing, pilot.SystemId));
+        Assert.Empty(restored.JobsStarted(null));
+        long beforeExpiry = fixture.Store.FacilityRevision();
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromMilliseconds(1));
+        Assert.NotEqual(beforeExpiry, fixture.Store.FacilityRevision());
+        Assert.Equal(.01m, Rate(restored, IndustryActivity.Manufacturing, pilot.SystemId));
+        Assert.Equal(.01m, Rate(restored, IndustryActivity.Copying, otherSystem));
+    }
+
+    private static decimal Rate(IIndustryMap map, IndustryActivity activity, int system) =>
+        map.CostModifiers(activity).Single(row => row.SystemId == system).Index;
+
+    private static void AddJob(WorldAction world, long pilot, IndustryActivity activity, long facility, long start, long duration = 1) =>
+        world.Add(
+            new IndustryJob
+            {
+                PilotId = pilot,
+                Activity = activity,
+                StationId = facility,
+                Runs = 1,
+                OutputQuantity = 1,
+                StartTime = start,
+                EndTime = start + duration * TimeSpan.TicksPerSecond,
+                DurationSeconds = duration,
+                Status = IndustryJobStatus.Delivered,
+            }
+        );
 
     [Fact]
     public async Task InstalledJobCountsOnceAfterCommitAndSurvivesCancellationAndRestartUntilExpiry()
@@ -101,13 +232,13 @@ public sealed class IndustryMapTests
                 int count = (int)activity;
                 for (int i = 0; i < count; i++)
                 {
-                    AddJob(install, activity, pilot.StationId, fixture.Clock.Now);
+                    AddJob(install, pilot.PilotId, activity, pilot.StationId, fixture.Clock.Now);
                 }
             }
             // One expired start, one future start, and one job without a known-space facility.
-            AddJob(install, IndustryActivity.Copying, pilot.StationId, fixture.Clock.Now - TimeSpan.TicksPerDay);
-            AddJob(install, IndustryActivity.Copying, pilot.StationId, fixture.Clock.Now + TimeSpan.TicksPerSecond);
-            AddJob(install, IndustryActivity.Copying, long.MaxValue, fixture.Clock.Now);
+            AddJob(install, pilot.PilotId, IndustryActivity.Copying, pilot.StationId, fixture.Clock.Now - TimeSpan.TicksPerDay);
+            AddJob(install, pilot.PilotId, IndustryActivity.Copying, pilot.StationId, fixture.Clock.Now + TimeSpan.TicksPerSecond);
+            AddJob(install, pilot.PilotId, IndustryActivity.Copying, long.MaxValue, fixture.Clock.Now);
             var policy = install.Set<SavedEconomicPolicy>().Single();
             policy.ChargeServiceCosts = true;
             policy.DefaultManufacturingIndex = (decimal)defaultIndex;
@@ -157,21 +288,5 @@ public sealed class IndustryMapTests
 
         void AssertJobs(List<object?> rows, int count) =>
             Assert.Equal(new object?[] { (long)pilot.SystemId, (long)count }, Assert.IsType<object?[]>(Assert.Single(rows)));
-
-        void AddJob(WorldAction world, IndustryActivity activity, long facility, long start) =>
-            world.Add(
-                new IndustryJob
-                {
-                    PilotId = pilot.PilotId,
-                    Activity = activity,
-                    StationId = facility,
-                    Runs = 1,
-                    OutputQuantity = 1,
-                    StartTime = start,
-                    EndTime = start + TimeSpan.TicksPerSecond,
-                    DurationSeconds = 1,
-                    Status = IndustryJobStatus.Delivered,
-                }
-            );
     }
 }

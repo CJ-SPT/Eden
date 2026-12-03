@@ -24,7 +24,7 @@ internal sealed partial class PilotMarketStore
         return !order.Bid || BuyReaches(catalog, order.Range, order.StationId, order.SystemId, incoming.StationId, incoming.SystemId);
     }
 
-    private static bool BuyReaches(CatalogDbContext catalog, int range, int buyStation, int buySystem, int sellStation, int sellSystem)
+    private static bool BuyReaches(CatalogDbContext catalog, int range, long buyStation, int buySystem, long sellStation, int sellSystem)
     {
         if (buyStation == sellStation || range == StandardMarketRules.RegionRange)
         {

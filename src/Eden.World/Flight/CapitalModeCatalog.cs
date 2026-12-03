@@ -15,7 +15,7 @@ internal static class CapitalModeCatalog
         CapitalModeRules.Effect(type) is { } effect
         && catalog.Read(CatalogData.Client.Types, (long)type)?.Published == 1
         && FittingCatalog.DefaultEffect(catalog, type) == effect
-        && catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.Duration) == CapitalModeRules.DurationMilliseconds(effect)
+        && catalog.FittingAttributes(type).GetValueOrDefault(DogmaAttributeId.Duration) == CapitalModeRules.DurationMilliseconds(type)
         && !Modifiers(catalog, type).IsDefaultOrEmpty;
 
     internal static ImmutableArray<PassiveModifier> Modifiers(CatalogDbContext catalog, int type) => catalog.Definition(s_modifiers, type);
@@ -40,6 +40,27 @@ internal static class CapitalModeCatalog
     {
         var effect = CapitalModeRules.Effect(type);
         var source = PassiveCatalog.Effects(catalog, type).SingleOrDefault(e => e.EffectID == (int?)effect);
+        if (effect == DogmaEffect.CloneRespawnBay)
+        {
+            var attributes = catalog.FittingAttributes(type);
+            return
+                source?.EffectCategory == (int)PassiveEffectPhase.Active
+                && attributes.GetValueOrDefault(DogmaAttributeId.SiegeWarpStatus) > 0
+                && attributes.GetValueOrDefault(DogmaAttributeId.DisallowDocking) > 0
+                ?
+                [
+                    new(
+                        ModifierDomain.Ship,
+                        ModifierSelector.Item,
+                        null,
+                        DogmaAttributeId.WarpScrambleStatus,
+                        DogmaAttributeId.SiegeWarpStatus,
+                        DogmaOperation.Add,
+                        PassiveEffectPhase.Active
+                    ),
+                ]
+                : [];
+        }
         if (source?.ModifierInfo is not { } modifiers || source.EffectCategory is not long phase)
         {
             return [];

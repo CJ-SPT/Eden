@@ -70,9 +70,14 @@ internal sealed partial class AgencyDirectory(WorldDatabase database) : IAgencyD
                 var profile = MiningSiteCatalog.Sites.FirstOrDefault(s =>
                     s.DungeonId == site.DungeonId && s.Family == MiningFamily.Ice && s.Systems!.Contains(site.SystemId)
                 );
-                if (profile is null || site.ExpiresAt <= now)
+                if (profile is null)
                 {
                     counts[site.SystemId] = 0;
+                    continue;
+                }
+                if (site.ExpiresAt <= now)
+                {
+                    counts[site.SystemId] = checked(site.ExpiresAt + MiningSiteRules.IceReplacementDelay) <= now ? 1 : 0;
                     continue;
                 }
                 CombatAnomaly contact = new(
@@ -115,7 +120,7 @@ internal sealed partial class AgencyDirectory(WorldDatabase database) : IAgencyD
         {
             systems.AddRange(
                 world
-                    .Filter<WorldCombatAnomaly>(s => s.IsSignature)
+                    .Filter<WorldCombatAnomaly>(s => s.IsSignature && s.Slot != SleeperRules.GuardedSiteSlot)
                     .AsEnumerable()
                     .GroupBy(s => (s.SystemId, s.Slot))
                     .Select(group => group.MaxBy(s => s.Id)!)

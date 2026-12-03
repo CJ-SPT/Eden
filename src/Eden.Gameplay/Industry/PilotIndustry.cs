@@ -1,6 +1,7 @@
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Economy;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Structures;
 
 namespace Eden.Gameplay.Industry;
 
@@ -52,11 +53,22 @@ public sealed record IndustryFacility(
     double Tax = 0,
     bool Manufacturing = true,
     bool Laboratory = false,
-    double TimeMultiplier = 1,
-    double MaterialMultiplier = 1,
-    IReadOnlyList<int>? ReactionProducts = null,
-    double ReactionTimeMultiplier = 1
-);
+    IReadOnlyList<int>? ReactionProducts = null
+)
+{
+    public IReadOnlyDictionary<IndustryActivity, double>? ActivityCostIndices { get; init; }
+    public IReadOnlyDictionary<StructureService, double>? ServiceAccess { get; init; }
+    public IReadOnlyList<IndustryFacilityModifier> Modifiers { get; init; } = [];
+
+    public double TimeMultiplier =>
+        IndustryFacilityRules.Multiplier(Modifiers, IndustryActivity.Manufacturing, IndustryModifierKind.Time, 0, 0);
+
+    public double MaterialMultiplier =>
+        IndustryFacilityRules.Multiplier(Modifiers, IndustryActivity.Manufacturing, IndustryModifierKind.Material, 0, 0);
+
+    public double ReactionTimeMultiplier =>
+        IndustryFacilityRules.Multiplier(Modifiers, IndustryActivity.Reaction, IndustryModifierKind.Time, 0, 0);
+}
 
 public sealed record OwnedBlueprint(
     InventoryItem Item,
@@ -66,12 +78,15 @@ public sealed record OwnedBlueprint(
     int TimeEfficiency = 0,
     int RunsRemaining = -1,
     int? LocationTypeId = null,
-    int? LocationFlagId = null
+    int? LocationFlagId = null,
+    long? LocationId = null
 );
 
-public sealed record IndustryStorage(long Id, int FlagId, CargoContainerAccess? Access = null);
+public sealed record IndustryStorage(long Id, int FlagId, CargoContainerAccess? Access = null, long? OwnerId = null, bool CanTake = true);
 
-public sealed record IndustryInventoryLocation(long Id, int TypeId, long OwnerId, int FlagId, int SystemId);
+public sealed record IndustryInventoryLocation(long Id, int TypeId, long OwnerId, int FlagId, int SystemId, bool CanTake = true);
+
+public sealed record IndustryCorporationAccount(int CorporationId, int Key);
 
 public sealed record IndustryCharacterBonus(int? SkillId, DogmaAttributeId Attribute, double Value, bool Additive);
 
@@ -88,7 +103,8 @@ public sealed record IndustryRequest(
     int LicensedRuns = 0,
     IndustryStorage? Input = null,
     IndustryStorage? Output = null,
-    CargoContainerAccess? BlueprintAccess = null
+    CargoContainerAccess? BlueprintAccess = null,
+    IndustryCorporationAccount? CorporationAccount = null
 );
 
 public sealed record IndustryJobDetails(
@@ -115,12 +131,35 @@ public sealed record IndustryJobDetails(
     long? SuspendedAt = null,
     long? OutputLocationId = null,
     int OutputFlagId = (int)InventoryFlag.Hangar,
-    long? BlueprintLocationId = null
-);
+    long? BlueprintLocationId = null,
+    int BlueprintFlagId = (int)InventoryFlag.Hangar,
+    int? CorporationId = null,
+    long? CompletedBy = null
+)
+{
+    public long OwnerId => CorporationId ?? PilotId;
+}
 
 public sealed record IndustryDelivery(long JobId, int SystemId);
 
-public sealed record IndustryResult(IndustryJobDetails Job, IReadOnlyList<InventoryChange> Changes, long? BalanceCents = null);
+public sealed record CorporationIndustryJobUpdate(
+    long Revision,
+    long JobId,
+    long OwnerId,
+    long BlueprintId,
+    long InstallerId,
+    IndustryJobStatus Status,
+    int? SuccessfulRuns
+);
+
+public sealed record CorporationIndustryJobUpdates(long Revision, IReadOnlyList<CorporationIndustryJobUpdate> Changes);
+
+public sealed record IndustryResult(
+    IndustryJobDetails Job,
+    IReadOnlyList<InventoryChange> Changes,
+    long? BalanceCents = null,
+    IndustryCorporationAccount? CorporationAccount = null
+);
 
 public interface IIndustryRandom
 {
@@ -139,10 +178,17 @@ public interface IPilotIndustry : IPilotIndustrySkills
     IReadOnlyList<IndustryFacility> Facilities(long pilotId);
     IReadOnlyList<IndustryFacility> FacilitiesById(long pilotId, IReadOnlyList<long> facilityIds);
     IndustryFacility Facility(long pilotId, long stationId);
-    IReadOnlyList<IndustryInventoryLocation> Locations(long pilotId, long stationId, IndustryActivity? activity = null);
+    long FacilityRevision();
+    IReadOnlyDictionary<IndustryActivity, double> MaximumCostIndices();
+    IReadOnlyList<IndustryInventoryLocation> Locations(
+        long pilotId,
+        long stationId,
+        IndustryActivity? activity = null,
+        long? ownerId = null
+    );
     IReadOnlyList<int> ProductTypes(long? stationId = null);
     IReadOnlyList<int> ScienceProductCategories();
-    IReadOnlyList<OwnedBlueprint> Blueprints(long pilotId, long? stationId = null);
+    IReadOnlyList<OwnedBlueprint> Blueprints(long pilotId, long? stationId = null, long? ownerId = null);
     OwnedBlueprint Blueprint(long pilotId, long itemId);
     IReadOnlyDictionary<int, long> Materials(
         long pilotId,
@@ -150,7 +196,9 @@ public interface IPilotIndustry : IPilotIndustrySkills
         IndustryStorage? input = null,
         IndustryActivity? activity = null
     );
-    IReadOnlyList<IndustryJobDetails> Jobs(long pilotId, bool includeCompleted);
+    IReadOnlyList<IndustryJobDetails> Jobs(long pilotId, bool includeCompleted, long? ownerId = null);
+    IReadOnlyDictionary<IndustryActivity, int> JobCounts(long pilotId);
+    CorporationIndustryJobUpdates CorporationJobUpdates(long pilotId, long ownerId, long? after);
     IndustryJobDetails Job(long pilotId, long jobId);
     IndustryResult Install(long pilotId, IndustryRequest request);
     IndustryResult Deliver(long pilotId, long jobId, int systemId);

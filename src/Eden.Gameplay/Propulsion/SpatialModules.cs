@@ -40,10 +40,13 @@ public sealed record SpatialStatus(
 )
 {
     public long CloakStabilizedUntil { get; init; }
+    public long TacticalRecloneUntil { get; init; }
 
     public bool GateCloaked(long now) => GateCloakUntil > now;
 
     public bool Cloaked(long now) => CloakModuleId != 0 || GateCloaked(now);
+
+    public bool TacticalRecloneProtected(long now) => TacticalRecloneUntil > now;
 }
 
 public interface IPilotGateCloak
@@ -89,6 +92,7 @@ public static class SpatialModuleRules
     public const int SubcapitalField = 37479;
     public const int CapitalMicroJumpGroup = 4769;
     public const int CapitalDrive = 83465;
+    public const int XarasierCapitalDrive = 88712;
     public const int CapitalField = 83485;
     public const int CapitalMicroJumpSkill = 83464;
     public const int CloakingSkill = 11579;
@@ -110,7 +114,9 @@ public static class SpatialModuleRules
             _ => false,
         };
 
-    public static bool IsCapital(int type) => type is CapitalDrive or CapitalField;
+    public static bool IsCapitalDrive(int type) => type is CapitalDrive or XarasierCapitalDrive;
+
+    public static bool IsCapital(int type) => type == CapitalField || IsCapitalDrive(type);
 
     public static DogmaEffect JumpEffect(int type) =>
         type switch

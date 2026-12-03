@@ -20,7 +20,10 @@ public sealed record MailingListName(string Key, string Display);
 
 public sealed record MailingListInfo(long Id, MailingListName Name, MailingListRole Role);
 
-public sealed record MailingListDefaults(MailingListAccess Access, MailingListRole Role);
+public sealed record MailingListDefaults(MailingListAccess Access, MailingListRole Role)
+{
+    public long MailCostIsk { get; init; }
+}
 
 public sealed record MailingListSettings(MailingListDefaults Defaults, IReadOnlyDictionary<long, MailingListAccess> Access);
 
@@ -125,6 +128,10 @@ public static class MailingListRules
         if (!Enum.IsDefined(defaults.Access) || defaults.Role is not (MailingListRole.Member or MailingListRole.Muted))
         {
             throw new InvalidDataException("Choose allowed/blocked access and member/muted defaults.");
+        }
+        if (defaults.MailCostIsk is < 0 or > MailContactRules.MaximumCostIsk)
+        {
+            throw new InvalidDataException("Choose a mailing-list post charge between 0 and 1,000,000 ISK.");
         }
     }
 

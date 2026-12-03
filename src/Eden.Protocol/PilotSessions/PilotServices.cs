@@ -40,7 +40,8 @@ internal sealed class PilotServices(
     ExpertSystemHandler? expertSystems = null,
     Eden.Protocol.Exploration.IncursionAgencyMonitor? incursionAgency = null,
     SafeLogoffHandler? safeLogoff = null,
-    ShipSelfDestructHandler? selfDestruct = null
+    ShipSelfDestructHandler? selfDestruct = null,
+    Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null
 ) : IPilotSession
 {
     public async Task RunAsync(
@@ -111,7 +112,8 @@ internal sealed class PilotServices(
             incursionAgency: incursionAgency,
             safeLogoff: safeLogoff,
             pilots: pilots,
-            selfDestruct: selfDestruct
+            selfDestruct: selfDestruct,
+            proving: proving
         );
         long? CountdownDeadline() => context.SafeLogoff?.Deadline ?? context.ActiveFlight?.SelfDestructTime;
 

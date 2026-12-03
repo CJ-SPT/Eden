@@ -69,7 +69,11 @@ internal static class HackingSchema
             if (world.Set<SavedHackingContainer>().Find(attempt.ContainerId) is { Hacked: false, Destroyed: false } container)
             {
                 var site = world.Set<SavedExplorationSite>().Find(container.SiteId);
-                if (site is not null && site.Kind != (int)ExplorationKind.Ghost && WormholeRules.IsWormholeSystem(site.SystemId))
+                if (
+                    site is not null
+                    && site.Kind != (int)ExplorationKind.Ghost
+                    && (WormholeRules.IsWormholeSystem(site.SystemId) || RareExplorationRules.Kind(site.SovereigntySlot) is not null)
+                )
                 {
                     // Queue startup recovery; the resident owner settles failures and conditional reinforcements together.
                     attempt.RecoveryPending = true;

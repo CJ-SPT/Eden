@@ -189,7 +189,8 @@ internal sealed partial class CombatAnomalyStore(
                 WormholeRules.IsWormholeSystem(systemId) && system is not null
                     ? (int)(catalog.Read(CatalogData.Client.Systems, (long)systemId)?.WormholeClassID ?? 0)
                     : 0;
-            bool wormhole = WormholeRules.IsWormholeSystem(systemId) && wormholeClass is >= 1 and <= 6;
+            var sleeperClasses = SleeperRules.SiteClasses(wormholeClass);
+            bool wormhole = sleeperClasses.HasValue;
             if ((!wormhole && faction is null) || _definitions.IsEmpty)
             {
                 _views[key] = new(version, provider.Identity.Generation, long.MaxValue, [], majorThreat, pirates);
@@ -199,8 +200,8 @@ internal sealed partial class CombatAnomalyStore(
             var upgrades = Eden.World.Sovereignty.SovereigntySites.Read(database.Path, catalog, systemId);
             var eligible = _definitions
                 .Where(d =>
-                    wormhole
-                        ? !signature && d.WormholeClass == wormholeClass && d.WormholeKind == WormholeSiteKind.Combat
+                    sleeperClasses is { } classes
+                        ? !signature && classes.Contains(d.WormholeClass) && d.WormholeKind == WormholeSiteKind.Combat
                         : d.WormholeClass == 0
                             && (d.Faction == faction || d.Faction == NpcPirateFaction.RogueDrones)
                             && (!d.RequiresMajorThreat || majorThreat || upgrades.Major > 0)
@@ -233,7 +234,7 @@ internal sealed partial class CombatAnomalyStore(
                     && s.Slot != DedComplexRules.EscalationSlot
                     && s.IncursionTaleId == null
                     && s.Slot != SleeperRules.GuardedSiteSlot
-                    && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.Triglavian)
+                    && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.DrifterHive)
                 )
                 .Select(s => new SiteSlotIdentity(s.Id, s.Slot))
                 .AsEnumerable()
@@ -336,7 +337,6 @@ internal sealed partial class CombatAnomalyStore(
                     .DefaultIfEmpty(long.MaxValue)
                     .Min()
                 : long.MaxValue;
-            transaction.Commit();
             long deadline = latest
                 .Values.Where(s => s.ReplaceAt.HasValue && activeSlots.Contains(s.Slot))
                 .Select(s => s.ReplaceAt!.Value)
@@ -354,8 +354,13 @@ internal sealed partial class CombatAnomalyStore(
             var sites = latest
                 .Values.Where(s => s.CompletedAt is null)
                 .OrderBy(s => s.Id)
-                .Select(s => Contact(s, _definitions.Single(d => d.DungeonId == s.DungeonId)))
+                .Select(s =>
+                {
+                    var definition = _definitions.Single(d => d.DungeonId == s.DungeonId);
+                    return Contact(s, definition, sleeperBeacon: SleeperBeacon(world, s, definition));
+                })
                 .ToArray();
+            transaction.Commit();
             _views[key] = new(version, provider.Identity.Generation, deadline, sites, majorThreat, pirates);
             return sites;
         }
@@ -364,7 +369,8 @@ internal sealed partial class CombatAnomalyStore(
     private static CombatAnomaly Contact(
         WorldCombatAnomaly site,
         CombatAnomalyDefinition definition,
-        IncursionSiteDefinition? incursion = null
+        IncursionSiteDefinition? incursion = null,
+        StaticSpaceObject? sleeperBeacon = null
     )
     {
         var position = new SpacePosition(site.X, site.Y, site.Z);
@@ -390,7 +396,12 @@ internal sealed partial class CombatAnomalyStore(
                     return gate is null ? contact : contact.PointAccelerationGate((gate.Destination - o.Position).Unit);
                 }
             )
+            .Where(body => definition.WormholeClass == 0 || !IsSleeperEscalationObject(body))
             .ToArray();
+        if (sleeperBeacon is not null)
+        {
+            objects = [.. objects, sleeperBeacon];
+        }
         if (incursion?.Cargo is { } cargo)
         {
             objects = cargo.Source is { } source
@@ -444,7 +455,11 @@ internal sealed partial class CombatAnomalyStore(
                 .Concat(signatures)
                 .Concat(IncursionsOwned(systemId, now))
                 .Where(s =>
-                    ((s.Exploration is null && s.Mining is null && !s.Ded && !s.Wormhole) || s.FactionId == SleeperRules.FactionId)
+                    (
+                        (s.Exploration is null && s.Mining is null && !s.Ded && !s.Wormhole)
+                        || s.FactionId == SleeperRules.FactionId
+                        || s.Mining == MiningFamily.Gas
+                    )
                     && !s.Started
                     && NearCombatArrival(s, position)
                 )
@@ -466,6 +481,11 @@ internal sealed partial class CombatAnomalyStore(
                 if (contact.FactionId == SleeperRules.FactionId)
                 {
                     ArriveSleeper(world, catalog, site, now);
+                    continue;
+                }
+                if (site.Slot == SleeperRules.GuardedSiteSlot && contact.Mining == MiningFamily.Gas)
+                {
+                    StartGasDefenders(world, catalog, site, now, harvesting: false);
                     continue;
                 }
                 if (site.Wave < 0 && site.CompletedAt is null)
@@ -523,7 +543,8 @@ internal sealed partial class CombatAnomalyStore(
                     world
                         .Filter<WorldCombatAnomaly>(s =>
                             s.IncursionTaleId == null
-                            && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.Triglavian)
+                            && s.Slot != SleeperRules.GuardedSiteSlot
+                            && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.DrifterHive)
                         )
                         .Select(s => s.SystemId)
                         .Distinct()

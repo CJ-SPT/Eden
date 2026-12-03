@@ -197,13 +197,16 @@ public sealed partial class CapitalTravelTests
     }
 
     [Theory]
-    [InlineData(Archon, 9000)]
-    [InlineData(92822, 8550)] // Salvation with Command Carriers I.
-    [InlineData(CapitalModeRules.Sarathiel, 9000)]
-    public async Task CapitalMicroJumpUsesPinnedCostsAndRangeIncludingSarathielInSiege(int hull, int spoolMilliseconds)
+    [InlineData(Archon, 9000, SpatialModuleRules.CapitalDrive)]
+    [InlineData(92822, 8550, SpatialModuleRules.CapitalDrive)] // Salvation with Command Carriers I.
+    [InlineData(CapitalModeRules.Sarathiel, 9000, SpatialModuleRules.CapitalDrive)]
+    [InlineData(92822, 8550, SpatialModuleRules.XarasierCapitalDrive)]
+    [InlineData(CapitalModeRules.Sarathiel, 9000, SpatialModuleRules.XarasierCapitalDrive)]
+    public async Task CapitalMicroJumpUsesPinnedCostsAndRangeIncludingSarathielInSiege(int hull, int spoolMilliseconds, int driveType)
     {
         using Fixture fixture = new(hull, Helium);
-        long drive = fixture.FitCapitalModule(SpatialModuleRules.CapitalDrive);
+        long drive = fixture.FitCapitalModule(driveType);
+        bool xarasier = driveType == SpatialModuleRules.XarasierCapitalDrive;
         bool siege = hull == CapitalModeRules.Sarathiel;
         long siegeModule = siege ? fixture.FitCapitalModule(CapitalModeRules.SiegeOne) : 0;
         if (siege)
@@ -228,8 +231,12 @@ public sealed partial class CapitalTravelTests
         Assert.True(activation is PilotCallResult.Success, activation.ToString());
         Assert.True(flight.MicroJumpSpooling);
         var after = resources.Read(ship.PilotId, ship.ShipId, fixture.Clock.Now);
-        Assert.Equal(19000, before.Capacitor - after.Capacitor, precision: 6);
-        Assert.Equal(before.Attributes[DogmaAttributeId.SignatureRadius] * 2.5, after.Attributes[DogmaAttributeId.SignatureRadius], 6);
+        Assert.Equal(xarasier ? 15200 : 19000, before.Capacitor - after.Capacitor, precision: 6);
+        Assert.Equal(
+            before.Attributes[DogmaAttributeId.SignatureRadius] * (xarasier ? 2.2 : 2.5),
+            after.Attributes[DogmaAttributeId.SignatureRadius],
+            6
+        );
         fixture.Clock.Milliseconds += spoolMilliseconds - 1;
         await pilot.TickAsync();
         Assert.True(flight.MicroJumpSpooling);

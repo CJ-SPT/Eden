@@ -201,6 +201,38 @@ as `artifacts/agency-agents-missions/baseline-failures.trx`.
 **Optional maintainer checks.** Inspect the Locator checkbox and faction/ship previews in Agent Finder; open a
 supported agent's conversation and earned storyline card. Native rendering and input remain unverified.
 
+## Bulwark mining reserves
+
+Build **3662168** uses the zero-argument `dungeonInstanceCacheMgr.GetBulwarkMiningSiteCounts()` route. The client's
+`BulwarkMiningSitesTracker` returns the collection to `MapFilterBulwarkMiningSites`, which reads an integer count keyed by
+solar system. Eden returns positive counts for active or available reserves. Reading the map leaves unopened grids
+unmaterialized. Observed reserves also appear in `GetOreAnomalyInstances` and share their IDs with the local scan tracker.
+
+The four `MineOre` objective records in the pinned SDE supply **40** system IDs. The client `dungeons` records supply
+the faction, localized name, entry offset, and **51** or **8** mineable asteroid placements per regular or small template.
+The asteroid placements encode stock in the authored `radius` field. Eden converts stock to whole units and applies
+the shared asteroid size calculation to the quantity and unit volume.
+
+| Empire | Regular dungeon | Small dungeon | Ore type | Systems | SDE objective |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Amarr | 14036 | 14245 | 92565 | 9 | `c306c2dc-815f-4bcc-bc06-dbeb6a840dca` |
+| Caldari | 14039 | 14246 | 92566 | 11 | `664d153b-ec55-4cd6-bf3f-2ebda3d51b3d` |
+| Gallente | 14040 | 14247 | 92567 | 11 | `46ab58a4-61fa-450a-97c1-64ded9971709` |
+| Minmatar | 14041 | 14249 | 92568 | 9 | `3a0ba0d6-fe6a-474c-95f1-174319cbfd6b` |
+
+Eden hosts one rotating reserve slot per listed system. The regular and small layouts alternate. A site expires after
+three days or when the last deposit is mined. A replacement becomes available one hour after retirement, matching the
+entry object's authored object respawn interval. The slot's depleted stock and replacement deadline survive a checkpoint.
+Campaign-wide scoring and item traders are separate workflows. The published campaign described high-security Bulwarks,
+the unique ores and map discovery. The EVE.js 261108.1 dungeon handler recognizes all eight templates and counts
+sites by system. Its local `dungeonInstanceCacheMgrService.js` SHA-256 starts with `2936d2088722`.
+[CCP Cradle of War expansion notes](https://www.eveonline.com/news/view/cradle-of-war-expansion-notes#limited-time-mining-anomalies) ·
+[EVE University expansion record](https://wiki.eveuniversity.org/UniWiki:Patch_Notes/Cradle_of_War_Expansion_Notes_(24.01))
+
+**Automated validation.** `AgencyTests.BulwarkReserveDepletionAndExpiryReachTheMapAndSurviveCheckpoint` passed in
+7.54 seconds. It covers the native map and ore directory payloads, exact depletion and expiry boundaries, replacement
+under a new scanner ID, checkpoint reopen, and a warm map read with zero SQL commands or connection opens.
+
 ## Native Agency directories — November 10, 2026
 
 The Agency now connects the pinned client's cosmic-signature and ice-field providers to Eden's saved sites.
@@ -212,7 +244,7 @@ respective sources. The client owns category layout, filters, distance ordering 
 | `dungeonInstanceCacheMgr.GetSignatureInstances()` | System-to-integer-count dictionary for current saved combat, data/relic and gas signatures. Retired, expired and superseded generations are excluded. Pirate population settings suppress combat and hacking signatures, independently of gas. No signature identity or coordinates are revealed. |
 | `GetIceBeltInstances()` | System-to-list dictionary of active saved ice fields, using native `util.KeyVal` records. Each record includes `siteID`, `instanceID`, scanner `targetID`, dungeon/name IDs, ice archetype, faction and tuple position. |
 | `GetIceBeltsCount()` | One available field per admitted pinned ice system, including fields not yet materialized. A depleted field reports zero until its saved six-hour replacement deadline, then becomes available as an unknown field until the normal lifecycle materializes it. |
-| `GetOreAnomalyInstances()`, `GetOreAnomaliesCount()`, `GetOreAnomaliesCountInRange()`, `GetBulwarkMiningSiteCounts()` | Empty dictionaries: Eden's ordinary asteroid belts are static celestials; no corresponding ore-anomaly lifecycle exists. |
+| `GetOreAnomalyInstances()`, `GetOreAnomaliesCount()`, `GetOreAnomaliesCountInRange()`, `GetBulwarkMiningSiteCounts()` | Returned empty dictionaries on November 10. See [sovereignty ore discovery](#sovereignty-ore-discovery) and [Bulwark mining reserves](#bulwark-mining-reserves) for subsequent support. |
 | `GetFactionWarfareInstances()`, `GetFactionWarfareBattlefieldInstances()`, `GetHomefrontSiteInstances()`, `GetPirateInsurgencyInstances()`, `GetPirateInsurgencyIceHeistInstances()`, `GetTriglavianSiteInstances()` | Empty dictionaries for activities without authoritative shared sites in Eden. |
 | `custom_agency_provider.get_content_data()` | Empty Python list; no custom campaigns or pirate strongholds are advertised. |
 | `map.GetIncursionGlobalReport()` | Empty Python list; no active incursion simulation. |

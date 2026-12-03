@@ -86,22 +86,31 @@ public sealed class GateActivityProtocolTests
         Assert.Empty(viewer.Updates);
     }
 
-    [Fact]
-    public void PeerAlignmentStaysOnGridUntilTheServerPublishesWarpEntry()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PeerAlignmentStaysOnGridUntilTheServerPublishesWarpEntry(bool displaced)
     {
         const double astronomicalUnit = 149_597_870_700;
         using Fixture fixture = new(liveWorld: true);
         var viewer = fixture.Viewer(1000001);
         var peer = fixture.Actor(arriving: false) with { DepartureGate = null, DepartureAt = null };
         var origin = peer.Pilot.Position!;
-        var destination = origin + new SpacePosition(54.73 * astronomicalUnit, 0, 0);
-        var heading = (destination - origin).Unit;
         fixture.Space.Publish(peer);
         viewer.Refresh();
         viewer.Updates.Clear();
 
         fixture.Clock.Seconds = 1;
         int stamp = fixture.Space.Stamp(fixture.Clock);
+        long ship = peer.Pilot.ShipId;
+        if (displaced)
+        {
+            origin += new SpacePosition(1000, 0, 0);
+            fixture.Space.RecordOrder(ship, new(stamp, new DestinyCommand.SetBallPosition(ship, origin.X, origin.Y, origin.Z)));
+            peer = peer with { Pilot = peer.Pilot with { Position = origin } };
+        }
+        var destination = origin + new SpacePosition(54.73 * astronomicalUnit, 0, 0);
+        var heading = (destination - origin).Unit;
         fixture.Space.RecordOrder(
             peer.Pilot.ShipId,
             new(stamp, new DestinyCommand.WarpTo(peer.Pilot.ShipId, destination.X, destination.Y, destination.Z, 0, 3000))
@@ -110,6 +119,16 @@ public sealed class GateActivityProtocolTests
         fixture.Space.Publish(aligning);
         viewer.Refresh();
         Assert.DoesNotContain(viewer.Updates, command => command is DestinyCommand.WarpTo);
+        if (displaced)
+        {
+            var correction = Assert.Single(viewer.Updates.OfType<DestinyCommand.SetBallPosition>());
+            Assert.Equal(new DestinyCommand.SetBallPosition(ship, origin.X, origin.Y, origin.Z), correction);
+            Assert.Single(viewer.Updates.OfType<DestinyCommand.SetBallVelocity>());
+        }
+        else
+        {
+            Assert.DoesNotContain(viewer.Updates, command => command is DestinyCommand.SetBallPosition or DestinyCommand.SetBallVelocity);
+        }
         Assert.Contains(new DestinyCommand.GotoDirection(peer.Pilot.ShipId, heading.X, heading.Y, heading.Z), viewer.Updates);
         Assert.NotNull(viewer.FindTarget(peer.Pilot.ShipId));
 

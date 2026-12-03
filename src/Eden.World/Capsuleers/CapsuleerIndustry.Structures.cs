@@ -27,7 +27,8 @@ internal sealed partial class CapsuleerIndustry
         OwnedItem Blueprint,
         int Runs,
         IReadOnlyDictionary<int, int> Materials,
-        CapsuleerFactoryCargo[] Load
+        CapsuleerFactoryCargo[] Load,
+        double CostMultiplier
     );
 
     internal static bool CanDockAtFactory(WorldAction world, CatalogDbContext catalog, DockedPilot pilot, SavedStructure structure) =>
@@ -146,9 +147,7 @@ internal sealed partial class CapsuleerIndustry
         var recipes = ManufacturingCatalog.Recipes(catalog);
         var local = Hangar(world, pilot.PilotId, structure.Id);
         double security = ManufacturingCatalog.Security(catalog, pilot.SystemId);
-        double multiplier = catalog
-            .FittingAttributes(structure.TypeId)
-            .GetValueOrDefault((DogmaAttributeId)PilotIndustryStore.FacilityMaterialFactorAttribute, 1);
+        var facility = IndustryStation.From(PilotStructureStore.Snapshot(world, catalog, structure));
         foreach (var blueprint in local.Concat(origin))
         {
             if (!recipes.TryGetValue(blueprint.TypeId, out var recipe))
@@ -174,10 +173,11 @@ internal sealed partial class CapsuleerIndustry
             {
                 continue;
             }
-            var materials = IndustryMaterials.Calculate(recipe.Materials, runs, blueprint.MaterialEfficiency, multiplier);
+            var multipliers = IndustryFacilityCatalog.ForProduct(catalog, facility, IndustryActivity.Manufacturing, recipe.ProductTypeId);
+            var materials = IndustryMaterials.Calculate(recipe.Materials, runs, blueprint.MaterialEfficiency, multipliers.Material);
             if (FactoryCargo(structure.Id, blueprint, materials, local, origin) is { } load)
             {
-                return new(recipe, blueprint, runs, materials, load);
+                return new(recipe, blueprint, runs, materials, load, multipliers.Cost);
             }
         }
         return null;
@@ -250,13 +250,21 @@ internal sealed partial class CapsuleerIndustry
         {
             return;
         }
+        var product = catalog.Definitions.Items[batch.Recipe.ProductTypeId];
+        var service = StructureIndustryRules.Required(IndustryActivity.Manufacturing, product.CategoryId, product.GroupId);
+        if (UpwellIndustryFees.Rate(world, structure, pilot.PilotId, service) is not decimal tax)
+        {
+            return;
+        }
         var charge = EconomicStore.Manufacturing(
             world,
             pilot.PilotId,
             pilot.SystemId,
             IndustryMaterials.Calculate(batch.Recipe.Materials, batch.Runs),
             now,
-            ManufacturingCatalog.Security(catalog, pilot.SystemId)
+            ManufacturingCatalog.Security(catalog, pilot.SystemId),
+            batch.CostMultiplier,
+            tax
         );
         if (!Fund(world, corporation, pilot.PilotId, charge.TotalCents, now))
         {

@@ -7,6 +7,101 @@ Asteroids, mining, reprocessing, manufacturing, markets, loyalty balances and LP
 [Planetary industry](planetary.md) now covers surface colonies, extraction, all 68 processing schematics,
 command launches and NPC customs import/export. Earlier milestone scope statements below remain historical.
 
+## Corporation jobs, facility pricing and production inputs
+
+Eden's Industry window supports personal and corporation jobs through the same six activity routes. Members with Rent
+Factory or Rent Research can see blueprints in divisions they have permission to query. Factory Managers can see all
+divisions, list corporation jobs, and cancel or deliver another member's work. Installation requires Factory Manager,
+the activity's Rent Factory or Rent Research role, input Take or Container Take when the job consumes materials, and
+Take on the selected corporation wallet division. The office, blueprint, input and output all resolve to the
+same facility and owner. Output can go to an office division, an eligible container, or Corporation Deliveries. Each job
+retains its installer, owning corporation and final actor, and still occupies the installer's activity slots. Successful
+installations, cancellation and delivery queue native job and inventory updates. Other authorized managers observing the
+corporation receive the native job event after the transaction commits.
+
+Pinned `industrySvc.pyj` calls the owner-based job and blueprint services with the corporation ID, sends the selected wallet
+account tuple and resolves facility locations by owner. `industryCommon.pyj` separates blueprint visibility and permission to
+take inputs. Eden compared EVE.js 261108.1 `industryAccess.js` (`abc08423de1b`), `industryRuntimeState.js` (`bf6ab290bd62`)
+and `industryManagerService.js` (`07f55314ec86`). The published role descriptions distinguish management, activity rental,
+division Take and wallet access. [CCP corporation roles](https://support.eveonline.com/hc/en-us/articles/203217712-Roles-Listing) ·
+[EVE University corporation role reference](https://wiki.eveuniversity.org/Managing_corporation_members)
+
+System indices now use 28 days of committed job starts weighted by recorded duration, with separate totals for each of the
+six activities. Eden takes the square root of each system's share of hosted activity, applies the saved default as a floor,
+and honors explicit per-system overrides for all activities. Jobs contribute through cancellation and delivery until their
+original start expires. Player, corporation and bot jobs share the index. The same rates feed the native map and facility
+gauges, server quotes and installation debits. Free-service worlds display zero. Restart rebuilds the index from saved jobs,
+and quotes reuse the indexed resident totals. Eden follows the public CCP formula as a hosted policy. CCP announced a later
+volatility adjustment without publishing its formula in the patch notes. [CCP's published formula](https://www.eveonline.com/news/view/eve-industry-all-you-want-to-know) ·
+[CCP's later cost-index patch note](https://www.eveonline.com/news/view/patch-notes-version-21-05-2)
+
+The unchanged build 3662168 archive has SHA-256 `37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`.
+Inert inspection verified `FacilityService.OnSystemActivityUpdated` in `facilitySvc.pyj` (`945bde60e9b8`) and
+`FacilityMixin.GetCostIndexByActivityID` in `mixins.pyj` (`a326966ff2c3`). Clients that opened a facility receive
+`OnSystemActivityUpdated()` after system rates, structure profile rates, fitting or service availability change. The client
+reloads its cached regional facilities and gauge bounds.
+`industryCommon.pyj` (`e15dd8b647e3`) ignores 0 and 1 in the global table, so Eden also sends an explicit system modifier at
+those endpoints. `industry/job.pyj` (`a27a8d4a7a24`) applies cost factors to the unrounded value before adding the Alpha
+component and derives tax separately. `industry/activity.pyj` (`7688d660dc5c`) selects the Upwell tax from the service map
+when the global tax is None. Local EVE.js `industrySystemCostIndex.js` (`aac9a2d045a0`) corroborates the per-activity lookup
+boundary and uses a static approximation in that release.
+
+Industry and refinery bonuses use the pinned modifier sources and target filters. The facility reply carries the same
+activity, product filter and security-band factors used by the resident installation and refining rules. The native
+structure profile accepts setting 3 for reprocessing and settings 26–33 for the three reactor types, three manufacturing
+classes, research/copying, and invention. An access list selects the applicable rate. Quote and settlement enforce that
+service's access. In paid worlds, the customer's charge and the owning corporation's facility credit commit with the job
+or refining operation. Industry facility receipts use journal entry 120, reactions use 135, and reprocessing uses 127.
+NPC station tax and standings behavior follow their existing rules. The pinned `structures/settings.py` and
+`structures/services.py` supply the settings and service IDs. The catalog includes 220 `sde/industryModifierSources`
+records and 18 `sde/industryTargetFilters` records. EVE.js 261108.1 `industryFacilityModifiers.js` (`36b8785be2bc`) and
+`reprocessingRuntime.js` (`5dc0522d36b9`) provide comparison vectors for structure bonuses. The older Configure Facility
+menu is limited by the pinned client to POS assembly arrays and mobile laboratories. Eden's hosted facilities comprise
+NPC stations and Upwell structures. [Structure profile configuration](structures.md) ·
+[CCP industry taxes](https://www.eveonline.com/news/view/viridian-expansion-notes)
+
+The production input model admits all 119 published formulas in the supported reaction families. It includes 58 moon
+composites, 8 Unrefined Mineral formulas, 9 fullerene hybrids, 32 booster formulas, and 12 molecular-forged formulas.
+Chemical Labs supply booster formulas and licensed copies. Ghost Sites, Sleeper records and pirate data sites contribute
+specialist manufacturing inputs. Rogue drone wrecks and drone research sites supply components and licensed mining
+drone copies, and high-class Drifter response battleships can supply Antikythera Elements.
+
+Low- and null-security space can host the probe-scannable Phased Asteroid Field identity 13447. The resident site
+renews its deposits and supports the 10% breached-asteroid yield, which supplies raw Prismaticite. The current field
+uses that yield throughout its lifetime. Compressed Prismaticite and atmospheric gases feed the eight composite
+reactions. Raw ore, compressed ore and the Unrefined Mineral outputs use catalog-defined erratic refining. Quotes show
+the possible output ranges and expected tax. A successful refine samples once per complete batch and commits the output,
+remaining ore and charge together. The source uses the existing scanning and ore extraction loop.
+[CCP Catalyst resource and refining notes](https://www.eveonline.com/news/view/catalyst-expansion-notes)
+
+The refreshed Tech II model closes **1,100 of 1,185** published product paths across supported acquisition routes.
+The other 85 product rows record their specific unresolved source IDs, including seasonal
+and retired rewards and inputs governed by the Agents and missions, Pochven, and live-event categories. World versions
+271 and 272 add corporation job attribution, reconcile production prices for existing economy worlds, and persist Upwell
+industry profile rates. The manufacturing export admits **4,047** recipes, including **4,043** with published source and
+output types and four unpublished Civilian Shuttle recipes used by the Producer career workflow.
+[Tech II source audit](../tech-two-supply-audit.json) · [Manufacturing admission audit](../production-catalog.json)
+
+The feature audit records the focused filters, fixture reproduction and live-acceptance scope.
+[Industry and reprocessing validation](../feature-audit-3662168.md#industry-and-reprocessing-update-december-2-2026)
+
+### Retired Mining Foreman production
+
+Ascension replaced the three Mining Foreman Links in each tech tier with the matching Mining Foreman Burst. CCP applied the
+same conversion to their blueprints and installed jobs. The pinned catalog still carries six published legacy manufacturing
+definitions and three Tech I invention activities that output the corresponding Tech II blueprints. The manufacturing index
+excludes each legacy blueprint and product, and science rejects a legacy blueprint as either a job input or an invention
+output. Both Mining Foreman Burst recipes remain admitted. The audit retains the six excluded definitions with the retirement
+reason. [CCP Ascension patch notes](https://www.eveonline.com/es/news/view/patch-notes-for-eve-online-ascension) ·
+[Manufacturing admission audit](../production-catalog.json)
+
+The twelve retired types have no positive market group. The regional market requires one when accepting any personal or
+corporation order, including immediate transactions and orders submitted directly through the native calls.
+No retired type appears in `client/npccorporations` corporation trades or `loyalty-offers.json`. The
+`client/typematerials` and `sde/typeMaterials` tables contain no retired refining outputs.
+Hosted loot pools and the captured `client/seasonalcampaignsloginrewards` likewise contain no retired items. Developer
+item grants and world-moderator fitting tools can grant these items through their privileged routes.
+
 ## Facility tax reads
 
 Build 3662168's `eve/client/script/industry/facilitySvc.pyj` calls
@@ -157,8 +252,8 @@ The native Regional Market and Multibuy can purchase available NPC-station listi
 corporation wallet division. The buyer needs the Trader role and withdrawal access to that division. Purchases use the
 existing same-region quote and matching rules. Items enter the corporation's Market Deliveries at each seller's station,
 including at stations where the corporation has no office. Eligible members can dock there and deliver purchases to a
-corporation member's personal hangar. Resting corporate orders, native corporate sell orders, and
-market service at Upwell structures are outside this implementation.
+corporation member's personal hangar. Later work added [corporation resting orders](corporation-market.md) and
+[Upwell order books](upwell-markets.md).
 [Market Deliveries withdrawal](inventory.md#corporation-market-delivery-withdrawal) ·
 [Immediate corporation market sales](#immediate-corporation-market-sales)
 
@@ -310,9 +405,11 @@ Build **3662168** `invControllers.pyj`, `inventory/plexVault.pyj` and
 `OnPlexDeposited`, `OnPlexItemAddedToInventory`, `OnPlexDepositFailed` or `OnPlexWithdrawFailed` notification.
 `marketsvc.pyj` sends `PlacePlexSellOrder` with one sell entry and uses the ordinary quote fields for `ModifyPlexCharOrder`.
 
-**Sell PLEX** withdraws to the current NPC station and submits to Eden's existing regional market, including normal
-settlement, taxes and sell order expiry. Global order pooling, purchases delivered straight into the vault,
-and New Eden Store spending remain pending. See [PLEX Vault transaction history](#plex-vault-transaction-history).
+**Sell PLEX** withdraws to the current docked location and submits to Eden's regional PLEX book where the market service is
+available, with normal settlement, taxes and expiry. Build 3662168's packaged `global_plex_market_experiment_enabled` flag
+defaults to false. Eden follows the regional physical-delivery workflow, with transfers between purchased stacks and the
+vault available from inventory. The hosted [New Eden Store](characters.md#timed-omega-and-multiple-character-training)
+spends vault balances. See [PLEX Vault transaction history](#plex-vault-transaction-history).
 
 The stock `code.ccp` SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
 EVE.js **261108.1** `invBroker/plexVault.js` (SHA-256 `10a36dd41c2645b56e3ee017f4baec29f75e4642f87750ddbb81a95ee8b21c46`)
@@ -1797,6 +1894,82 @@ that observation identifies the original guard and does not establish acceptance
 Optional maintainer checks: After restarting with the update, buy a distant regional listing while docked and in space,
 then confirm its station in Personal Assets and collect it at the selling station.
 
+## Mining site distribution
+
+The build 3662168 catalog supplies **54 public ore**, **17 ice** and **74 gas** layouts. Ordinary ore
+uses separate high-, low- and null-security pools. Border sites use stargate neighbors and displayed
+security, A0 sites use the small blue star type, and Pochven sites use home systems and constellation
+links. Wormhole ore and Fullerite depend on class and the positive shattered-system roster.
+Ordinary ore and sovereignty ore have independent resident views and keep their original saved identities.
+
+Ice includes all four empire families across security bands, former empire systems in Pochven, and
+the Shattered Ice Field. The reproducible input includes 117 high-security, 106 low-security,
+596 nullsec and Pochven, and 100 shattered locations. Historical DOTLAN observations supply the nullsec
+composition, with the original empire quarter as the Pochven fallback. Observations in all 383 reachable
+DOTLAN region-list results were cross-checked against this ice roster. Ten ore and ice profiles use the
+shared resident Sleeper defender owner and their pinned warp-start delay. Gas includes the 41 nullsec
+Cytoserocin nebulae in their documented regions or constellations.
+
+The exporter reads pinned dungeon archetypes, room-local deposit positions and whole resource units.
+An eligible system has one ordinary site slot per family. Ore and gas retain a three-day lifetime and a
+ten-minute replacement cooldown. Empire, nullsec and former empire ice remains until depletion and
+returns six hours later. Shattered ice uses a finite lifetime with the same six-hour replacement cooldown.
+Replacement, harvesting and defender retirement commit together. Remote Agency ore counts reveal the
+availability of eligible systems without spawning their sites. The scanner publishes the local ore and
+ice anomalies and probe-resolved gas signatures under their native archetypes.
+
+On a full paid Cytoserocin cycle, a blast profile can damage nearby ships and drones through the same
+resistance, loss settlement and notifications as other environmental damage. The blast and harvested
+inventory settle together. Elemental damage values come from observed nebula behavior. Eden uses a 10%
+roll and a 15 km reach from the cloud surface as local calibration. The larger two Spacious Nebula
+clouds carry its reported hazardous variant. Thick, Vaporous, Small and Saintly lack a confirmed blast
+profile. The catalog does not provide Tranquility's global spawn rates, exact blast geometry or proc
+probabilities. Gated beginner mining layouts, phased fields and rare mining escalations remain separate
+encounter mechanics.
+
+[CCP Catalyst mining content](https://www.eveonline.com/news/view/catalyst-expansion-notes#Mining-Content) ·
+[CCP resource realignment](https://www.eveonline.com/news/view/resources-realigned) ·
+[UniWiki ore anomalies](https://wiki.eveuniversity.org/Asteroids_and_ore#Ore_anomalies) ·
+[UniWiki ice distribution](https://wiki.eveuniversity.org/Ice_harvesting#Ice_distribution) ·
+[DOTLAN systems](https://evemaps.dotlan.net/region) ·
+[UniWiki shattered system roster](https://wiki.eveuniversity.org/List_of_Shattered_Systems) ·
+[UniWiki wormhole sites](https://wiki.eveuniversity.org/Wormhole_sites) ·
+[UniWiki Pochven](https://wiki.eveuniversity.org/Pochven#Mining_sites_in_Pochven) ·
+[UniWiki Cytoserocin observations](https://wiki.eveuniversity.org/Gas_cloud_harvesting#Cytoserocin)
+
+EVE.js 261108.1 supplied the behavioral comparison for ice, ore and gas admission. Reviewed
+`iceSystemAuthority.js` SHA-256 prefix `9018F1373F6D6A5B`, `oreAnomalySecurityAuthority.js`
+`BCA5D8C8F6FD390A`, and `kspaceGasPlacementAuthority.js` `75914D7B6623D68F`. The archived DOTLAN
+ice roster SHA-256 prefix is `98A179602A4AFD2F`. Build 3662168
+`evedungeons/client/anomalyTracker.py` SHA-256 prefix `92028E6EA8F86B72` confirms the local dungeon
+archetype and the remote known-site versus count distinction. `tools/Export-MiningCatalog.py` reproduces
+the site and fixture data from a read-only pinned SQLite catalog.
+
+**Automated validation.** The exact border ore, ice catalog and paid gas blast cases passed. They exercise Agency
+discovery and identity, resource geometry, depletion, restart, and explosion timing and damage. The build and test
+details are recorded in the [feature audit](../feature-audit-3662168.md#mining-compression-and-salvage-update-december-2-2026).
+
+## Known-space gas defenders
+
+Twenty-three build-3662168 nebula layouts contain NPC entity anchors. Eden attaches their defenders to the saved gas
+site using the same encounter owner as guarded wormhole reservoirs. The catalog supplies positions, acquisition ranges
+and fixed sentry types. Crab Spider, Thick, Frosty, Snowy Owl, Moth and Arctic Fox use authored patrols assembled from
+the pinned NPC types. The other layouts use faction patrols placed at the pinned anchors because their client records
+give grouping IDs without the member tables.
+
+The initial patrol appears on arrival where the encounter calls for a warp-in defense. The first paid harvest at
+Frosty starts a fifteen-minute response deadline. Removing 500 units at Snowy Owl brings its patrol. Defenders and
+pending responses retire with the last cloud or the site's expiry. Their internal encounter is excluded from remote
+signature and combat site directories. The larger COSMOS layouts use their initial defense with Eden patrols;
+scripted reinforcement thresholds belong to the individual encounters.
+[Crab Spider](https://wiki.eveuniversity.org/Crab_Spider_Nebula) · [Thick](https://wiki.eveuniversity.org/Thick_Nebula) ·
+[Frosty](https://wiki.eveuniversity.org/Frosty_Nebula) · [Snowy Owl](https://wiki.eveuniversity.org/Snowy_Owl_Nebula) ·
+[Arctic Fox](https://wiki.eveuniversity.org/Arctic_Fox_Nebula)
+
+**Automated validation.** `GasNebulaGuardTests.CrabSpiderDefendersSpawnOnceOnArrivalAndRetireWithTheLastCloud` passed in
+14.73 seconds after a 13-second build. It verifies the reported transport and escort roster, once-only arrival,
+parent deadline, checkpoint reopen and last-cloud retirement.
+
 ## Ice harvesting and public ice fields (November 9, 2026)
 
 All **six static ice tools** in build 3662168 now fit and operate: Ice Harvester I/II/ORE
@@ -2678,6 +2851,39 @@ Both Python policy suites passed (3 catalog tests in 0.227 seconds; 9 formatting
 **Live acceptance:** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks:** Inspect priced Industry/reprocessing quotes and resulting wallet entries; inspect belt removal/restoration across a renewal boundary; inspect the three hulls' native insurance quotes. Use an isolated economy world. Native rendering, input and economic pacing remain unverified.
+
+## HostCram belt renewal identity repair
+
+On December 2, 2026, HostCram logged `Duplicate resident WorldBeltRenewal identity` on `150561a7`. The saved world had 51
+catalog belt IDs assigned to the wrong solar system and 104,064 renewal rows for IDs outside the belt catalog. Startup had
+included mining-site deposits with `BeltId = 0` when creating deadlines. SQLite generated identities for those rows, including
+IDs already reserved for real belts. The resident lookup introduced in `9ad486ef` looked up existing deadlines by system
+before inserting by belt ID, so visiting a belt whose row held the wrong system could stop a capsuleer simulation pass.
+
+Startup now matches saved renewal rows and populated deposits against belt identities and locations in the active catalog.
+It removes rows outside the belt catalog and corrects the system of existing belts while preserving their deadlines. The
+resident population path checks the primary key if the system lookup misses. Ordinary field population preserves saved ore
+quantities, and startup still processes overdue catalog belts on their saved schedule.
+
+### Automated validation
+
+`ResourceRenewalTests.ResidentBeltPopulationRepairsSavedSystemWithoutRenewingOreEarly` reproduced the production exception
+on the original code and passed after the repair. The affected selection passed all 73 tests in 46.36 seconds. The
+solution build finished in 11.73 seconds with zero warnings or errors. Both Python policy suites passed nine cases each.
+Formatting passed in an isolated checkout. The primary workspace's formatting run also picked up unrelated cached NuGet
+files under `.artifacts`, so that run reported failures in those files.
+
+```text
+FullyQualifiedName~ResourceRenewalTests|FullyQualifiedName~WorldConfigurationTests|FullyQualifiedName~EconomicLifecycleTests|FullyQualifiedName~TrafficGeometryTests|FullyQualifiedName~TrafficPreparationTests|FullyQualifiedName~WorldInitializationTests
+```
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
 
 ## PLEX history and multibuy structure discovery (November 8, 2026)
 

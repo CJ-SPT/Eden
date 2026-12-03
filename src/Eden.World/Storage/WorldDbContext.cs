@@ -149,8 +149,11 @@ public sealed partial class WorldDbContext(string path) : DbContext
         JetcanSchema.Configure(model);
         Eden.World.Structures.StructureSchema.Configure(model);
         Eden.World.Structures.StructureReinforcementDefaultsSchema.Configure(model);
+        Eden.World.Structures.StructureAccessProfileSchema.Configure(model);
         Eden.World.Structures.StructureCloneFeeSchema.Configure(model);
         Eden.World.Structures.StructureOfficeFeeSchema.Configure(model);
+        Eden.World.Structures.StructureMarketFeeSchema.Configure(model);
+        Eden.World.Structures.StructureIndustryFeeSchema.Configure(model);
         Eden.World.Agents.MissionSchema.Configure(model);
         Eden.World.Capsuleers.TrafficSchema.Configure(model);
         Eden.World.Information.InformationSchema.Configure(model);
@@ -167,6 +170,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Inventory.CargoContainerSchema.Configure(model);
         Eden.World.Inventory.DeployedCargoContainerSchema.Configure(model);
         Eden.World.Exploration.AbyssalSchema.Configure(model);
+        Eden.World.Exploration.ProvingSchema.Configure(model);
         ModuleConditionSchema.Configure(model);
         SpatialNavigationSchema.Configure(model);
         Eden.World.Flight.CapitalTravelSchema.Configure(model);
@@ -188,7 +192,6 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<WorldRemoteRepair>().HasOne<OwnedItem>().WithMany().HasForeignKey(r => r.ModuleId);
         model.Entity<WorldRemoteRepair>().HasOne<Pilot>().WithMany().HasForeignKey(r => r.PilotId);
         model.Entity<WorldRemoteRepair>().HasOne<Ship>().WithMany().HasForeignKey(r => r.SourceShipId);
-        model.Entity<WorldRemoteRepair>().HasOne<Ship>().WithMany().HasForeignKey(r => r.TargetId);
         model.Entity<WorldRemoteRepair>().HasIndex(r => r.TargetId);
         model.Entity<WorldRemoteAssistance>().ToTable("WorldRemoteAssistance").HasKey(r => r.ModuleId);
         model.Entity<WorldRemoteAssistance>().HasOne<OwnedItem>().WithMany().HasForeignKey(r => r.ModuleId);
@@ -236,9 +239,13 @@ public sealed partial class WorldDbContext(string path) : DbContext
             .HasKey(c => new { c.NpcId, c.TypeId });
         model.Entity<WorldNpcMiningCargo>().HasOne<WorldNpc>().WithMany().HasForeignKey(c => c.NpcId);
         PersonalSettingsSchema.Configure(model);
+        Eden.World.Chat.PlayerChatRoomSchema.Configure(model);
+        Eden.World.Chat.ChatModerationSchema.Configure(model);
+        Eden.World.Chat.ChatHistorySchema.Configure(model);
         PersonalSkillPlanSchema.Configure(model);
         ExpertSystemSchema.Configure(model);
         Eden.World.Docking.ShipSkinLicenseSchema.Configure(model);
+        Eden.World.Market.LoyaltyStoreSchema.Configure(model);
         Eden.World.Docking.AppliedShipSkinSchema.Configure(model);
         model.Entity<SavedPilotNote>().ToTable("WorldPilotNote").HasKey(note => new { note.PilotId, note.TargetId });
         model.Entity<SavedPilotNote>().HasOne<Pilot>().WithMany().HasForeignKey(note => note.PilotId);
@@ -269,11 +276,15 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<SavedContract>().HasOne<Pilot>().WithMany().HasForeignKey(c => c.AcceptorId).OnDelete(DeleteBehavior.NoAction);
         model.Entity<SavedContract>().HasIndex(c => new { c.IssuerId, c.Status });
         model.Entity<SavedContract>().HasIndex(c => new { c.AssigneeId, c.Status });
+        model.Entity<SavedContract>().HasIndex(c => new { c.OrganizationAssigneeId, c.Status });
+        model.Entity<SavedContract>().HasIndex(c => new { c.IssuerCorporationId, c.Status });
+        model.Entity<SavedContract>().HasIndex(c => c.AcceptorCorporationId);
         model.Entity<SavedContractBid>().ToTable("WorldContractBid").HasKey(b => b.Id);
         model.Entity<SavedContractBid>().HasOne<SavedContract>().WithMany().HasForeignKey(b => b.ContractId);
         model.Entity<SavedContractBid>().HasOne<Pilot>().WithMany().HasForeignKey(b => b.BidderId);
         model.Entity<SavedContractBid>().HasIndex(b => new { b.ContractId, b.Id });
         model.Entity<SavedContractBid>().HasIndex(b => new { b.BidderId, b.ContractId });
+        model.Entity<SavedContractBid>().HasIndex(b => new { b.BidderCorporationId, b.ContractId });
         model.Entity<SavedContractItem>().ToTable("WorldContractItem").HasKey(i => i.Id);
         model.Entity<SavedContractItem>().HasOne<SavedContract>().WithMany().HasForeignKey(i => i.ContractId);
         model.Entity<SavedContractEscrow>().ToTable("WorldContractEscrow").HasKey(e => e.ItemId);
@@ -287,7 +298,13 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<SavedContractChange>().HasOne<Pilot>().WithMany().HasForeignKey(c => c.PilotId);
         model.Entity<SavedContractChange>().HasOne<SavedContract>().WithMany().HasForeignKey(c => c.ContractId);
         model.Entity<SavedContractChange>().HasIndex(c => new { c.PilotId, c.Id });
-        model.Entity<OwnedItem>().HasQueryFilter(i => !Set<SavedContractEscrow>().Any(e => e.ItemId == i.Id));
+        HypernetSchema.Configure(model);
+        model
+            .Entity<OwnedItem>()
+            .HasQueryFilter(item =>
+                !Set<SavedContractEscrow>().Any(escrow => escrow.ItemId == item.Id)
+                && !Set<SavedHypernetEscrow>().Any(escrow => escrow.ItemId == item.Id)
+            );
         model.Entity<Ship>().HasQueryFilter(s => !Set<SavedContractEscrow>().Any(e => e.ItemId == s.Id));
         model.Entity<SavedInboxNotification>().ToTable("WorldInboxNotification").HasKey(n => n.Id);
         model.Entity<SavedInboxNotification>().HasOne<Pilot>().WithMany().HasForeignKey(n => n.ReceiverId);
@@ -477,6 +494,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<IndustryJob>().Property(j => j.Probability).HasDefaultValue(1d);
         model.Entity<IndustryJob>().HasOne<Pilot>().WithMany().HasForeignKey(j => j.PilotId);
         model.Entity<IndustryJob>().HasIndex(j => new { j.PilotId, j.Status });
+        model.Entity<IndustryJob>().HasIndex(j => new { j.CorporationId, j.Status });
         model.Entity<IndustryJob>().HasIndex(j => j.BlueprintId);
         model
             .Entity<WorldWreck>()
@@ -577,8 +595,16 @@ public sealed partial class WorldDbContext(string path) : DbContext
         model.Entity<WorldNpc>().Property(n => n.RepairRevision).HasDefaultValue(0L);
         model
             .Entity<WorldNpcEnergy>()
-            .ToTable("WorldNpcEnergy", t => t.HasCheckConstraint("CK_NpcEnergy_Charge", "Charge>=0"))
+            .ToTable(
+                "WorldNpcEnergy",
+                t =>
+                {
+                    t.HasCheckConstraint("CK_NpcEnergy_Charge", "Charge>=0");
+                    t.HasCheckConstraint("CK_NpcEnergy_RepairLevel", "RepairLevel BETWEEN 0 AND 1");
+                }
+            )
             .HasKey(n => n.NpcId);
+        model.Entity<WorldNpcEnergy>().Property(n => n.RepairLevelAt).HasDefaultValue(0L);
         model.Entity<WorldNpcEnergy>().HasOne<WorldNpc>().WithMany().HasForeignKey(n => n.NpcId).OnDelete(DeleteBehavior.Cascade);
         model.Entity<WorldNpc>().HasIndex(n => n.SystemId);
         model.Entity<WorldNpc>().HasIndex(n => n.EncounterId);

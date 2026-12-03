@@ -3,6 +3,7 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Redemption;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Redemption;
 using Eden.Gameplay.Skills;
@@ -44,7 +45,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
         if (prior is not null)
         {
             if (
-                prior.TypeId != grant.TypeId
+                (prior.TypeId != grant.TypeId && RetiredMiningForemanLinks.Replacement(grant.TypeId) != prior.TypeId)
                 || prior.Quantity != grant.Quantity
                 || prior.Label != grant.Label
                 || prior.Description != grant.Description
@@ -318,7 +319,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
             || item is null
             || original.PilotId != pilotId
             || item.OwnerId != pilotId
-            || item.TypeId != original.TypeId
+            || (item.TypeId != original.TypeId && RetiredMiningForemanLinks.Replacement(original.TypeId) != item.TypeId)
             || item.Quantity != original.Quantity
             || item.Singleton
             || item.Online
@@ -340,7 +341,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
             {
                 AccountId = accountId,
                 Reference = $"#reverse/{original.Id}",
-                TypeId = original.TypeId,
+                TypeId = item.TypeId,
                 Quantity = original.Quantity,
                 Label = original.Label,
                 Description = original.Description,

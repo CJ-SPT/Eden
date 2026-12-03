@@ -39,6 +39,7 @@ internal sealed class NpcEncounterStore(
     private NpcSceneContacts ReadSceneOwned(int systemId, SpacePosition position, long now)
     {
         using var ownership = LiveWorld.Find(database.Path)?.Enter();
+        CombatAnomalyStore.AdvanceSleeperEscalations(database, systemId, now);
         PilotMissionStore.AdvanceMissionReinforcements(database, systemId, now);
         militiaHubs?.Ensure(systemId, now);
         using (database.EnterMovement())
@@ -60,6 +61,7 @@ internal sealed class NpcEncounterStore(
         // Take the resident owner before the shared movement gate. Bot execution
         // already owns the world when it requests these same views.
         using var ownership = LiveWorld.Find(database.Path)?.Enter();
+        CombatAnomalyStore.AdvanceSleeperEscalations(database, systemId, now);
         PilotMissionStore.AdvanceMissionReinforcements(database, systemId, now);
         militiaHubs?.Ensure(systemId, now);
         using (database.EnterMovement())
@@ -90,6 +92,7 @@ internal sealed class NpcEncounterStore(
     private IReadOnlyList<NpcSimulationContact> AdvanceOwned(int systemId, long now)
     {
         using var ownership = LiveWorld.Find(database.Path)?.Enter();
+        CombatAnomalyStore.AdvanceSleeperEscalations(database, systemId, now);
         PilotMissionStore.AdvanceMissionReinforcements(database, systemId, now);
         militiaHubs?.Ensure(systemId, now);
         using (database.EnterMovement())
@@ -218,6 +221,11 @@ internal sealed class NpcEncounterStore(
             .Select(e => e.Contact()!)
             .ToLookup(e => e.SourceId);
         var aggression = world.Set<NpcAggression>().Where(a => Enumerable.Contains(ids, a.NpcId)).ToDictionary(a => a.NpcId);
+        var repairIds = npcs.Where(n => NpcRepairRules.IsDue(n.ShieldRepairAt, n.ArmorRepairAt, now)).Select(n => n.Id).ToArray();
+        var repairEnergy =
+            repairIds.Length == 0
+                ? null
+                : world.Set<WorldNpcEnergy>().Where(e => Enumerable.Contains(repairIds, e.NpcId)).ToDictionary(e => e.NpcId);
         var profiles = npcs.Select(n => n.TypeId).Distinct().ToDictionary(id => id, id => ReadProfile(catalog, id));
         NpcWeaponContact? Weapon(WorldNpc npc)
         {
@@ -243,7 +251,7 @@ internal sealed class NpcEncounterStore(
         );
         foreach (var npc in npcs)
         {
-            NpcRepairPersistence.Advance(npc, profiles[npc.TypeId].Attributes, now);
+            NpcRepairPersistence.Advance(npc, profiles[npc.TypeId].Attributes, now, repairEnergy?.GetValueOrDefault(npc.Id));
             if (NpcMotion.Engaged(npc) && !aggression.ContainsKey(npc.Id))
             {
                 NpcMotion.Return(npc, profiles[npc.TypeId].Type.GroupId);
@@ -310,21 +318,18 @@ internal sealed class NpcEncounterStore(
                                 now,
                                 checked((int)attributes.GetValueOrDefault(DogmaAttributeId.EntityTurretType))
                             ),
-                        mining
-                            .GetValueOrDefault(n.Id)
-                            ?.Transit(n)
-                            ?.Course(
-                                database.MotionStamps.GetValueOrDefault(systemId),
-                                now,
-                                new(
-                                    0,
-                                    (float)(type.Radius ?? 0),
-                                    type.Mass ?? 0,
-                                    NpcMotion.Agility(attributes),
-                                    (float)effective[n.Id].GetValueOrDefault(DogmaAttributeId.MaxVelocity),
-                                    0
-                                )
+                        (mining.GetValueOrDefault(n.Id)?.Transit(n) ?? CombatAnomalyStore.DrifterTransit(world, n))?.Course(
+                            database.MotionStamps.GetValueOrDefault(systemId),
+                            now,
+                            new(
+                                0,
+                                (float)(type.Radius ?? 0),
+                                type.Mass ?? 0,
+                                NpcMotion.Agility(attributes),
+                                (float)effective[n.Id].GetValueOrDefault(DogmaAttributeId.MaxVelocity),
+                                0
                             )
+                        )
                     )
                     {
                         AnchorKind = n.AnchorKind,

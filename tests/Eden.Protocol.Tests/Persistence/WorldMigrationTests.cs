@@ -9,6 +9,7 @@ using Eden.Data.World.Propulsion;
 using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Protocol.Tests.Structures;
 using Eden.Server;
@@ -23,6 +24,68 @@ namespace Eden.Protocol.Tests.Persistence;
 
 public sealed class WorldMigrationTests
 {
+    [Fact]
+    public void Version269UpgradePreservesExistingSleeperProgress()
+    {
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock, freshInitialization: true);
+        const int system = 31000118;
+        long activated = clock.Now;
+        long expires = activated + SleeperRules.SiteLifetime;
+        using (WorldDbContext saved = new(fixture.Path))
+        {
+            saved.Add(
+                new WorldCombatAnomaly
+                {
+                    Id = CombatAnomalyRules.FirstSiteId,
+                    SystemId = system,
+                    Wave = 0,
+                }
+            );
+            saved.SaveChanges();
+            saved.Database.ExecuteSqlRaw(
+                """
+                ALTER TABLE WorldSleeperSite DROP COLUMN CapitalState;
+                ALTER TABLE WorldSleeperSite DROP COLUMN RelayId;
+                ALTER TABLE WorldSleeperSite DROP COLUMN DrifterId;
+                ALTER TABLE WorldSleeperSite DROP COLUMN DrifterWarpAt;
+                ALTER TABLE WorldSleeperSite DROP COLUMN DrifterTransitJson;
+                PRAGMA user_version=269;
+                """
+            );
+            saved.Database.ExecuteSql(
+                $"""
+                INSERT INTO WorldSleeperSite (
+                    Id, SystemId, ActivatedAt, ExpiresAt, HackStarts, HackFailures, HackResolutions, AggressedWave)
+                VALUES ({CombatAnomalyRules.FirstSiteId}, {system}, {activated}, {expires}, 2, 1, 1, 0);
+                """
+            );
+        }
+        WorldDatabase database = new(fixture.Path);
+        WorldInitialization.Initialize(database);
+        WorldInitialization.Initialize(database);
+        using var reopened = ServerServices.Build(database, liveWorld: true);
+        var economy = reopened.GetRequiredService<LiveWorld>().Economy;
+        var progress = economy.Inspect(world => world.Set<SavedSleeperSite>().Find(CombatAnomalyRules.FirstSiteId)!);
+        Assert.Equal(
+            (system, activated, expires, 2, 1, 1, 0),
+            (
+                progress.SystemId,
+                progress.ActivatedAt,
+                progress.ExpiresAt,
+                progress.HackStarts,
+                progress.HackFailures,
+                progress.HackResolutions,
+                progress.AggressedWave
+            )
+        );
+        Assert.Equal(SleeperCapitalState.None, progress.CapitalState);
+        Assert.Null(progress.RelayId);
+        Assert.Null(progress.DrifterId);
+        Assert.Null(progress.DrifterWarpAt);
+        Assert.Null(progress.DrifterTransitJson);
+    }
+
     [Fact]
     public void Version242UpgradeBackfillsResearchInvitationWithoutChangingTheProject()
     {

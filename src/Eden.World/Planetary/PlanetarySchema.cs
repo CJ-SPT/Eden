@@ -7,8 +7,11 @@ namespace Eden.World.Planetary;
 
 internal static class PlanetarySchema
 {
+    internal const int Version = 273;
+
     internal static void Configure(ModelBuilder model)
     {
+        PlanetaryResourceSchema.Configure(model);
         model.Entity<SavedPlanetaryColony>().ToTable("WorldPlanetaryColony").HasKey(c => new { c.PilotId, c.PlanetId });
         model.Entity<SavedPlanetaryColony>().HasOne<Pilot>().WithMany().HasForeignKey(c => c.PilotId);
         model.Entity<SavedPlanetaryColony>().HasIndex(c => c.PlanetId);
@@ -21,9 +24,11 @@ internal static class PlanetarySchema
         model.Entity<SavedPlanetaryOffice>().ToTable("WorldPlanetaryOffice").HasKey(o => o.PlanetId);
         model.Entity<SavedPlanetaryOffice>().Property(o => o.PlanetId).ValueGeneratedNever();
         model.Entity<SavedPlanetaryOffice>().HasIndex(o => o.SystemId);
+        model.Entity<SavedPlanetaryOffice>().HasIndex(o => o.CorporationId);
     }
 
-    internal static void Upgrade(WorldDbContext world) =>
+    internal static void Upgrade(WorldDbContext world, long now)
+    {
         world.Database.ExecuteSqlRaw(
             """
             CREATE TABLE IF NOT EXISTS WorldPlanetaryColony(
@@ -47,4 +52,25 @@ internal static class PlanetarySchema
             CREATE INDEX IF NOT EXISTS IX_WorldPlanetaryOffice_SystemId ON WorldPlanetaryOffice(SystemId);
             """
         );
+        PlanetaryResourceSchema.Upgrade(world, now);
+        var columns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldPlanetaryOffice')").ToArray();
+        if (!columns.Contains("CorporationId"))
+        {
+            world.Database.ExecuteSqlRaw(
+                """
+                ALTER TABLE WorldPlanetaryOffice ADD COLUMN CorporationId INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE WorldPlanetaryOffice ADD COLUMN OwnershipStartedAt INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE WorldPlanetaryOffice ADD COLUMN Stage INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE WorldPlanetaryOffice ADD COLUMN StageEndsAt INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE WorldPlanetaryOffice ADD COLUMN ReinforceHour INTEGER NOT NULL DEFAULT 0;
+                ALTER TABLE WorldPlanetaryOffice ADD COLUMN PolicyJson TEXT NOT NULL DEFAULT '';
+                ALTER TABLE WorldPlanetaryOffice ADD COLUMN CombatJson TEXT NOT NULL DEFAULT '';
+                ALTER TABLE WorldPlanetaryOffice ADD COLUMN ReinforcedUntil INTEGER NOT NULL DEFAULT 0;
+                """
+            );
+        }
+        world.Database.ExecuteSqlRaw(
+            "CREATE INDEX IF NOT EXISTS IX_WorldPlanetaryOffice_CorporationId ON WorldPlanetaryOffice(CorporationId)"
+        );
+    }
 }

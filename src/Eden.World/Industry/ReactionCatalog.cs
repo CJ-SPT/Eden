@@ -21,13 +21,9 @@ internal static class ReactionCatalog
 {
     private const int CompositeFormulaGroup = 1888;
     private const int PolymerFormulaGroup = 1889;
+    private const int BiochemicalFormulaGroup = 1890;
     private const int MolecularForgedFormulaGroup = 4097;
-    private const int FirstRacialEnhancerFormula = 57496;
-    private const int LastRacialEnhancerFormula = 57499;
-    private const int FirstRacialStabilizerFormula = 57503;
-    private const int LastRacialStabilizerFormula = 57506;
     private const int UnrefinedMoonMaterialGroup = 428;
-    private const int CompressedPrismaticite = 90307;
 
     private static readonly CatalogDefinition<FrozenDictionary<int, ReactionRecipe>> s_recipes = new("reaction-recipes", Load);
 
@@ -49,27 +45,21 @@ internal static class ReactionCatalog
     internal static bool IsMoonAlchemyOutput(CatalogDbContext catalog, int typeId) =>
         catalog.Definitions.GlobalDefinition(s_alchemyOutputs).Contains(typeId);
 
-    internal static StructureService? Service(int formula, int group) =>
+    internal static StructureService? Service(int group) =>
         group switch
         {
             CompositeFormulaGroup => StructureService.CompositeReactions,
             PolymerFormulaGroup => StructureService.HybridReactions,
-            MolecularForgedFormulaGroup
-                when formula
-                    is >= FirstRacialEnhancerFormula
-                        and <= LastRacialEnhancerFormula
-                        or >= FirstRacialStabilizerFormula
-                        and <= LastRacialStabilizerFormula => StructureService.BiochemicalReactions,
+            BiochemicalFormulaGroup or MolecularForgedFormulaGroup => StructureService.BiochemicalReactions,
             _ => null,
         };
 
     private static FrozenDictionary<int, ReactionRecipe> Load(CatalogDbContext catalog, int unused)
     {
         var definitions = catalog.Definitions;
-        var formulas = new[] { CompositeFormulaGroup, PolymerFormulaGroup, MolecularForgedFormulaGroup }
-            .SelectMany(group => definitions.TypesInGroup(group).Select(id => (Id: id, Service: Service(id, group))))
-            .Where(formula => formula.Service.HasValue)
-            .ToDictionary(formula => formula.Id, formula => formula.Service!.Value);
+        var formulas = new[] { CompositeFormulaGroup, PolymerFormulaGroup, BiochemicalFormulaGroup, MolecularForgedFormulaGroup }
+            .SelectMany(group => definitions.TypesInGroup(group).Select(id => (Id: id, Service: Service(group)!.Value)))
+            .ToDictionary(formula => formula.Id, formula => formula.Service);
         var types = definitions.FindMany(CatalogData.Client.Types, formulas.Keys.Select(id => (long)id));
         var activities = definitions.Pin(CatalogData.Client.Blueprints);
         return activities
@@ -94,7 +84,6 @@ internal static class ReactionCatalog
             || recipe.Materials is not { Length: > 0 } materials
             || materials.Any(m =>
                 m.TypeID is not (> 0 and <= int.MaxValue)
-                || m.TypeID == CompressedPrismaticite
                 || m.Quantity is not (> 0 and <= int.MaxValue)
                 || catalog.FittingType(m.TypeID.Value) is null
             )

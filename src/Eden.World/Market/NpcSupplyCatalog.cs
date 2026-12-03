@@ -5,6 +5,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Market;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.World.Capsuleers;
@@ -164,7 +165,9 @@ internal sealed partial class PilotMarketStore
                 continue;
             }
             long? price =
-                bid && Eden.Gameplay.Exploration.SleeperRules.BlueLootPriceCents(typeId) is long redemption ? redemption
+                bid && typeId == AbyssalLootRules.SurveyDatabase
+                    ? AbyssalLootRules.SurveyDatabaseRedemptionIsk * MarketDefinitions.CentsPerIsk
+                : bid && SleeperRules.BlueLootPriceCents(typeId) is long redemption ? redemption
                 : MarketSnapshotCatalog.Quotes.TryGetValue(typeId, out var quote)
                     ? bid ? quote.BuyCents
                         : quote.SellCents

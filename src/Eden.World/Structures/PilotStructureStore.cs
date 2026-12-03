@@ -1,17 +1,22 @@
+using Eden.Data.Catalog;
 using Eden.Data.World.Alliances;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
+using Eden.World.Sovereignty;
 using Eden.World.Storage;
 
 namespace Eden.World.Structures;
@@ -21,7 +26,14 @@ internal sealed partial class PilotStructureStore(
     WorldDatabase database,
     TimeProvider clock,
     Eden.Gameplay.Sovereignty.IPilotEntosis? entosis = null
-) : IPilotStructures, IStructureContacts, IMoonExtractions, IStructureGameMaster, IMoonExtractionGameMaster, IUpwellCloneFees
+)
+    : IPilotStructures,
+        IStructureContacts,
+        IMoonExtractions,
+        IStructureGameMaster,
+        IMoonExtractionGameMaster,
+        IUpwellCloneFees,
+        IMetenoxHarvesting
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 
@@ -152,6 +164,10 @@ internal sealed partial class PilotStructureStore(
         {
             return false;
         }
+        if (StructureAccessProfileStore.Grants(world, structure, pilotId, StructureSetting.CanDock) is bool profileAccess)
+        {
+            return profileAccess;
+        }
         var entries = world.Filter<SavedStructureAccess>(a => a.StructureId == structure.Id).ToArray();
         if (entries.FirstOrDefault(a => a.MemberId == pilotId) is { } individual)
         {
@@ -172,8 +188,18 @@ internal sealed partial class PilotStructureStore(
         return pilot.CorporationId == structure.CorporationId || structure.PublicAccess;
     }
 
-    internal static bool ServiceAccess(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long pilotId) =>
-        Access(world, structure, pilotId)
+    internal static bool ServiceAccess(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedStructure structure,
+        long pilotId,
+        StructureSetting? setting = null
+    ) =>
+        (
+            setting is { } required
+                ? StructureAccessProfileStore.Grants(world, structure, pilotId, required) ?? Access(world, structure, pilotId)
+                : Access(world, structure, pilotId)
+        )
         && world.Pilots.Find(pilotId) is { } pilot
         && Eden.World.FactionWarfare.MilitiaEnlistmentStore.CanUseStructureServices(world, catalog, pilot, structure.SystemId);
 
@@ -278,6 +304,8 @@ internal sealed partial class PilotStructureStore(
             structure.ReinforceHour
         )
         {
+            AccessProfileId = StructureAccessProfileStore.ForStructure(world, structure),
+            PendingReinforcement = ReadPendingReinforcement(structure),
             Capacitor = fitting is null ? null : StructureEnergy.Read(world, structure.Id, fitting.Attributes, now).Charge,
             Fitting = fitting,
             Magazines = world is EconomyTransaction ? Magazines(world, structure) : [],
@@ -330,17 +358,50 @@ internal sealed partial class PilotStructureStore(
         Execute(
             (world, catalog, now) =>
                 world.Set<SavedStructure>().Find(structureId) is { } structure
-                && (
-                    service == StructureService.CynoBeacon ? CapitalNavigationStore.CanUseBeacon(world, catalog, structure, pilotId, now)
-                    : service == StructureService.JumpBridge ? PilotJumpBridgeStore.CanUse(world, catalog, structure, pilotId, now)
-                    : service == StructureService.JumpClone
-                        ? StructureCloneFees.AvailableCost(world, catalog, structure, pilotId) is not null
-                    : service == StructureService.Offices ? UpwellOfficeFees.AvailableCost(world, catalog, structure, pilotId) is not null
-                    : ServiceAccess(world, catalog, structure, pilotId) && Snapshot(world, catalog, structure).Services.Contains(service)
-                ),
+                && HasService(world, catalog, structure, pilotId, now, service),
             pilotId: pilotId,
             structureId: structureId
         );
+
+    public IReadOnlyList<StructureService> AvailableServices(long pilotId, long structureId) =>
+        Execute<IReadOnlyList<StructureService>>(
+            (world, catalog, now) =>
+            {
+                if (world.Set<SavedStructure>().Find(structureId) is not { } structure)
+                {
+                    return [];
+                }
+                var services = Snapshot(world, catalog, structure, now).Services;
+                return services.Where(service => HasService(world, catalog, structure, pilotId, now, service, services)).ToArray();
+            },
+            pilotId: pilotId,
+            structureId: structureId
+        );
+
+    private static bool HasService(
+        WorldAction world,
+        CatalogDbContext catalog,
+        SavedStructure structure,
+        long pilotId,
+        long now,
+        StructureService service,
+        IReadOnlyList<StructureService>? active = null
+    ) =>
+        service switch
+        {
+            StructureService.CynoBeacon => CapitalNavigationStore.CanUseBeacon(world, catalog, structure, pilotId, now),
+            StructureService.JumpBridge => PilotJumpBridgeStore.CanUse(world, catalog, structure, pilotId, now),
+            StructureService.JumpClone or StructureService.Medical => StructureCloneFees.AvailableCost(world, catalog, structure, pilotId)
+                is not null,
+            StructureService.Market => UpwellMarketFees.AvailableRate(world, catalog, structure, pilotId) is not null,
+            StructureService.Offices => UpwellOfficeFees.AvailableCost(world, catalog, structure, pilotId) is not null,
+            StructureService.AutomaticMoonMining => CanAccessMetenox(world, catalog, structure, pilotId),
+            _ => ServiceAccess(world, catalog, structure, pilotId)
+                && (active ?? Snapshot(world, catalog, structure, now).Services).Contains(service)
+                && (
+                    UpwellIndustryFeeRules.Kind(service) is null || UpwellIndustryFees.Rate(world, structure, pilotId, service) is not null
+                ),
+        };
 
     IReadOnlyList<UpwellCloneFee> IUpwellCloneFees.Read(long pilotId, long profileId) =>
         StructureCloneFees.Read(database, pilotId, profileId);
@@ -415,10 +476,23 @@ internal sealed partial class PilotStructureStore(
             (world, catalog, _) =>
             {
                 var structure = Require(world, structureId);
-                Manage(world, structure, pilotId);
+                bool gunnerOnly = !HasManagementRole(world, structure, pilotId) && IsAuthorizedGunner(world, catalog, structure, pilotId);
+                if (!gunnerOnly)
+                {
+                    Manage(world, structure, pilotId);
+                }
                 return world
                     .Filter<OwnedItem>(i =>
-                        i.LocationId == structureId && i.OwnerId == structure.CorporationId && i.FlagId != (int)InventoryFlag.AssetSafety
+                        i.LocationId == structureId
+                        && i.OwnerId == structure.CorporationId
+                        && i.FlagId != (int)InventoryFlag.AssetSafety
+                        && i.FlagId != (int)InventoryFlag.MoonMaterialBay
+                    )
+                    .Where(i =>
+                        !gunnerOnly
+                        || i.FlagId == (int)InventoryFlag.FighterBay
+                        || i.FlagId == (int)InventoryFlag.Cargo
+                        || i.FlagId >= (int)InventoryFlag.LowSlot0 && i.FlagId <= (int)InventoryFlag.HighSlot7
                     )
                     .OrderBy(i => i.Id)
                     .AsEnumerable()
@@ -461,12 +535,12 @@ internal sealed partial class PilotStructureStore(
             item is null
             || item.OwnerId != pilotId
             || item.LocationId != ship.Id
-            || item.FlagId != (int)InventoryFlag.Cargo
+            || !StructureRules.IsDeploymentHold(item.FlagId)
             || item.Quantity < 1
             || item.Singleton
         )
         {
-            throw new InvalidDataException("The packaged structure must be in your active ship's cargo.");
+            throw new InvalidDataException("The packaged structure must be in your active ship's cargo, fleet or infrastructure hold.");
         }
         var profile = StructureCatalog.Require(catalog, item.TypeId);
         if (profile.Family is StructureFamily.SovereigntyHub or StructureFamily.Skyhook)
@@ -474,14 +548,26 @@ internal sealed partial class PilotStructureStore(
             throw new InvalidDataException("Launch sovereignty hubs and Orbital Skyhooks through their dedicated Deploy action.");
         }
         int system = position.SystemId ?? catalog.RequireStation(ship.StationId).SolarSystemId;
-        CapitalNavigationStore.CheckPlacement(world, item.TypeId, system, corporation.Id);
+        var restrictions = catalog.Read(CatalogData.Client.Solarsystemcontent, (long)system);
         double security = catalog.Definitions.SystemSecurity.GetValueOrDefault(system);
         if (
             (profile.DisallowHighSecurity || !profile.Dockable) && security >= StructureRules.HighSecurityBoundary
-            || system is 30000142 or 30002187 or 30002659 or 30002510 or 30002053
+            || restrictions?.DisallowedAnchorCategories?.Contains(StructureRules.CategoryId) == true
+            || restrictions?.DisallowedAnchorGroups?.Contains(profile.GroupId) == true
+            || catalog.FindSystem(system)?.RegionId == HomeStationRules.PochvenRegion
         )
         {
             throw new InvalidDataException("This structure cannot be deployed in this system.");
+        }
+        CapitalNavigationStore.CheckPlacement(world, item.TypeId, system, corporation.Id);
+        var hostileClaim = HostileClaim(world, system, corporation.Id);
+        if (hostileClaim is not null && profile.Size == StructureSize.Medium)
+        {
+            decimal adm = SovereigntyDevelopmentPersistence.Read(world, system, now).DefenseMultiplier;
+            if (StructureRules.BlocksHostileDeployment(item.TypeId, adm))
+            {
+                throw new InvalidDataException("The claiming alliance's Activity Defense Multiplier blocks this structure deployment.");
+            }
         }
         var point = deployment.Position;
         if (
@@ -497,6 +583,10 @@ internal sealed partial class PilotStructureStore(
         int? moonId = profile.Family is StructureFamily.Refinery or StructureFamily.MoonDrill
             ? MoonMiningRules.FindPoint(point, MoonMiningCatalog.Points(catalog, system))
             : null;
+        if (profile.Family == StructureFamily.MoonDrill && moonId is null)
+        {
+            throw new InvalidDataException("Deploy the Metenox at a moon mining point.");
+        }
         if (deployment.MoonId is int requestedMoon && requestedMoon != moonId)
         {
             throw new InvalidDataException("The selected moon does not match the structure's deployment position.");
@@ -517,9 +607,29 @@ internal sealed partial class PilotStructureStore(
         }
         foreach (var obstacle in SystemObjects.Geometry(catalog, system))
         {
-            if (obstacle.Solid && point.DistanceTo(obstacle.Position) < obstacle.Radius + profile.Radius + StructureRules.Separation)
+            double separation = StructureRules.DeploymentSeparation(
+                profile.GroupId,
+                obstacle.GroupId,
+                obstacle.CategoryId,
+                moonId.HasValue
+            );
+            if (separation > 0 && point.DistanceTo(obstacle.Position) < obstacle.Radius + profile.Radius + separation)
             {
                 throw new InvalidDataException("The deployment position is too close to a celestial, gate or station.");
+            }
+            if (CelestialWarpPoint.HasFixedWarpInPoint(obstacle))
+            {
+                double warpSeparation = StructureRules.DeploymentSeparation(
+                    profile.GroupId,
+                    obstacle.GroupId,
+                    obstacle.CategoryId,
+                    nearMiningBeacon: false,
+                    warpPoint: true
+                );
+                if (warpSeparation > 0 && point.DistanceTo(CelestialWarpPoint.Resolve(obstacle, point)) < profile.Radius + warpSeparation)
+                {
+                    throw new InvalidDataException("The deployment position is too close to a celestial warp-in point.");
+                }
             }
         }
         if (
@@ -527,9 +637,11 @@ internal sealed partial class PilotStructureStore(
                 .Filter<SavedStructure>(s => s.SystemId == system && s.State != StructureState.Destroyed)
                 .AsEnumerable()
                 .Any(s =>
-                    point.DistanceTo(new(s.X, s.Y, s.Z))
-                    < StructureRules.Separation + profile.Radius + StructureCatalog.Require(catalog, s.TypeId).Radius
-                )
+                {
+                    var blocker = StructureCatalog.Require(catalog, s.TypeId);
+                    double separation = StructureRules.DeploymentSeparation(profile.GroupId, blocker.GroupId, blocker.CategoryId, false);
+                    return separation > 0 && point.DistanceTo(new(s.X, s.Y, s.Z)) < separation + profile.Radius + blocker.Radius;
+                })
         )
         {
             throw new InvalidDataException("The deployment position is too close to another structure.");
@@ -561,9 +673,9 @@ internal sealed partial class PilotStructureStore(
             Y = point.Y,
             Z = point.Z,
             Yaw = deployment.Yaw,
-            State = StructureState.Anchoring,
+            State = profile.Dockable ? StructureState.AnchorVulnerable : StructureState.Anchoring,
             StateEndsAt = checked(
-                now + StructureRules.Duration(StructureRules.AnchorDuration(profile), world.Settings.Structures.AnchoringSpeed)
+                now + (profile.Dockable ? StructureRules.InitialAnchorRepairDuration : AnchorDuration(world, profile, hostileClaim, now))
             ),
             DeployedAt = now,
             LowPowerAt = now,
@@ -571,6 +683,7 @@ internal sealed partial class PilotStructureStore(
             HasCore = profile.BuiltinCoreTypeId.HasValue,
         };
         world.Add(structure);
+        StructureAccessProfileStore.DeploymentProfile(world, structure, deployment.AccessProfileId);
         PilotJumpBridgeStore.Place(world, catalog, structure, deployment.DestinationSystemId, now);
         Consume(world, item, 1);
         world.SaveChanges();
@@ -611,6 +724,19 @@ internal sealed partial class PilotStructureStore(
             world.SaveChanges();
         }
         return Snapshot(world, catalog, structure, now);
+    }
+
+    private static SavedSovereigntyClaim? HostileClaim(WorldAction world, int system, int corporation) =>
+        world.Set<SavedSovereigntyClaim>().Find(system) is { } claim
+        && claim.CorporationId != corporation
+        && world.Set<SavedAllianceMember>().Find(corporation)?.AllianceId != claim.AllianceId
+            ? claim
+            : null;
+
+    private static long AnchorDuration(WorldAction world, StructureProfile profile, SavedSovereigntyClaim? claim, long at)
+    {
+        int index = claim is null ? 0 : SovereigntyRules.StrategicIndex(claim.ClaimedAt, at);
+        return StructureRules.Duration(StructureRules.AnchorDuration(profile, index), world.Settings.Structures.AnchoringSpeed);
     }
 
     private StructureResult Update(
@@ -763,6 +889,7 @@ internal sealed partial class PilotStructureStore(
             structureId,
             (world, catalog, structure, _, now) =>
             {
+                CorporationRoleStore.RequireDirector(world, pilotId, CorporationRoleStore.Current(world, pilotId));
                 if (cancel)
                 {
                     structure.UnanchorAt = null;
@@ -847,6 +974,7 @@ internal sealed partial class PilotStructureStore(
                                     .ToArray(),
                                 Yaw = s.Yaw,
                                 Battle = battle,
+                                Metenox = MetenoxScene(catalog, s, modules[s.Id]),
                                 DeploymentTimer =
                                     s.State == StructureState.DeployVulnerable
                                     && s.DeployStartedAt is long start
@@ -871,7 +999,7 @@ internal sealed partial class PilotStructureStore(
                     })
                     .ToArray();
                 long deadline = structures
-                    .SelectMany(s => new[] { s.StateEndsAt, s.UnanchorAt, s.DeployEndsAt })
+                    .SelectMany(s => new[] { s.StateEndsAt, s.UnanchorAt, s.DeployEndsAt, s.NextReinforceApply })
                     .Concat(modules.Values.SelectMany(values => values).Where(module => module.Online).Select(module => module.NextFuelAt))
                     .Where(d => d.HasValue && d.Value > now)
                     .Select(d => d!.Value)

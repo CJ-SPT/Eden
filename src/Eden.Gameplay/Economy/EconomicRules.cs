@@ -13,7 +13,7 @@ public sealed record EconomicConfiguration
     public bool RenewBelts { get; init; } = true;
     public int RenewalHourUtc { get; init; } = 11;
 
-    // An explicit offline-world default, not a claim about a live EVE system.
+    // Minimum system activity index for the hosted world.
     public decimal DefaultManufacturingIndex { get; init; } = 0.01m;
     public IReadOnlyList<AdjustedPrice> AdjustedPrices { get; init; } = [];
     public IReadOnlyList<ManufacturingIndex> ManufacturingIndices { get; init; } = [];
@@ -99,10 +99,23 @@ public static class EconomicRules
         double index,
         bool alpha,
         double security = 0,
-        bool research = false
+        bool research = false,
+        double blueprintCostMultiplier = 1,
+        double facilityCostMultiplier = 1,
+        decimal facilityTax = NpcFacilityTax
     )
     {
-        if (!double.IsFinite(value) || !double.IsFinite(index) || value < 0 || index is < 0 or > 1)
+        if (
+            !double.IsFinite(value)
+            || !double.IsFinite(index)
+            || value < 0
+            || index is < 0 or > 1
+            || !double.IsFinite(blueprintCostMultiplier)
+            || blueprintCostMultiplier <= 0
+            || !double.IsFinite(facilityCostMultiplier)
+            || facilityCostMultiplier <= 0
+            || facilityTax is < 0 or > 1
+        )
         {
             throw new InvalidDataException("Invalid manufacturing price inputs.");
         }
@@ -111,8 +124,10 @@ public static class EconomicRules
         // subtracts one, then adds that product to the system-index cost.
         double alphaCost = alpha ? value * (1 + (double)AlphaTax - 1) : 0;
         return new(
-            checked(ClientRound(value * index + alphaCost, 0) * MarketDefinitions.CentsPerIsk),
-            checked(ClientRound(baseValue * (double)NpcFacilityTax, 0) * MarketDefinitions.CentsPerIsk),
+            checked(
+                ClientRound(value * blueprintCostMultiplier * index * facilityCostMultiplier + alphaCost, 0) * MarketDefinitions.CentsPerIsk
+            ),
+            checked(ClientRound(baseValue * (double)facilityTax, 0) * MarketDefinitions.CentsPerIsk),
             checked(
                 ClientRound(baseValue * (double)SccSurcharge * (research ? ResearchSccDiscount : 1), 0) * MarketDefinitions.CentsPerIsk
             ),

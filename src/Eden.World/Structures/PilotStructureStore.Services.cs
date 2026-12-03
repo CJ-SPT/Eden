@@ -164,6 +164,11 @@ internal sealed partial class PilotStructureStore
             {
                 throw new InvalidDataException("Moon mining services require a refinery bound to a moon mining point.");
             }
+            if (item.TypeId == MetenoxRules.DrillType)
+            {
+                CheckMetenoxOnlining(world, catalog, structure);
+                module.OnlineSince = now;
+            }
             if (CapitalNavigationStore.ServiceType(profile.Family) == item.TypeId)
             {
                 if (profile.Family == StructureFamily.JumpBridge && world.Set<SavedJumpBridge>().Find(structure.Id) is null)
@@ -174,7 +179,8 @@ internal sealed partial class PilotStructureStore
                 module.OnlineSince = now;
             }
             Fuel(world, catalog, structure, service, AdjustedFuel(catalog, profile, service, service.OnlineFuel));
-            module.NextFuelAt = checked(now + StructureRules.FuelInterval);
+            long interval = item.TypeId == MetenoxRules.DrillType ? MetenoxCatalog.Settings(catalog).Interval : StructureRules.FuelInterval;
+            module.NextFuelAt = checked(now + interval);
         }
         else
         {
@@ -256,7 +262,8 @@ internal sealed partial class PilotStructureStore
         var item = AccessibleItem(world, pilot, structure, itemId);
         var type = catalog.RequireItem(item.TypeId);
         int amount = quantity ?? item.Quantity;
-        if (type.GroupId != StructureRules.FuelBlockGroup)
+        var profile = StructureCatalog.Require(catalog, structure.TypeId);
+        if (!MetenoxRules.AcceptsFuel(profile.Family, item.TypeId, type.GroupId))
         {
             throw new InvalidDataException("The structure fuel bay accepts fuel blocks.");
         }
@@ -264,10 +271,7 @@ internal sealed partial class PilotStructureStore
             .Filter<OwnedItem>(i => i.LocationId == structureId && i.FlagId == StructureRules.FuelBayFlag)
             .AsEnumerable()
             .Sum(i => PilotInventoryStore.Volume(catalog, i.TypeId) * i.Quantity);
-        if (
-            used + PilotInventoryStore.Volume(catalog, item.TypeId) * amount
-            > StructureCatalog.Require(catalog, structure.TypeId).FuelCapacity
-        )
+        if (used + PilotInventoryStore.Volume(catalog, item.TypeId) * amount > profile.FuelCapacity)
         {
             throw new InvalidDataException("The structure fuel bay does not have enough space.");
         }
@@ -333,9 +337,12 @@ internal sealed partial class PilotStructureStore
         var due = (
             systemId is int system
                 ? world.Filter<SavedStructure>(s =>
-                    s.SystemId == system && (s.StateEndsAt <= now || s.UnanchorAt <= now || s.DeployEndsAt <= now)
+                    s.SystemId == system
+                    && (s.StateEndsAt <= now || s.UnanchorAt <= now || s.DeployEndsAt <= now || s.NextReinforceApply <= now)
                 )
-                : world.Filter<SavedStructure>(s => s.StateEndsAt <= now || s.UnanchorAt <= now || s.DeployEndsAt <= now)
+                : world.Filter<SavedStructure>(s =>
+                    s.StateEndsAt <= now || s.UnanchorAt <= now || s.DeployEndsAt <= now || s.NextReinforceApply <= now
+                )
         ).ToArray();
         if (world is EconomyTransaction)
         {
@@ -359,22 +366,24 @@ internal sealed partial class PilotStructureStore
             var previous = structure.State;
             var profile = StructureCatalog.Require(catalog, structure.TypeId);
             if (
-                world is EconomyTransaction
-                && structure.State == StructureState.AnchorVulnerable
-                && world.Set<SavedStructureBattle>().Find(structure.Id)?.RepairAt is long anchorAt
+                structure.State == StructureState.AnchorVulnerable
+                && (world.Set<SavedStructureBattle>().Find(structure.Id)?.RepairAt ?? structure.StateEndsAt) is long anchorAt
                 && anchorAt <= now
             )
             {
-                SetOperatingState(
-                    world,
-                    catalog,
-                    structure,
-                    StructureState.Anchoring,
-                    anchorAt,
-                    checked(
-                        anchorAt + StructureRules.Duration(StructureRules.AnchorDuration(profile), world.Settings.Structures.AnchoringSpeed)
-                    )
-                );
+                var claim = HostileClaim(world, structure.SystemId, structure.CorporationId);
+                long deadline = checked(anchorAt + AnchorDuration(world, profile, claim, anchorAt));
+                if (world is EconomyTransaction && world.Set<SavedStructureBattle>().Find(structure.Id) is not null)
+                {
+                    StructureCombatTargets.ClearContributions(world, structure.Id);
+                    SetOperatingState(world, catalog, structure, StructureState.Anchoring, anchorAt, deadline);
+                }
+                else
+                {
+                    structure.State = StructureState.Anchoring;
+                    structure.StateStartedAt = anchorAt;
+                    structure.StateEndsAt = deadline;
+                }
             }
             if (structure.State == StructureState.Anchoring && structure.StateEndsAt <= now)
             {
@@ -421,6 +430,7 @@ internal sealed partial class PilotStructureStore
             {
                 structure.StateEndsAt = null;
             }
+            ApplyReinforcementSchedule(world, structure, now);
             if (previous != structure.State && world is EconomyTransaction && !(structure.UnanchorAt <= now))
             {
                 StructureIndustry.Synchronize(world, catalog, structure, structure.StateStartedAt);
@@ -439,12 +449,17 @@ internal sealed partial class PilotStructureStore
         {
             var structure = Require(world, group.Key);
             var profile = StructureCatalog.Require(catalog, structure.TypeId);
+            long until = stopping.TryGetValue(structure.Id, out var stop) ? stop.UnanchorAt!.Value : now;
+            if (profile.Family == StructureFamily.MoonDrill)
+            {
+                AdvanceMetenox(world, catalog, structure, until);
+                continue;
+            }
             var modules = group.ToDictionary(m => m.ItemId);
             var profiles = modules.Values.ToDictionary(
                 m => m.ItemId,
                 m => StructureCatalog.Service(catalog, world.Set<OwnedItem>().Find(m.ItemId)!.TypeId)
             );
-            long until = stopping.TryGetValue(structure.Id, out var stop) ? stop.UnanchorAt!.Value : now;
             var reserves = world
                 .Filter<OwnedItem>(i => i.LocationId == structure.Id && i.FlagId == StructureRules.FuelBayFlag)
                 .AsEnumerable()

@@ -79,6 +79,10 @@ internal static partial class DroneCatalog
             ShipHealth.DefenseFrom(attributes),
             hybrid ? DroneRules.Kind(attributes.GetValueOrDefault(DogmaAttributeId.DroneBandwidthUsed), required) : CombatDroneKind.Utility,
             utility
-        );
+        )
+        {
+            RequiresRorqual = UtilityDroneRules.RequiresRorqual(MutationCatalog.BaseType(catalog, typeId)),
+            DroneGroup = type.GroupId,
+        };
     }
 }

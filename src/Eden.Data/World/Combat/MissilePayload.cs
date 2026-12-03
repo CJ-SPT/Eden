@@ -11,7 +11,8 @@ internal sealed record MissilePayload(
     BreacherPayload? Breacher = null,
     double EnvironmentDamage = 0,
     MissileTarget? Target = null,
-    CombatParty? Source = null
+    CombatParty? Source = null,
+    double BlastRadius = 0
 );
 
 [JsonSerializable(typeof(MissilePayload))]

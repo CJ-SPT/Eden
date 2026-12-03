@@ -8,6 +8,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Persistent player channels and moderation](#persistent-player-channels-and-moderation)
+- [Native chat history](#native-chat-history)
 - [Chat certificate required for launch, December 1, 2026](#chat-certificate-required-for-launch-december-1-2026)
 - [Help and Rookie Help chat](#help-and-rookie-help-chat)
 - [Chat invitation declines](#chat-invitation-declines)
@@ -33,6 +35,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Contact notification CSPA](#contact-notification-cspa)
 - [Persistent notification inbox and contact messages](#persistent-notification-inbox-and-contact-messages)
 - [Persistent mailing lists](#persistent-mailing-lists)
+- [Paid mailing-list posts](#paid-mailing-list-posts)
 - [Mailing-list folders after mail synchronization](#mailing-list-folders-after-mail-synchronization)
 - [Mailing-list organization access](#mailing-list-organization-access)
 - [Live organization mail and mailbox selection](#live-organization-mail-and-mailbox-selection)
@@ -42,6 +45,69 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Persistent personal EVE Mail](#persistent-personal-eve-mail)
 - [Station guests, November 4, 2026](#station-guests-november-4-2026)
 
+
+## Persistent player channels and moderation
+
+Build **3662168** creates player channels through `XmppChatMgr.CreatePlayerOwnedChannel`. The native channel browser
+discovers them through `disco#items`, including results marked `node='owner'` for the requesting pilot. The settings
+dialog reads and submits `muc#owner` forms, and deleting a player channel sends the `destroy` child in that namespace.
+The forms carry the display name, description, password requirement and public, moderated or members-only access.
+The join sends the password in the MUC presence and expects error 401 for the password prompt or 407 for denied access.
+The server stores a salted password digest. Channel owners can edit settings and destroy rooms. Operators can set the subject
+and moderate access. Configuration changes send MUC status 104 so joined clients refresh the caption.
+
+The native `muc#admin` requests use `jid` for affiliations and `nick` for roles. Affiliation requests distinguish characters,
+corporations and alliances through `reason`. Owners can add co-owners or transfer ownership while retaining at least one owner.
+Operators can grant membership, remove or block users, kick occupants and change speaking roles. Timed bans and mutes use
+`urn:xmpp:expiring_record`, with a separate `#search` query. The native timed ban sends outcast, registers the deadline and
+then clears the affiliation. Eden keeps the deadline active through that last step and restores access when it expires.
+An unauthorized join fails before history can be replayed. Active owners retain an active successor when transferring ownership.
+Elevated chat staff can recover ownership of a room via `GrantChannelOwnership`. Co-owner access survives founder retirement.
+
+Schema **275** checkpoints channel settings and moderation policies through the resident owner. Player-channel IDs survive restart
+and continue increasing after deletion. Channel deletion removes associated moderation and history in the same action.
+Eden keeps up to 512 access entries per channel. Group exclusions take precedence over ordinary membership grants, and owner
+and operator privileges are assigned to individual characters. A moderator can update several different targets in one request.
+
+The stock archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. Inert inspection covered
+`xmppchatclient/xmppchatchannels.py` lines 110–126, `xmppchannelsettings.py` lines 180–261 and 278–327,
+`xmppchatsvc.py` lines 1204–1229, 1476–1635, `xmpp/xmppConnection.py` lines 252–273 and `xmppchatclient/const.py`.
+EVE.js **261108.1** `xmppChatMgrService.js` (SHA-256 prefix `9d976fd0b8ae`) and `xmppStubServer.js`
+(`9058203c0dc4`) supplied reference behavior for channel administration. [XMPP Multi-User Chat](https://xmpp.org/extensions/xep-0045.html) ·
+[EVE University Help channels](https://wiki.eveuniversity.org/Getting_Started_in_EVE_Online)
+
+## Native chat history
+
+Build **3662168** requests `<history seconds='…'/>` inside the MUC join presence on an idle-channel connection check.
+`xmppchatclient/xmppchatwindow.py` lines 1345–1361 calculate the elapsed window, `xmpp/xmppConnection.py` lines
+246–247 forward the value, and `xmpp/xmpphandler.py` lines 298–309 emit the presence. The groupchat handler at
+`xmppchatclient/xmppchatsvc.py` lines 462–492 consumes the ordinary groupchat body. Its window timestamps the
+displayed message when received. The pinned archive SHA-256 is
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+
+Eden retains the latest 25 accepted bodies in each ordinary Local, Help, corporation, alliance, militia and player
+room. Delayed Local, private conversations and fleet rooms use live delivery. A requested lookback has a
+seven-day cap and requires a successful join under current channel access, including custom passwords and moderation.
+The server sends older bodies in acceptance order after presence and roster and before the subject. Each carries an
+XMPP delayed-delivery stamp with its original server timestamp. Repeat joins while still in a channel skip sequences
+already queued to that connection. Regular joins request no replay. When a replayed author is offline, the requesting
+connection can read their public character and organization metadata while it retains access to the room. This provides
+the data the pinned client uses for corporation and alliance blocks. The client writes its own local chat logs.
+
+World schema 275 checkpoints bounded, immutable per-room history. It saves a message before live publication and
+archives a buffered first send when its successful join publishes it. Destroying a custom room removes its archive.
+EVE.js **261108.1** `xmppStubServer.js` lines 165–171, 243–261 and 960–1001 (SHA-256 prefix `9058203c0dc4`)
+corroborates the native seconds selector and per-connection cursor. [XMPP MUC history](https://xmpp.org/extensions/xep-0045.html#enter-managehistory) ·
+[Delayed delivery](https://xmpp.org/extensions/xep-0203.html) · [EVE University log locations](https://wiki.eveuniversity.org/EVE_logs)
+
+**Automated validation.** `FullyQualifiedName~Eden.Protocol.Tests.Chat.ChatHistoryTests` passed both cases in 6.96 seconds.
+Loopback TLS covers the native join, access and window validation, replay ordering and timestamps, live delivery,
+and repeat joins. The resident checkpoint test covers the first-send race, history bounds, delayed Local, zero SQL
+commands and connections on warmed sends, failed projection, and reopening the saved history after retry.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Compare messages recovered by the client's idle-channel check with a second pilot's chat log.
 
 ## Chat certificate required for launch, December 1, 2026
 
@@ -640,7 +706,10 @@ Local's native roster has a build-specific quirk: `_HandleXmppPresence` ignores 
 
 Changing systems removes old Local membership before further sends are accepted; a stale/forged join or send to another system fails. Docked and undocked pilots share the same solar-system room. Corporation rooms continue across system changes. Disconnect, reconnect, logoff, leave and host shutdown release memberships and notify remaining viewers. Recipient queues hold at most 256 deliveries; a stalled receiver disconnects instead of blocking other pilots. Messages are limited to 1,024 characters and three per second per connection, with 20 joined and 20 created rooms per pilot, plus bounded XML size/depth and a 128-connection listener cap. XML DTDs/external entities are rejected.
 
-Private conversations are created through `CreatePrivateChannel`, access is limited to the named participants, and the native mediated invitation carries the verified inviter's JID. Runtime player-created rooms support creation, joining, discovery and display names. Dynamic room IDs use a random host namespace so stale saved IDs do not alias newly created rooms after restart. Chat messages, private/public room definitions and delivery state are transient; server-side archives, offline messaging, persistent channel settings, topic/moderation controls and federation remain unimplemented. Existing client-side chat logs remain client-owned.
+Private conversations use `CreatePrivateChannel` and stay limited to named participants. Mediated invitations carry the
+verified inviter's JID. Private conversation IDs use a random host namespace. The original implementation also used this
+namespace for player channels. Later milestones added [saved player channels and moderation](#persistent-player-channels-and-moderation)
+and [native chat history](#native-chat-history). Existing client-side logs remain client-owned.
 
 The host keeps its stable chat certificate/private key in `chat-tls.pfx` beside the world database, outside version control. Windows imports its private key with UserKeySet because Schannel rejects ephemeral keys for TLS; the key container is released with the certificate. The launcher API adds optional `ChatCertificatePem` metadata. The companion launcher change appends only the public certificate to the **prepared copy's** `tq/bin64/packages/certifi/cacert.pem` before launch, idempotently preserving the original roots. It neither disables TLS nor installs a system trust root. Older servers without this field retain their existing launch behavior. `--prepare-login` provisions this trust for the isolated development client as well. Rebuild/restart the server and use the rebuilt launcher for this feature; remote hosts must expose TCP 5222 in addition to their existing ports.
 
@@ -778,7 +847,7 @@ World version **49** adds `WorldInboxNotification`, with a recipient foreign key
 
 ## Persistent mailing lists
 
-Replaced the permanent empty `mailingListsMgr.GetJoinedLists` compatibility response with persistent lists. Added `GetInfo`, `Create`, `Join`, `Leave`, `Delete`, `GetMembers`, `KickMembers`, `SetMembersMuted`, `SetMembersOperator`, `SetMembersClear`, `GetSettings`, `SetDefaultAccess`, `SetEntitiesAccess`, `ClearEntityAccess`, `GetWelcomeMail`, `SaveWelcomeMail`, `SendWelcomeMail` and `ClearWelcomeMail`. `mailMgr.SendMail` now accepts one list alongside up to 50 direct recipients, including list-only sends, and `MarkAsReadByList`, `MarkAsUnreadByList` and `MoveToTrashByList` operate on the caller's private copies. Native list controls supply zero mail cost and reject nonzero legacy cost arguments. See also [organization access](#mailing-list-organization-access).
+Replaced the permanent empty `mailingListsMgr.GetJoinedLists` compatibility response with persistent lists. Added `GetInfo`, `Create`, `Join`, `Leave`, `Delete`, `GetMembers`, `KickMembers`, `SetMembersMuted`, `SetMembersOperator`, `SetMembersClear`, `GetSettings`, `SetDefaultAccess`, `SetEntitiesAccess`, `ClearEntityAccess`, `GetWelcomeMail`, `SaveWelcomeMail`, `SendWelcomeMail` and `ClearWelcomeMail`. `mailMgr.SendMail` now accepts one list alongside up to 50 direct recipients, including list-only sends, and `MarkAsReadByList`, `MarkAsUnreadByList` and `MoveToTrashByList` operate on the caller's private copies. This milestone accepted only zero mail cost. See [paid list posts](#paid-mailing-list-posts) and [organization access](#mailing-list-organization-access).
 
 Inert inspection of build **3662168** `mailingListsSvc.pyj`, `evemailingListConfig.pyj`, `mailSvc.pyj`, `appConst.pyj` and Carbon `format.pyj` establishes fields and calls. Create returns a list ID. Join returns a KeyVal with `id`, lookup `name`, `displayName`, `isMuted`, `isOperator` and `isOwner`. Joined lists are keyed by list ID. Members are a dictionary of pilot IDs to role integers **0/1/2/3** for muted/member/operator/owner. Settings contain `defaultAccess`, `defaultMemberAccess`, zero `mailCost` and an entity/access dictionary with **0/1** for blocked/allowed. Welcome reads use an indexable empty/one-row list with Unicode `title` and `body`, matching the fields the editor consumes. The reply's list of KeyVals is inferred from the client. The access editor's legacy `lookupSvc.LookupPCOwners(query, exact)` returns rows with `ownerID`, `ownerName`, `typeID` and `groupID` for name selection in its allow and block controls.
 
@@ -803,6 +872,40 @@ Reference: unchanged `code.ccp` SHA-256 **37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF491
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Create/join a list and exchange a broadcast between disposable pilots; use roles and allow/block/welcome controls; reconnect and inspect historic list mail, labels and alerts. Native rendering, input and list-cache presentation remain unverified.
+
+### Paid mailing-list posts
+
+Build **3662168** `mailingListsSvc.py` lines 68–79 and 138–139 forward the cost on `Create` and `SetDefaultAccess`.
+`evemailingListConfig.py` lines 379–391 and 455–457 show stock access controls for enrollment and role, with the
+cost omitted and defaulted to zero. `Join` and the welcome calls are ordinary RPCs. `mailSvc.py` lines 960–966
+passes list-only and mixed sends through `CSPAChargedAction`. In `eveMisc.py` lines 90–100, the wrapper displays
+`ContactCostNotApproved` with `totalCost` and `totalCostISK` and retries using `approvedCost`.
+The pinned `code.ccp` SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+EVE.js **261108.1** `mailState.js` and `mailingListsMgrService.js` persist the cost and return it in settings.
+Their SHA-256 prefixes are `82b61a1f917e` and `c1973fa7d32c`.
+The build 3662168 SDE `accountingEntryTypes` row **35** identifies the CONCORD Spam Prevention Act journal entry.
+[EVE University mail and CSPA](https://wiki.eveuniversity.org/EVE_Mail#CSPA)
+
+Eden applies a flat post charge to the list address, added to any applicable direct-recipient CSPA fees. An owner
+or operator can set it through the cost argument, using whole ISK up to the same **1,000,000 ISK** limit as personal
+charges. `GetSettings` returns `mailCost` and the EVE.js `cost` alias. Joining, automated welcomes and moderator welcome
+broadcasts are free. Personal CSPA fees apply only to pilots explicitly addressed in the send. A pilot addressed directly
+and through the list receives one copy.
+
+Each retry checks the current quote. Membership, sender and recipient checks, the wallet balance, CONCORD debits,
+mailbox delivery and reply/forward flags share one resident transaction. Each charged destination has a wallet entry
+referencing its pilot or mailing-list ID. Version **275** adds `WorldMailingList.MailCostIsk`, with a free-posting
+default for existing lists. Settings, wallet entries and delivery survive checkpoint reopen.
+
+**Automated validation.** `NativePaidListMailRequotesAndCommitsOneChargePerDestination` passed in 8.93 seconds after
+a zero-warning build. It covers fee changes, direct and list overlap, insufficient funds, role checks, free welcome
+messages, wallet history, reply status and checkpoint reopen. `ExistingListsUpgradeWithFreePostingAndPreserveMembership`
+passed in the 91-case mail, mailing-list, contact, calendar and fleet invitation charge filter (41.84 seconds).
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Send list mail to a list with a fee configured through `SetDefaultAccess` and inspect
+the native approval and wallet journal.
 
 ### Mailing-list folders after mail synchronization
 

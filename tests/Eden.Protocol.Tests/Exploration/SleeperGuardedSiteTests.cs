@@ -3,11 +3,14 @@ using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Mining;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Mining;
+using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Protocol.Tests.Persistence;
 using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Exploration;
@@ -22,6 +25,44 @@ namespace Eden.Protocol.Tests.Exploration;
 
 public sealed class SleeperGuardedSiteTests
 {
+    [Fact]
+    public void ResidentSleepersSkipTheZephyrAndAcquireAnOrdinaryHullOnSight()
+    {
+        using Fixture f = new();
+        int system = Prepare(f, 1);
+        int hull = (int)TechOneHullType.Zephyr;
+        PassiveCatalogFixture.LoadSmallHull(f.CatalogPath, hull);
+        long zephyr = SmallHullTests.Board(f, hull);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        CombatAnomalyStore sites = new(new(f.Db.Path));
+        var site = sites.List(system, f.Clock.Now).First(site => site.FactionId == SleeperRules.FactionId);
+        sites.Arrive(system, site.Position, f.Clock.Now);
+        var guard = live.Economy.Inspect(world => world.Filter<WorldNpc>(npc => npc.EncounterId == site.Id).First());
+        SpacePosition position = new(guard.X, guard.Y, guard.Z);
+        f.Db.Store.SetPosition(zephyr, position, system);
+        var combat = f.Db.Services.GetRequiredService<INpcCombat>();
+        NpcTargetCandidate scout = new(f.PilotId, zephyr);
+        combat.Acquire([scout], f.Clock.Now);
+        Assert.Empty(combat.Aggressors(zephyr));
+        using (var action = live.Economy.Begin(new(systems: [system], ships: [zephyr])))
+        using (CatalogDbContext catalog = new(f.CatalogPath))
+        {
+            NpcHostility.Record(action, catalog, action.Set<WorldNpc>().Find(guard.Id)!, zephyr, f.Clock.Now);
+            Assert.Null(action.Set<NpcAggression>().Find(guard.Id));
+            action.Commit();
+        }
+
+        var escort = live.Economy.Inspect(world =>
+            world.Pilots.Where(pilot => pilot.Id != f.PilotId).Select(pilot => new NpcTargetCandidate(pilot.Id, pilot.ActiveShipId)).First()
+        );
+        f.Db.Store.SetPosition(escort.ShipId, position + new SpacePosition(500, 0, 0), system);
+        combat.Acquire([scout, escort], f.Clock.Now);
+        Assert.Empty(combat.Aggressors(zephyr));
+        Assert.Contains(guard.Id, combat.Aggressors(escort.ShipId));
+        Assert.False(SleeperRules.IgnoresHull(hull, system, guard.FactionId, SleeperEscalationRules.Recon));
+        Assert.False(SleeperRules.IgnoresHull(hull, CombatAnomalyRules.SystemId, guard.FactionId, guard.TypeId));
+    }
+
     private static int Prepare(Fixture f, int level, bool hacking = false)
     {
         if (hacking)
@@ -252,11 +293,12 @@ public sealed class SleeperGuardedSiteTests
         PassiveCatalogFixture.LoadWormholes(f.CatalogPath);
         using CatalogDbContext catalog = new(f.CatalogPath);
         var definitions = SleeperSiteCatalog.Read(catalog);
-        Assert.Equal(57, definitions.Length);
+        Assert.Equal(67, definitions.Length);
         Assert.Equal(24, definitions.Count(d => d.WormholeKind == WormholeSiteKind.Combat));
         Assert.Equal(12, definitions.Count(d => d.WormholeKind == WormholeSiteKind.Data));
         Assert.Equal(12, definitions.Count(d => d.WormholeKind == WormholeSiteKind.Relic));
         Assert.Equal(9, definitions.Count(d => d.WormholeKind == WormholeSiteKind.Gas));
+        Assert.Equal(10, definitions.Count(d => d.WormholeKind == WormholeSiteKind.Mining));
         Assert.All(
             definitions.SelectMany(d => d.Waves).SelectMany(w => w.Groups).SelectMany(g => g.Types).Distinct(),
             type => Assert.NotNull(SleeperLootCatalog.Drops(type))
@@ -332,6 +374,39 @@ public sealed class SleeperGuardedSiteTests
             }
         }
         Assert.Throws<ArgumentOutOfRangeException>(() => SleeperExplorationLoot.Roll(0, 0, ExplorationKind.Data, 0));
+    }
+
+    [Fact]
+    public void ShatteredIceIsPublicAndItsDefendersWaitForThePinnedWarpDeadline()
+    {
+        const int Shattered = 31002505;
+        const int IceDungeon = 5633;
+        using Fixture f = new();
+        PassiveCatalogFixture.LoadWormholes(f.CatalogPath);
+        PassiveCatalogFixture.LoadMining(f.CatalogPath);
+        using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSql(
+                $"INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,Radius,X,Y,Z) VALUES (50050005,{Shattered},52673,8,2000,0,0,0)"
+            );
+        }
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        MiningSiteStore mining = new(new(f.Db.Path));
+        CombatAnomalyStore encounters = new(new(f.Db.Path), mining: mining);
+        var ice = Assert.Single(mining.Anomalies(Shattered, f.Clock.Now), site => site.DungeonId == IceDungeon);
+        Assert.False(ice.IsSignature);
+        Assert.False(ice.Started);
+        Assert.DoesNotContain(ice.Objects, item => item.CategoryId == AsteroidDefinitions.Category);
+        long encounter = live.Economy.Inspect(world => CombatAnomalyStore.Guarded(world, ice.Id)!.Id);
+        Assert.Empty(live.Economy.Inspect(world => world.Filter<WorldNpc>(npc => npc.EncounterId == encounter).ToArray()));
+        encounters.Activate(Shattered, ice.Position, f.Clock.Now);
+        long due = f.Clock.Now + TimeSpan.TicksPerHour;
+        Assert.Equal(due, live.Economy.Inspect(world => world.Set<WorldCombatAnomaly>().Find(encounter)!.NextWaveAt));
+        _ = mining.Anomalies(Shattered, due - 1);
+        Assert.Empty(live.Economy.Inspect(world => world.Filter<WorldNpc>(npc => npc.EncounterId == encounter).ToArray()));
+        _ = mining.Anomalies(Shattered, due);
+        var defenders = live.Economy.Inspect(world => world.Filter<WorldNpc>(npc => npc.EncounterId == encounter).ToArray());
+        Assert.Equal(3, defenders.Length);
     }
 
     private static CombatAnomaly Choose(PirateExplorationStore store, Fixture f, LiveWorld live, int system, string name)
@@ -502,7 +577,9 @@ public sealed class SleeperGuardedSiteTests
         {
             MiningSiteStore mining = new(new(f.Db.Path));
             CombatAnomalyStore sites = new(new(f.Db.Path), mining: mining);
-            var site = gas ? Assert.Single(mining.Signatures(system, f.Clock.Now)) : sites.List(system, f.Clock.Now)[0];
+            var site = gas
+                ? Assert.Single(mining.Signatures(system, f.Clock.Now))
+                : sites.List(system, f.Clock.Now).First(contact => contact.Mining is null);
             parent = site.Id;
             if (gas)
             {
@@ -538,7 +615,7 @@ public sealed class SleeperGuardedSiteTests
             f.Clock.AdvanceWallTime(TimeSpan.FromSeconds(CombatAnomalyRules.ReplacementSeconds));
             var replaced = gas ? mining.Signatures(system, f.Clock.Now) : sites.List(system, f.Clock.Now);
             Assert.DoesNotContain(replaced, s => s.Id == parent);
-            Assert.Equal(gas ? 1 : 4, replaced.Count);
+            Assert.Equal(gas ? 1 : 4, replaced.Count(contact => gas || contact.Mining is null));
         }
     }
 

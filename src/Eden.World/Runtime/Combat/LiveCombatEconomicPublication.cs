@@ -37,7 +37,8 @@ internal sealed partial class LiveCombatRuntime
                         saved.ReadyAt,
                         saved.MissileReadyAt,
                         saved.LastShotAt,
-                        saved.LastTargetId
+                        saved.LastTargetId,
+                        saved.SustainedCycles
                     );
                 }
                 else

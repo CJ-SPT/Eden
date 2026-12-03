@@ -161,6 +161,12 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
                 || n.Type == InboxNotificationType.WarMercenaryOfferRetracted
                 || n.Type == InboxNotificationType.WarOfferToAllyRetracted
             ),
+            InboxGroup.Structures => rows.Where(n =>
+                n.Type == InboxNotificationType.OrbitalAttacked
+                || n.Type == InboxNotificationType.OrbitalReinforced
+                || n.Type == InboxNotificationType.StructureOwnershipTransferred
+                || n.Type == InboxNotificationType.StructureReinforcementChanged
+            ),
             InboxGroup.Miscellaneous => rows.Where(n =>
                 n.Type == InboxNotificationType.StructureItemsDelivered
                 || n.Type == InboxNotificationType.ExpertSystemExpired
@@ -173,6 +179,9 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
                 || n.Type == InboxNotificationType.MilitiaCorporationStandingWarning
                 || n.Type == InboxNotificationType.MilitiaAllianceStandingWarning
                 || n.Type == InboxNotificationType.MilitiaAllianceStandingRemoval
+            ),
+            InboxGroup.Raffle => rows.Where(n =>
+                n.Type >= InboxNotificationType.HypernetOfferCreated && n.Type <= InboxNotificationType.HypernetOfferFinished
             ),
             // Other notification families have no server producers yet.
             _ => rows.Where(n => false),

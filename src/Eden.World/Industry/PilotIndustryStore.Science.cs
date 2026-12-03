@@ -6,11 +6,12 @@ using Eden.Data.World.Inventory;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Economy;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
-using Eden.World.Corporations;
 using Eden.World.Economy;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
@@ -23,9 +24,15 @@ internal sealed partial class PilotIndustryStore
     // Pinned evetypes.TYPE_LIST_LOWER_INVENTION_SKILL_PROBABILITY.
     private const int LowerInventionSkillProbabilityList = 799;
 
-    private static ClientBlueprints BlueprintDefinition(CatalogDbContext catalog, int typeId) =>
-        catalog.Definitions.Find(CatalogData.Client.Blueprints, typeId.ToString(CultureInfo.InvariantCulture))
-        ?? throw new InvalidDataException("The blueprint definition is unavailable.");
+    private static ClientBlueprints BlueprintDefinition(CatalogDbContext catalog, int typeId)
+    {
+        if (RetiredMiningForemanLinks.IsRetired(typeId))
+        {
+            throw new InvalidDataException("Mining Foreman Link blueprints have been retired.");
+        }
+        return catalog.Definitions.Find(CatalogData.Client.Blueprints, typeId.ToString(CultureInfo.InvariantCulture))
+            ?? throw new InvalidDataException("The blueprint definition is unavailable.");
+    }
 
     private IndustryResult InstallScience(long pilotId, IndustryRequest request)
     {
@@ -47,14 +54,16 @@ internal sealed partial class PilotIndustryStore
         var timeAttribute = ScienceRules.TimeAttribute(request.Activity);
         long now = Now;
         AdvanceFacility(world, catalog, request.FacilityId, now);
+        var account = CheckCorporationAccount(world, pilotId, request.FacilityId, request);
+        long ownerId = account?.CorporationId ?? pilotId;
         var station = supplyCorporation.HasValue
             ? CurrentStation(world, catalog, pilotId, request.FacilityId, StationService.Laboratory)
             : JobStation(world, catalog, pilotId, request.FacilityId, now, request.Activity);
         Eden.World.Structures.StructureIndustry.RequireService(world, catalog, pilotId, request.FacilityId, request.Activity);
         var item =
-            world.Set<OwnedItem>().SingleOrDefault(i => i.Id == request.BlueprintId && i.OwnerId == pilotId)
-            ?? throw new InvalidDataException("The blueprint is unavailable or belongs to another pilot.");
-        CheckBlueprintContainer(world, catalog, item, request);
+            world.Set<OwnedItem>().SingleOrDefault(i => i.Id == request.BlueprintId && i.OwnerId == ownerId)
+            ?? throw new InvalidDataException("The blueprint is unavailable or belongs to another owner.");
+        CheckBlueprintContainer(world, catalog, pilotId, item, request, now);
         var blueprint = ReadBlueprint(world, catalog, item);
         if (blueprint.JobId.HasValue || blueprint.Facility.Id != request.FacilityId || item.TypeId != request.BlueprintTypeId)
         {
@@ -150,6 +159,9 @@ internal sealed partial class PilotIndustryStore
         {
             throw new InvalidDataException("Research and copying output the source blueprint type.");
         }
+        int productTypeId = checked((int)(product?.TypeID ?? item.TypeId));
+        decimal facilityTax = FacilityTax(world, station, pilotId, StructureIndustryRules.Required(request.Activity));
+        var multipliers = IndustryFacilityCatalog.ForProduct(catalog, station, request.Activity, productTypeId);
         var plan = ScienceRules.Plan(
             request,
             new(
@@ -170,12 +182,19 @@ internal sealed partial class PilotIndustryStore
                 skillProbability,
                 checked((int)(product?.Quantity ?? 1)),
                 decryptor,
-                FacilityMultiplier(catalog, station, 2602)
+                multipliers.Time
             ),
             checkQuote: !supplyCorporation.HasValue
         );
         List<InventoryChange> changes = [];
-        ConsumeMaterials(world, catalog, pilotId, Storage(world, catalog, pilotId, station.Id, request.Input), plan.Materials, changes);
+        ConsumeMaterials(
+            world,
+            catalog,
+            ownerId,
+            JobStorage(world, catalog, pilotId, request, now, requireTake: plan.Materials.Count > 0),
+            plan.Materials,
+            changes
+        );
         if (blueprint.Item.CategoryId != (int)InventoryCategory.Relic)
         {
             item = ReserveBlueprint(world, catalog, item, changes);
@@ -190,7 +209,7 @@ internal sealed partial class PilotIndustryStore
                     BlueprintTypeId = item.TypeId,
                     BlueprintCopy = blueprint.RunsRemaining >= 0,
                     StationId = station.Id,
-                    ProductTypeId = checked((int)(product?.TypeID ?? item.TypeId)),
+                    ProductTypeId = productTypeId,
                     Runs = request.Runs,
                     OutputQuantity = request.Activity is IndustryActivity.Invention or IndustryActivity.Copying ? request.Runs : 1,
                     LicensedRuns = request.LicensedRuns,
@@ -210,7 +229,7 @@ internal sealed partial class PilotIndustryStore
                 }
             )
             .Entity;
-        SetJobOutput(world, catalog, job, request);
+        SetJobOutput(world, catalog, job, request, item, now);
         if (supplyCorporation is int owner)
         {
             job.OutputCorporationId = owner;
@@ -225,7 +244,9 @@ internal sealed partial class PilotIndustryStore
             job.ProductTypeId,
             request.Activity,
             now,
-            plan.CostMultiplier
+            plan.CostMultiplier,
+            multipliers.Cost,
+            facilityTax
         );
         if (request.QuotedCharge is { } quoted && (quoted.CostCents != charge.CostCents || quoted.TaxCents != charge.TaxCents))
         {
@@ -233,19 +254,8 @@ internal sealed partial class PilotIndustryStore
         }
         job.CostCents = charge.TotalCents;
         world.SaveChanges();
-        long? balance = null;
-        if (charge.TotalCents > 0)
-        {
-            if (supplyCorporation is int corporation)
-            {
-                CorporationWalletStore.Pay(world, corporation, station.OwnerId, job.Id, EntryType(job.Activity), -charge.TotalCents, now);
-            }
-            else
-            {
-                balance = EconomicStore.Pay(world, pilotId, station.OwnerId, job.Id, EntryType(job.Activity), charge.TotalCents, now);
-            }
-        }
-        return new(ReadJob(world, catalog, job), changes, balance);
+        long? balance = PayCharge(world, pilotId, station, job, charge, account, supplyCorporation, now);
+        return new(ReadJob(world, catalog, job), changes, balance, account);
     }
 
     internal static ManufacturingCharge ScienceCharge(
@@ -257,7 +267,9 @@ internal sealed partial class PilotIndustryStore
         int outputBlueprint,
         IndustryActivity activity,
         long now,
-        double multiplier
+        double multiplier,
+        double facilityCostMultiplier = 1,
+        decimal facilityTax = EconomicRules.NpcFacilityTax
     )
     {
         double value = EconomicStore.Enabled(world) ? BlueprintValue(world, catalog, outputBlueprint) * multiplier : 0;
@@ -270,7 +282,9 @@ internal sealed partial class PilotIndustryStore
             activity,
             now,
             security,
-            Attributes(catalog, sourceBlueprint).GetValueOrDefault(DogmaAttributeId.IndustryJobCostMultiplier, 1)
+            Attributes(catalog, sourceBlueprint).GetValueOrDefault(DogmaAttributeId.IndustryJobCostMultiplier, 1),
+            facilityCostMultiplier,
+            facilityTax
         );
     }
 
@@ -385,7 +399,7 @@ internal sealed partial class PilotIndustryStore
                     new OwnedItem
                     {
                         Id = checked(next + i),
-                        OwnerId = job.OutputCorporationId ?? job.PilotId,
+                        OwnerId = job.CorporationId ?? job.OutputCorporationId ?? job.PilotId,
                         TypeId = job.ProductTypeId,
                         LocationId = job.OutputLocationId ?? job.StationId,
                         FlagId = job.OutputFlagId,

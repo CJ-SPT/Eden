@@ -7,6 +7,7 @@ using Eden.Gameplay.Exploration;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Exploration;
@@ -14,6 +15,7 @@ using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Targeting;
+using Eden.Protocol.Tests.Persistence;
 using Eden.World.Catalog;
 using Eden.World.Exploration;
 using Eden.World.FactionWarfare;
@@ -26,7 +28,7 @@ using Fixture = Eden.Protocol.Tests.Persistence.PassiveFittingTests.Fixture;
 
 namespace Eden.Protocol.Tests.Exploration;
 
-public sealed class HackingWorldTests
+public sealed partial class HackingWorldTests
 {
     private static IReadOnlyList<HackingCoordinate>? PathToCore(HackingBoard board)
     {
@@ -75,17 +77,19 @@ public sealed class HackingWorldTests
         var caches = site.Objects.Where(c => GhostSiteRules.IsCache(c.TypeId) && !GhostSiteRules.IsBonusCache(c.TypeId)).ToArray();
         var first = caches[0];
         f.Db.Store.SetPosition(f.ShipId, first.Position, system);
+        int expectedBlueprint;
         using (WorldDbContext world = new(f.Db.Path))
         {
             var row = world.Set<SavedHackingContainer>().Find(first.Id)!;
             row.LootSeed = Enumerable.Range(0, 100).First(seed => GhostSiteRules.Blueprint(seed, 0, first.TypeId).HasValue);
+            expectedBlueprint = GhostSiteRules.Blueprint(row.LootSeed, 0, first.TypeId)!.Value;
             world.SaveChanges();
         }
         var contact = store.Begin(f.PilotId, module, first.Id, new HashSet<long> { first.Id }, f.Clock.Now);
         Finish(store, f);
         var rewards = Reopen(f).Read(f.PilotId, first.Id, f.Clock.Now).Items;
         Assert.Contains(rewards, i => i.TypeId == 33577);
-        var blueprint = Assert.Single(rewards, i => i.TypeId is 33556 or 33562);
+        var blueprint = Assert.Single(rewards, i => i.TypeId == expectedBlueprint);
         Assert.True(blueprint.Singleton);
         using (WorldDbContext world = new(f.Db.Path))
         {
@@ -534,6 +538,35 @@ public sealed class HackingWorldTests
         Assert.Equal(0, metrics.Commands);
         Assert.Equal(0, metrics.Connections);
         Assert.Equal(0, metrics.FittingCalculations);
+    }
+
+    [Fact]
+    public void EchelonUsesItsDedicatedAnalyzerOnDataContainers()
+    {
+        using var f = Prepare();
+        int hull = (int)TechOneHullType.Echelon;
+        int analyzer = HackingRules.PurloinedSanshaAnalyzer;
+        PassiveCatalogFixture.LoadSmallHull(f.CatalogPath, hull);
+        Assert.Throws<InvalidDataException>(() => f.Fit(analyzer));
+        long ship = SmallHullTests.Board(f, hull);
+        long module = f.Fit(analyzer);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var store = (PirateExplorationStore)f.Db.Services.GetRequiredService<IPirateExploration>();
+        const int system = CombatAnomalyRules.SystemId;
+        var sites = store.Signatures(system, f.Clock.Now);
+        var relic = sites.Single(site => site.Exploration == ExplorationKind.Relic).Objects[0];
+        f.Db.Store.SetPosition(ship, relic.Position, system);
+        Assert.Throws<InvalidDataException>(() => store.Begin(f.PilotId, module, relic.Id, new HashSet<long> { relic.Id }, f.Clock.Now));
+        var data = sites.Single(site => site.Exploration == ExplorationKind.Data).Objects[0];
+        f.Db.Store.SetPosition(ship, data.Position, system);
+        var contact = store.Begin(f.PilotId, module, data.Id, new HashSet<long> { data.Id }, f.Clock.Now);
+        Assert.Equal(ship, contact.ShipId);
+        Assert.Equal(ExplorationKind.Data, contact.Kind);
+        Assert.Equal(new(module, analyzer, 8000, 20, 10000, 130, 40, 3), contact.Module);
+        var origin = new HackingCoordinate(0, 0);
+        var tile = contact.Board.Tiles.First(tile => tile.Hidden && HackingRules.Neighbors(origin, tile.Coordinate));
+        var turn = store.Act(f.PilotId, new(HackingActionKind.Click, tile.Coordinate), f.Clock.Now);
+        Assert.Equal(1, turn.Current.Turn);
     }
 
     [Theory]

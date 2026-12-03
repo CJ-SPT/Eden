@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Globalization;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
+using Eden.Gameplay.Corporations;
 using Eden.Infrastructure.Diagnostics;
 using Eden.World.Catalog;
 using Eden.World.Market;
@@ -60,6 +61,10 @@ internal sealed partial class ResidentEconomy
 
     private void StructureChanged(EconomySavedStructure? before, EconomySavedStructure? after)
     {
+        if (before?.State != after?.State || before?.CorporationId != after?.CorporationId)
+        {
+            RefreshIndustryFacilities();
+        }
         if (after is not null)
         {
             _structures[after.Id] = new(after.Id, after.SystemId, after.TypeId, after.State);
@@ -88,6 +93,9 @@ internal sealed partial class ResidentEconomy
     private readonly SortedSet<(long Expires, long Id)> _openOrders = [];
     private readonly SortedSet<long> _openSellOrders = [];
     private readonly ConcurrentDictionary<long, long> _marketHeads = [];
+    private long _marketEventRevision;
+    private int _openUpwellOrders;
+    internal bool HasUpwellMarketOrders => Volatile.Read(ref _openUpwellOrders) > 0;
     internal long NextExpiry => _openOrders.Count == 0 ? long.MaxValue : _openOrders.Min.Expires;
 
     private EconomyTable<SavedPersonalOrder, EconomySavedPersonalOrder> PersonalBook =>
@@ -101,8 +109,18 @@ internal sealed partial class ResidentEconomy
 
     private void OrderChanged(EconomySavedPersonalOrder? before, EconomySavedPersonalOrder? after)
     {
-        bool wasAsk = before is { Status: Eden.Gameplay.Market.PersonalOrderStatus.Open, Bid: false, Remaining: > 0 };
-        bool isAsk = after is { Status: Eden.Gameplay.Market.PersonalOrderStatus.Open, Bid: false, Remaining: > 0 };
+        static bool Upwell(EconomySavedPersonalOrder? row) =>
+            row
+                is {
+                    Status: Eden.Gameplay.Market.PersonalOrderStatus.Open,
+                    StationId: >= Eden.Gameplay.Structures.StructureRules.FirstStructureId
+                };
+        if (Upwell(before) != Upwell(after))
+        {
+            Interlocked.Add(ref _openUpwellOrders, Upwell(after) ? 1 : -1);
+        }
+        bool wasAsk = before is { Status: Eden.Gameplay.Market.PersonalOrderStatus.Open, Bid: false, Remaining: > 0 } && !Upwell(before);
+        bool isAsk = after is { Status: Eden.Gameplay.Market.PersonalOrderStatus.Open, Bid: false, Remaining: > 0 } && !Upwell(after);
         if (wasAsk && !isAsk)
         {
             _openSellOrders.Remove(before!.Id);
@@ -143,7 +161,7 @@ internal sealed partial class ResidentEconomy
 
     internal IEnumerable<long> DemandSellers(int station, int type, long now)
     {
-        var atStation = PersonalBook.Indexed(nameof(SavedPersonalOrder.StationId), station);
+        var atStation = PersonalBook.Indexed(nameof(SavedPersonalOrder.StationId), (long)station);
         var ofType = PersonalBook.Indexed(nameof(SavedPersonalOrder.TypeId), type);
         foreach (var key in atStation.Count <= ofType.Count ? atStation : ofType)
         {
@@ -159,13 +177,33 @@ internal sealed partial class ResidentEconomy
         }
     }
 
-    private void MarketChangeChanged(EconomySavedMarketChange? before, EconomySavedMarketChange? after) =>
+    private void MarketChangeChanged(EconomySavedMarketChange? before, EconomySavedMarketChange? after)
+    {
         UpdateFeedHead<SavedMarketChange, EconomySavedMarketChange>(_marketHeads, before?.PilotId, before?.Id, after?.PilotId, after?.Id);
+        if (after is not null)
+        {
+            // Some market events originate in another service, such as structure departure.
+            Interlocked.Increment(ref _marketEventRevision);
+        }
+    }
+
+    internal long MarketEventRevision => Interlocked.Read(ref _marketEventRevision);
 
     internal long MarketHead(long pilot) => _marketHeads.GetValueOrDefault(pilot);
 
-    internal bool HasMarketChanges(long pilot, long cursor) =>
-        !_loaded || _active is not null || _owner.HasUnpublishedSqlChanges || cursor < MarketHead(pilot);
+    // Pilot IDs are positive. Corporation changes use the same indexed feed and cursor under the corporation's negative ID.
+    internal static long CorporationMarketFeed(int corporationId) => -(long)corporationId;
+
+    internal bool HasMarketChanges(long pilot, long cursor)
+    {
+        if (!_loaded || _active is not null || _owner.HasUnpublishedSqlChanges || cursor < MarketHead(pilot))
+        {
+            return true;
+        }
+        var affiliation = _owner.OwnerDirectory.Snapshot.Pilots.GetValueOrDefault(pilot);
+        return affiliation is { CorporationId: >= CorporationRules.FirstCorporationId } member
+            && cursor < MarketHead(CorporationMarketFeed(member.CorporationId));
+    }
 
     internal int StructureSystemId(long id) =>
         _structures.TryGetValue(id, out var structure) ? structure.SystemId : throw new InvalidDataException("Unknown structure.");
@@ -335,8 +373,8 @@ internal sealed partial class ResidentEconomy
         _activityRewardDeadlines.Clear();
         _missionExpiries.Clear();
         Volatile.Write(ref _earliestMissionExpiry, long.MaxValue);
-        _probeExpiries.Clear();
-        Volatile.Write(ref _earliestProbeExpiry, long.MaxValue);
+        _probeDeadlines.Clear();
+        Volatile.Write(ref _earliestProbeDeadline, long.MaxValue);
         _researchInvitations.Clear();
         Volatile.Write(ref _earliestResearchInvitation, long.MaxValue);
         FullyReservedTrafficPools.Clear();
@@ -349,7 +387,9 @@ internal sealed partial class ResidentEconomy
         _mailHeads.Clear();
         _listHeads.Clear();
         _industryMapHistory.Clear();
-        _industryMapCosts = null;
+        _industryCosts.Clear();
+        _industryMapCosts.Clear();
+        Volatile.Write(ref _industryCostDeadline, long.MaxValue);
         _sovereigntyOwnershipChanges = null;
         foreach (var table in _tables.Values)
         {

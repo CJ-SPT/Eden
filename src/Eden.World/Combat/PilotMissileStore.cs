@@ -11,7 +11,6 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
-using Eden.Gameplay.Structures;
 using Eden.Gameplay.Thermal;
 using Eden.Infrastructure.Registration;
 using Eden.World.Agents;
@@ -272,7 +271,7 @@ internal sealed partial class PilotMissileStore(
             throw new InvalidDataException("Lock a nearby ship before launching missiles.");
         }
         var npc = targetId is long id ? world.Set<WorldNpc>().Find(id) : null;
-        var structure = targetId is long selectedStructure ? StructureCombatTargets.Find(world, selectedStructure) : null;
+        var structure = targetId is long selectedStructure ? StructureCombatTargets.Find(world, selectedStructure, now) : null;
         var disruptor =
             !automatic && targetId is long mobile ? PilotCapitalTravelStore.MobileDisruptorTarget(world, mobile, systemId, now) : null;
         Pilot? victim = null;
@@ -300,7 +299,7 @@ internal sealed partial class PilotMissileStore(
         }
         else if (structure is not null)
         {
-            if (structure.SystemId != systemId || structure.State == StructureState.Destroyed || automatic)
+            if (structure.SystemId != systemId || structure.Destroyed || automatic)
             {
                 throw new InvalidDataException("Lock a structure in this system before launching missiles.");
             }
@@ -309,7 +308,7 @@ internal sealed partial class PilotMissileStore(
                 StructureCombatTargets.Check(world, catalog, structure, now, pilotId);
             }
             targetType = catalog.RequireItem(structure.TypeId);
-            target = new(StructureCombatTargets.Position(structure), SpacePosition.Zero, (float)(targetType.Radius ?? 0));
+            target = new(structure.Position, SpacePosition.Zero, (float)(targetType.Radius ?? 0));
         }
         else if (disruptor is not null)
         {
@@ -411,7 +410,7 @@ internal sealed partial class PilotMissileStore(
             }
             else if (structure is not null)
             {
-                StructureCombatTargets.Aggress(world, pilotId, structure.Id, systemId, now, cooldown.ReadyAt);
+                StructureCombatTargets.Aggress(world, catalog, pilotId, structure, now, cooldown.ReadyAt);
             }
             else if (disruptor is not null)
             {
@@ -440,6 +439,7 @@ internal sealed partial class PilotMissileStore(
             return;
         }
         bool destroyed = false;
+        bool stagedBlast = false;
         List<PilotDamage> pilotImpacts = [];
         using WorldActionScope transaction = new(database, select: world => FlightParticipants(world, systemId));
         var world = transaction.World;
@@ -530,8 +530,17 @@ internal sealed partial class PilotMissileStore(
             {
                 row.EndedAt = time;
             }
-            if (row.GroupId == (int)MissileChargeGroup.Festival)
+            if (MissileDefinitions.IsFestivalCharge(row.GroupId))
             {
+                continue;
+            }
+            if (row.GroupId == (int)MissileChargeGroup.StructureGuidedBomb)
+            {
+                if (row.Status == MissileFlightStatus.Impact)
+                {
+                    AreaWeaponStore.StageGuidedImpact(world, row, payload, time);
+                    stagedBlast = true;
+                }
                 continue;
             }
             if (row.Status == MissileFlightStatus.Impact && payload.Breacher is not null)
@@ -614,6 +623,10 @@ internal sealed partial class PilotMissileStore(
         world.RemoveRange(world.ExpiredMissileHistory(oldest, npcOnly: false));
         transaction.Commit();
         transaction.Dispose();
+        if (stagedBlast)
+        {
+            areaWeapons?.Advance(systemId, now);
+        }
         foreach (var impact in pilotImpacts)
         {
             damageEvents.Publish(impact);

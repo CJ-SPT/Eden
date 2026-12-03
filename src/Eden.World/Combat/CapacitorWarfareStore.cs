@@ -117,12 +117,14 @@ internal sealed class CapacitorWarfareStore(WorldDatabase database, ICapacitorEv
         var calculation = cached
             ? null
             : FittingCalculation.Read(world, catalog, source, overloadedModules: overloaded ? new HashSet<long> { moduleId } : null);
-        var module = CapacitorWarfareRules.Define(
-            item.Id,
-            item.TypeId,
-            effect,
-            PilotFittingStore.ReadModuleAttributes(world, catalog, pilotId, PilotInventoryStore.Read(catalog, item), calculation)
+        var moduleAttributes = PilotFittingStore.ReadModuleAttributes(
+            world,
+            catalog,
+            pilotId,
+            PilotInventoryStore.Read(catalog, item),
+            calculation
         );
+        var module = CapacitorWarfareRules.Define(item.Id, item.TypeId, effect, moduleAttributes);
         var sourceAttributes = PilotFittingStore.ShipAttributes(world, catalog, source, calculation: calculation);
         var targetAttributes = target.Attributes;
         CheckAlive(source, sourceAttributes);
@@ -195,7 +197,8 @@ internal sealed class CapacitorWarfareStore(WorldDatabase database, ICapacitorEv
             targetAttributes.GetValueOrDefault(
                 transfer ? DogmaAttributeId.RemoteCapacitorImpedance : DogmaAttributeId.EnergyWarfareResistance,
                 1
-            )
+            ),
+            out double neutralizationEffectiveness
         );
         ShipResources.SetCapacitor(world, source.ActiveShipId, applied.Source, now);
         if (target.Pilot is { } recipient)
@@ -211,6 +214,21 @@ internal sealed class CapacitorWarfareStore(WorldDatabase database, ICapacitorEv
             npcEnergy ??= world.Add(new WorldNpcEnergy { NpcId = targetId }).Entity;
             npcEnergy.Charge = applied.Target;
             npcEnergy.UpdatedAt = Math.Max(now, npcEnergy.UpdatedAt);
+            if (
+                module.Kind == CapacitorModuleKind.Neutralizer
+                && NpcCapacitorRules.NeutralizeRepairs(
+                    moduleAttributes,
+                    profiles.Read(catalog, target.TypeId).Attributes,
+                    npcEnergy.RepairState(),
+                    neutralizationEffectiveness,
+                    now
+                )
+                    is { } repair
+            )
+            {
+                npcEnergy.RepairLevel = repair.Charge;
+                npcEnergy.RepairLevelAt = repair.UpdatedAt;
+            }
             CrimewatchPersistence.Npc(world, source.Id, system, end);
             NpcHostility.Record(world, catalog, target.Npc!, source.ActiveShipId, now);
         }

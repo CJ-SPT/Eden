@@ -5,8 +5,7 @@ namespace Eden.Gameplay.Drones;
 
 public static class DroneEquipmentRules
 {
-    // Build 3662168 effects 6555-6559 also select the Fighters skill.
-    // Parsing those declared modifiers does not provide a fighter consumer.
+    // Build 3662168 effects 6555-6559 select the deployed fighter through its Fighters skill requirement.
     public const int FighterOperationSkill = 23069;
 
     public static bool SupportsOwnerModifier(int skill, DogmaAttributeId attribute) =>
@@ -29,7 +28,8 @@ public static class DroneEquipmentRules
             (int)HullBonusSkill.PropulsionJamming => attribute
                 is DogmaAttributeId.ShieldCapacity
                     or DogmaAttributeId.ArmorHitPoints
-                    or DogmaAttributeId.StructureHitPoints,
+                    or DogmaAttributeId.StructureHitPoints
+                    or DogmaAttributeId.MaxVelocity,
             FighterOperationSkill => attribute
                 is DogmaAttributeId.MaxVelocity
                     or DogmaAttributeId.ShieldCapacity
@@ -49,6 +49,10 @@ public static class DroneEquipmentRules
                     or DogmaAttributeId.FighterAttackMissileFalloff
                     or DogmaAttributeId.FighterAttackMissileExplosionRadius
                     or DogmaAttributeId.FighterAttackMissileExplosionVelocity
+                    or DogmaAttributeId.RadarStrength
+                    or DogmaAttributeId.LadarStrength
+                    or DogmaAttributeId.MagnetometricStrength
+                    or DogmaAttributeId.GravimetricStrength
                     or DogmaAttributeId.ShieldRechargeTime,
             _ => false,
         };

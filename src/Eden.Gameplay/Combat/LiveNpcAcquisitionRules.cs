@@ -1,9 +1,10 @@
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 
 namespace Eden.Gameplay.Combat;
 
-public sealed record LiveNpcTarget(long Id, int SystemId, SpacePosition Position, double Radius);
+public sealed record LiveNpcTarget(long Id, int SystemId, SpacePosition Position, double Radius, int HullTypeId);
 
 public static class LiveNpcAcquisitionRules
 {
@@ -105,7 +106,11 @@ public static class LiveNpcAcquisitionRules
 
     private static bool TryTargetRange(LiveCombatNpc npc, LiveNpcTarget target, out double range)
     {
-        if (target.SystemId != npc.SystemId || !PlayerEwarRules.CanTarget(npc.IncomingElectronicWarfare, target.Id))
+        if (
+            target.SystemId != npc.SystemId
+            || SleeperRules.IgnoresHull(target.HullTypeId, npc.SystemId, npc.FactionId, npc.TypeId)
+            || !PlayerEwarRules.CanTarget(npc.IncomingElectronicWarfare, target.Id)
+        )
         {
             range = 0;
             return false;

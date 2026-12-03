@@ -1,0 +1,91 @@
+syntax = "proto3";
+package eve_public.freelance.contributionmethod.definition;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.ContributionmethodDefinition";
+
+// Pinned build 3662168 eve_public/freelance/contributionmethod/definition/parameters.proto.
+import "plex_vault_localization_message.proto";
+import "freelance_ui_icon.proto";
+
+message Parameter {
+  oneof class {
+    .eve_public.freelance.contributionmethod.definition.MatcherParameter matcher = 1;
+    .eve_public.freelance.contributionmethod.definition.OptionsParameter options = 2;
+    .eve_public.freelance.contributionmethod.definition.BooleanParameter boolean = 3;
+    .eve_public.freelance.contributionmethod.definition.CorporationItemDeliveryParameter corporation_item_delivery = 4;
+  }
+}
+
+message MatcherParameter {
+  string key = 1;
+  string type = 2;
+  .eve_public.localization.message.Identifier title = 3;
+  .eve_public.localization.message.Identifier description = 4;
+  .eve_public.ui.icon.Identifier icon = 5;
+  bool optional = 8;
+  uint32 max_entries = 9;
+  repeated string accepted_value_types = 10;
+  oneof unset {
+    .eve_public.localization.message.Identifier unset_description = 6;
+    bool no_unset_description = 7;
+  }
+}
+
+message OptionsParameter {
+  message Option {
+    string key = 1;
+    .eve_public.localization.message.Identifier title = 2;
+    .eve_public.localization.message.Identifier description = 3;
+  }
+  string key = 1;
+  .eve_public.localization.message.Identifier title = 2;
+  .eve_public.localization.message.Identifier description = 3;
+  .eve_public.ui.icon.Identifier icon = 4;
+  uint32 max_entries = 5;
+  repeated .eve_public.freelance.contributionmethod.definition.OptionsParameter.Option options = 6;
+  string default_option_key = 7;
+}
+
+message BooleanParameter {
+  message Option {
+    .eve_public.localization.message.Identifier title_id = 1;
+    .eve_public.localization.message.Identifier description_id = 2;
+  }
+  string key = 1;
+  .eve_public.localization.message.Identifier title = 2;
+  .eve_public.localization.message.Identifier description = 3;
+  .eve_public.ui.icon.Identifier icon = 4;
+  .eve_public.localization.message.Identifier choice_label_id = 5;
+  .eve_public.freelance.contributionmethod.definition.BooleanParameter.Option option_true = 6;
+  .eve_public.freelance.contributionmethod.definition.BooleanParameter.Option option_false = 7;
+  bool default = 8;
+}
+
+message CorporationItemDeliveryParameter {
+  message InventoryTypeParameter {
+    .eve_public.localization.message.Identifier title = 1;
+    .eve_public.localization.message.Identifier description = 2;
+    .eve_public.ui.icon.Identifier icon = 3;
+    repeated string accepted_value_types = 6;
+    oneof unset {
+      .eve_public.localization.message.Identifier unset_description = 4;
+      bool no_unset_description = 5;
+    }
+  }
+  message CorporationOfficeLocationParameter {
+    .eve_public.localization.message.Identifier title = 1;
+    .eve_public.localization.message.Identifier description = 2;
+    .eve_public.ui.icon.Identifier icon = 3;
+    uint32 max_entries = 6;
+    repeated string accepted_value_types = 7;
+    oneof unset {
+      .eve_public.localization.message.Identifier unset_description = 4;
+      bool no_unset_description = 5;
+    }
+  }
+  string key = 1;
+  .eve_public.localization.message.Identifier title = 2;
+  .eve_public.localization.message.Identifier description = 3;
+  .eve_public.ui.icon.Identifier icon = 4;
+  .eve_public.freelance.contributionmethod.definition.CorporationItemDeliveryParameter.InventoryTypeParameter inventory_type = 5;
+  .eve_public.freelance.contributionmethod.definition.CorporationItemDeliveryParameter.CorporationOfficeLocationParameter delivery_location = 6;
+}

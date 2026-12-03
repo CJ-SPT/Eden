@@ -10,7 +10,8 @@ internal sealed record EconomyNpcAggression(
     long? LastTargetId,
     long MissileReadyAt,
     long ReadyAt,
-    long TargetShipId
+    long TargetShipId,
+    int SustainedCycles
 );
 
 internal sealed partial class ResidentEconomy
@@ -39,16 +40,17 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     INSERT INTO WorldNpcAggression(
-                        NpcId,LastShotAt,LastTargetId,MissileReadyAt,ReadyAt,TargetShipId
+                        NpcId,LastShotAt,LastTargetId,MissileReadyAt,ReadyAt,TargetShipId,SustainedCycles
                     )
                     SELECT
                         json_extract(value,'$.NpcId'),json_extract(value,'$.LastShotAt'),
                         json_extract(value,'$.LastTargetId'),json_extract(value,'$.MissileReadyAt'),
-                        json_extract(value,'$.ReadyAt'),json_extract(value,'$.TargetShipId')
+                        json_extract(value,'$.ReadyAt'),json_extract(value,'$.TargetShipId'),json_extract(value,'$.SustainedCycles')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(NpcId) DO UPDATE SET
                         LastShotAt=excluded.LastShotAt,LastTargetId=excluded.LastTargetId,
-                        MissileReadyAt=excluded.MissileReadyAt,ReadyAt=excluded.ReadyAt,TargetShipId=excluded.TargetShipId
+                        MissileReadyAt=excluded.MissileReadyAt,ReadyAt=excluded.ReadyAt,TargetShipId=excluded.TargetShipId,
+                        SustainedCycles=excluded.SustainedCycles
                     """
                 );
             }

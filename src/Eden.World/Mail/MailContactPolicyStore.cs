@@ -50,11 +50,18 @@ internal sealed class MailContactPolicyStore(WorldDatabase database) : IMailCont
     private static long? Cost(WorldAction world, long pilotId) =>
         world.Set<SavedMailContactPolicy>().Find(pilotId) is { } policy ? policy.CostIsk : 0;
 
-    internal static void Charge(WorldAction world, long senderId, IReadOnlyList<long> recipients, long approvedContactCostIsk, long now)
+    internal static void Charge(
+        WorldAction world,
+        long senderId,
+        IReadOnlyList<long> recipients,
+        long approvedContactCostIsk,
+        long now,
+        MailContactCharge? listCharge = null
+    )
     {
         if (world is not EconomyTransaction)
         {
-            if (approvedContactCostIsk != 0)
+            if (approvedContactCostIsk != 0 || listCharge is not null)
             {
                 throw new InvalidDataException("Paid communications require the resident world.");
             }
@@ -76,6 +83,10 @@ internal sealed class MailContactPolicyStore(WorldDatabase database) : IMailCont
             }
             long required = fee ?? throw new InvalidDataException("A recipient only accepts requests from known pilots.");
             charges.Add(new(recipientId, required));
+        }
+        if (listCharge is not null)
+        {
+            charges.Add(listCharge);
         }
         long total = charges.Sum(charge => charge.CostIsk);
         if (total != approvedContactCostIsk)

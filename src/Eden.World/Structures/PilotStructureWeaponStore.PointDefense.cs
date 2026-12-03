@@ -93,7 +93,12 @@ internal sealed partial class PilotStructureWeaponStore
 
     private SpacePosition? PointDefensePosition(WorldAction world, int system, long id, long now)
     {
-        if (presence.IsAreaProtected(system, id) || world.TetherProtected(id, now) || world.Positions.Find(id) is not { } position)
+        if (
+            presence.IsAreaProtected(system, id)
+            || world.TetherProtected(id, now)
+            || TacticalRecloneProtection.Active(world, id, now)
+            || world.Positions.Find(id) is not { } position
+        )
         {
             return null;
         }
@@ -204,7 +209,7 @@ internal sealed partial class PilotStructureWeaponStore
                         continue;
                     }
                     var result = PilotHealthStore.Apply(world, id, defense, module.Damage, now);
-                    PilotInteractionHistoryStore.Damage(world, id, party, result.Applied);
+                    PilotInteractionHistoryStore.Damage(world, catalog, victim!, party, result.Applied, source.SystemId, now);
                     CrimewatchPersistence.PlayerImpact(world, token.PilotId, victim!.Id, source.SystemId, now);
                     var loss = result.Remaining.Destroyed
                         ? losses.Apply(world, catalog, victim!, id, source.SystemId, victim!.ActiveShip.Position!, now, party)

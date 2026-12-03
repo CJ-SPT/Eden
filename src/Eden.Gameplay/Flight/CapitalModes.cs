@@ -33,6 +33,14 @@ public static class CapitalModeRules
     public const int IndustrialCoreOne = 28583;
     public const int IndustrialCoreTwo = 42890;
 
+    // Build 3662168 compact core effect 8119 and its hull-specific modules.
+    public const int LargeIndustrialCoreOne = 58945;
+    public const int LargeIndustrialCoreTwo = 58950;
+    public const int MediumIndustrialCoreOne = 62590;
+    public const int MediumIndustrialCoreTwo = 62591;
+    public const int IndustrialReconfiguration = 58956;
+    public const int IndustrialCommandShips = 29637;
+
     // Build 3662168 published Bastion modules, group 515 and effect 6658.
     public const int BastionOne = 33400;
     public const int ImperialNavyBastion = 93999;
@@ -43,11 +51,14 @@ public static class CapitalModeRules
     // Build 3662168 Clone Vat Bay I and its Cloning Facility Operation prerequisite.
     public const int CloneVatGroup = 815;
     public const int CloneVat = 23735;
+    public const int TacticalRecloner = 56735;
     public const int CloningFacilityOperation = 24606;
     public const int CapitalIndustrialReconfiguration = 28585;
     public const int CapitalIndustrialShips = 28374;
     public const int CycleMilliseconds = 300_000;
     private const int BastionCycleMilliseconds = 60_000;
+    private const int LargeCoreCycleMilliseconds = 150_000;
+    private const int MediumCoreCycleMilliseconds = 75_000;
     public const int Sarathiel = 87381;
     public const int SiegeSkill = 22043;
     public const int TriageSkill = 27906;
@@ -62,7 +73,12 @@ public static class CapitalModeRules
             TriageTwo,
             IndustrialCoreOne,
             IndustrialCoreTwo,
+            LargeIndustrialCoreOne,
+            LargeIndustrialCoreTwo,
+            MediumIndustrialCoreOne,
+            MediumIndustrialCoreTwo,
             CloneVat,
+            TacticalRecloner,
             BastionOne,
             ImperialNavyBastion,
             RepublicFleetBastion,
@@ -70,10 +86,20 @@ public static class CapitalModeRules
             CaldariNavyBastion,
         ];
 
-    public static int DurationMilliseconds(DogmaEffect effect) =>
-        effect == DogmaEffect.Bastion ? BastionCycleMilliseconds : CycleMilliseconds;
+    public static int DurationMilliseconds(int type) =>
+        type switch
+        {
+            LargeIndustrialCoreOne or LargeIndustrialCoreTwo => LargeCoreCycleMilliseconds,
+            MediumIndustrialCoreOne or MediumIndustrialCoreTwo => MediumCoreCycleMilliseconds,
+            TacticalRecloner => 60_000,
+            _ => Effect(type) == DogmaEffect.Bastion ? BastionCycleMilliseconds : CycleMilliseconds,
+        };
 
-    public static bool CanUseMode(int group) => CapitalTravelRules.RestrictedCapital(group) || group == (int)HullClass.Marauder;
+    public static bool CanUseMode(int group) =>
+        CapitalTravelRules.RestrictedCapital(group) || group is (int)HullClass.Marauder or (int)HullClass.IndustrialCommand;
+
+    public static bool IsIndustrialCore(DogmaEffect effect) =>
+        effect is DogmaEffect.CapitalIndustrialCore or DogmaEffect.CompactIndustrialCore;
 
     public static DogmaEffect? Effect(int type) =>
         type switch
@@ -81,7 +107,10 @@ public static class CapitalModeRules
             SiegeOne or SiegeTwo or AbyssalSiege or StrategosSiege => DogmaEffect.CapitalSiege,
             TriageOne or TriageTwo => DogmaEffect.CapitalTriage,
             IndustrialCoreOne or IndustrialCoreTwo => DogmaEffect.CapitalIndustrialCore,
+            LargeIndustrialCoreOne or LargeIndustrialCoreTwo or MediumIndustrialCoreOne or MediumIndustrialCoreTwo =>
+                DogmaEffect.CompactIndustrialCore,
             CloneVat => DogmaEffect.CloneJumpAccepting,
+            TacticalRecloner => DogmaEffect.CloneRespawnBay,
             BastionOne or ImperialNavyBastion or RepublicFleetBastion or FederationNavyBastion or CaldariNavyBastion => DogmaEffect.Bastion,
             _ => null,
         };
@@ -97,7 +126,9 @@ public static class CapitalModeRules
             DogmaEffect.CapitalSiege => HullClass.Dreadnought,
             DogmaEffect.CapitalTriage => HullClass.ForceAuxiliary,
             DogmaEffect.CapitalIndustrialCore => HullClass.CapitalIndustrial,
+            DogmaEffect.CompactIndustrialCore => HullClass.IndustrialCommand,
             DogmaEffect.Bastion => HullClass.Marauder,
+            DogmaEffect.CloneRespawnBay => HullClass.Supercarrier,
             _ => HullClass.Unclassified,
         };
 
@@ -107,6 +138,7 @@ public static class CapitalModeRules
             DogmaEffect.CapitalSiege => SiegeSkill,
             DogmaEffect.CapitalTriage => TriageSkill,
             DogmaEffect.CapitalIndustrialCore => CapitalIndustrialReconfiguration,
+            DogmaEffect.CompactIndustrialCore => IndustrialReconfiguration,
             DogmaEffect.CloneJumpAccepting => CloningFacilityOperation,
             _ => throw new InvalidDataException("Unknown capital mode."),
         };

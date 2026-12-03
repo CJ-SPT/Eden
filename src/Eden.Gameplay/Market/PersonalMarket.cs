@@ -13,20 +13,27 @@ public enum PersonalOrderStatus
 public sealed record PersonalMarketHistoryEntry(MarketOrder Order, PersonalOrderStatus Status, long? ClosedAt);
 
 public sealed record PersonalMarketBuy(
-    int StationId,
+    long StationId,
     int TypeId,
     long PriceCents,
     int Quantity,
     int DurationDays,
     int MinimumVolume = 1,
-    int Range = MarketDefinitions.StationRange
+    int Range = MarketDefinitions.StationRange,
+    decimal? ExpectedBrokerRate = null
 );
+
+public sealed class MarketBrokerQuoteChanged(decimal expectedRate, decimal actualRate) : Exception("The Upwell market broker rate changed.")
+{
+    public decimal ExpectedRate { get; } = expectedRate;
+    public decimal ActualRate { get; } = actualRate;
+}
 
 public sealed record PersonalMarketModification(
     long OrderId,
     long PriceCents,
     bool Bid,
-    int StationId,
+    long StationId,
     int SystemId,
     long PreviousPriceCents,
     int Remaining,
@@ -79,7 +86,7 @@ public interface IPersonalMarket
     IReadOnlyList<MarketOrder> CorporationOrders(long pilotId);
     MarketEscrow Escrow(long pilotId);
     void PlaceBuy(long pilotId, PersonalMarketBuy request);
-    void PlaceSell(long pilotId, IReadOnlyList<MarketSale> items, int durationDays);
+    void PlaceSell(long pilotId, IReadOnlyList<MarketSale> items, int durationDays, decimal? expectedBrokerRate = null);
     void Modify(long pilotId, PersonalMarketModification request);
     void Cancel(long pilotId, long orderId, int regionId);
     int Expire(int limit = PersonalMarketRules.MaintenanceBatch);
@@ -95,6 +102,17 @@ public static class PersonalMarketRules
     public const int ChangeBatch = 100;
     public const int ModificationSeconds = 300;
     public const long MinimumBrokerFeeCents = 100 * MarketDefinitions.CentsPerIsk;
+
+    // Build 3662168 carbon.common.lib.const.FLOAT_TOLERANCE, applied to fractional rates.
+    private const decimal BrokerQuoteTolerance = 0.001m;
+
+    public static void ValidateBrokerQuote(decimal? expectedRate, decimal actualRate)
+    {
+        if (expectedRate is decimal expected && Math.Abs(expected - actualRate) >= BrokerQuoteTolerance)
+        {
+            throw new MarketBrokerQuoteChanged(expected, actualRate);
+        }
+    }
 
     public static bool Crosses(bool bid, long offer, long resting) => bid ? resting <= offer : resting >= offer;
 
@@ -139,11 +157,25 @@ public static class PersonalMarketRules
     public static long BrokerFee(long price, int quantity, decimal rate) =>
         Math.Max(MinimumBrokerFeeCents, Round(checked(price * quantity) * rate));
 
-    public static long RelistFee(long previous, long price, int quantity, decimal rate, int advancedLevel) =>
-        Math.Max(
-            MinimumBrokerFeeCents,
-            Round(quantity * (Math.Max(0, rate * (price - previous)) + (1 - (0.5m + 0.06m * advancedLevel)) * rate * price))
-        );
+    public static long RelistFee(
+        long previous,
+        long price,
+        int quantity,
+        decimal rate,
+        int advancedLevel,
+        long minimum = MinimumBrokerFeeCents
+    ) =>
+        Math.Max(minimum, Round(quantity * (Math.Max(0, rate * (price - previous)) + (1 - (0.5m + 0.06m * advancedLevel)) * rate * price)));
+
+    // Build 3662168 marketutil.brokerFee and appConst: 0.5% with a 25 ISK floor.
+    public static long StructureSurcharge(long price, int quantity, long? previous = null, int advancedLevel = 0)
+    {
+        const decimal rate = 0.005m;
+        const long minimum = 25 * MarketDefinitions.CentsPerIsk;
+        return previous is long former
+            ? RelistFee(former, price, quantity, rate, advancedLevel, minimum)
+            : Math.Max(minimum, Round(checked(price * quantity) * rate));
+    }
 
     public static long Round(decimal amount) => checked((long)Math.Round(amount, 0, MidpointRounding.ToEven));
 

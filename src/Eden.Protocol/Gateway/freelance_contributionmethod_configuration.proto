@@ -1,0 +1,14 @@
+syntax = "proto3";
+package eve_public.freelance.contributionmethod;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.Contributionmethod";
+
+// Pinned build 3662168 eve_public/freelance/contributionmethod/configuration.proto.
+import "freelance_contributionmethod_definition_definition.proto";
+import "freelance_contributionmethod_parameters.proto";
+import "semanticversion.proto";
+
+message Configuration {
+  .eve_public.freelance.contributionmethod.definition.Identifier contribution_method = 1;
+  .eve_public.semanticversion.Specification version = 2;
+  repeated .eve_public.freelance.contributionmethod.ParameterConfiguration parameters = 3;
+}

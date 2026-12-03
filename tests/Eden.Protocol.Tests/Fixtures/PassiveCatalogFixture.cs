@@ -136,6 +136,8 @@ internal static class PassiveCatalogFixture
 
     internal static void LoadHacking(string path) => Load(path, "HackingCatalog.json", null);
 
+    internal static void LoadRareExploration(string path) => Load(path, "RareExplorationCatalog.json", null);
+
     internal static void LoadProbes(string path) => Load(path, "ProbeCatalog.json", null);
 
     internal static void LoadUtilityDrones(string path) => Load(path, "UtilityDroneCatalog.json", null);

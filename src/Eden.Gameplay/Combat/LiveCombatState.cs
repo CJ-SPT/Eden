@@ -129,7 +129,7 @@ public sealed record LiveCombatNpc(
     public NpcAnchorKind AnchorKind { get; init; }
     public long AnchorId { get; init; }
     public long AvailableUntil { get; init; } = long.MaxValue;
-    public bool RequiresMissionDamageSettlement { get; init; }
+    public bool RequiresEncounterDamageSettlement { get; init; }
     public long BaseBountyCents { get; init; }
     public NpcStandingThresholds? StandingThresholds { get; init; }
     public IReadOnlyList<ElectronicWarfareContact> IncomingElectronicWarfare { get; init; } = [];
@@ -155,7 +155,8 @@ public sealed record LiveAggression(
     long ReadyAt,
     long MissileReadyAt,
     long? LastShotAt,
-    long? LastTargetId = null
+    long? LastTargetId = null,
+    int SustainedCycles = 0
 );
 
 public sealed record TurretDraw(double Accuracy, double Crystal);

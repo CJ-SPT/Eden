@@ -1,9 +1,11 @@
 using System.Collections.Frozen;
+using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
 using Eden.Data.World.Mining;
 using Eden.Gameplay.Exploration;
 using Eden.World.Catalog;
+using Eden.World.Combat.Npcs;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -207,6 +209,30 @@ internal sealed partial class CombatAnomalyStore
 
     private static bool AgencyObjectiveComplete(WorldAction world, WorldCombatAnomaly site) =>
         site.Slot != (int)AgencyActivitySlot.PirateIceHeist || world.Set<WorldAsteroid>().Find(AgencyDeposit(site.Id)) is { Quantity: 0 };
+
+    private static void WithdrawDrifterDreadnought(WorldAction world, WorldCombatAnomaly site, WorldNpc npc, long now)
+    {
+        if (site.Slot != (int)AgencyActivitySlot.DrifterHive || npc.TypeId != NpcIntegratedWeaponCatalog.KobalosFrigate)
+        {
+            return;
+        }
+        // The dreadnought withdraws when its escort falls. Its native armor is invulnerable outside the original encounter's phases.
+        foreach (
+            var dreadnought in world.Filter<WorldNpc>(member =>
+                member.EncounterId == site.Id
+                && member.DestroyedAt == null
+                && member.RetiredAt == null
+                && member.TypeId == NpcIntegratedWeaponCatalog.StrategosDreadnought
+            )
+        )
+        {
+            dreadnought.RetiredAt = now;
+            if (world.Set<NpcAggression>().Find(dreadnought.Id) is { } aggression)
+            {
+                world.Remove(aggression);
+            }
+        }
+    }
 
     internal static void AgencyIceDepleted(WorldAction world, long depositId, long now)
     {

@@ -12,7 +12,7 @@ public sealed class SavedContract
     public bool IssuerCollected { get; set; }
     public bool WinnerCollected { get; set; }
     public ContractType Type { get; set; } = ContractType.ItemExchange;
-    public int EndStationId { get; set; }
+    public long EndStationId { get; set; }
     public int EndSystemId { get; set; }
     public int EndConstellationId { get; set; }
     public int EndRegionId { get; set; }
@@ -22,10 +22,17 @@ public sealed class SavedContract
     public long Id { get; set; }
     public long IssuerId { get; set; }
     public int IssuerCorporationId { get; set; }
+    public int? IssuerWalletKey { get; set; }
+    public int? AcceptorWalletKey { get; set; }
+    public int? AcceptorCorporationId { get; set; }
+    public long? OrganizationAssigneeId { get; set; }
+    public ContractAvailability Availability { get; set; }
+    public int? DivisionFlag { get; set; }
+    public long? SourceStorageId { get; set; }
     public long? AssigneeId { get; set; }
     public long? AcceptorId { get; set; }
     public ContractStatus Status { get; set; }
-    public int StationId { get; set; }
+    public long StationId { get; set; }
     public int SystemId { get; set; }
     public int ConstellationId { get; set; }
     public int RegionId { get; set; }
@@ -49,8 +56,8 @@ public sealed class SavedContract
             Id,
             IssuerId,
             IssuerCorporationId,
-            AssigneeId,
-            AcceptorId,
+            OrganizationAssigneeId ?? AssigneeId,
+            AcceptorCorporationId ?? AcceptorId,
             Status,
             StationId,
             SystemId,
@@ -70,7 +77,10 @@ public sealed class SavedContract
             Type == ContractType.Courier
                 ? new(new(EndStationId, EndSystemId, EndConstellationId, EndRegionId), DurationDays, CollateralCents, PackageId)
                 : null,
-            Type == ContractType.Auction ? new(BuyoutCents, CurrentBidCents, IssuerCollected, WinnerCollected) : null
+            Type == ContractType.Auction ? new(BuyoutCents, CurrentBidCents, IssuerCollected, WinnerCollected) : null,
+            IssuerWalletKey,
+            AcceptorWalletKey,
+            Availability == ContractAvailability.Public && AssigneeId is not null ? ContractAvailability.Private : Availability
         );
 }
 
@@ -79,11 +89,12 @@ public sealed class SavedContractBid
     public long Id { get; set; }
     public long ContractId { get; set; }
     public long BidderId { get; set; }
+    public int? BidderCorporationId { get; set; }
     public long AmountCents { get; set; }
     public long Time { get; set; }
     public bool Dismissed { get; set; }
 
-    public ContractBid Snapshot() => new(Id, BidderId, AmountCents, Time);
+    public ContractBid Snapshot() => new(Id, BidderCorporationId ?? BidderId, AmountCents, Time);
 }
 
 public sealed class SavedContractChange

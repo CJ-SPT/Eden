@@ -38,6 +38,9 @@ internal sealed partial class EconomyTransaction(
     private readonly Dictionary<string, long> _sequences = new(StringComparer.Ordinal);
     private readonly Dictionary<int, InstitutionalPreparation> _preparations = [];
 
+    internal override decimal IndustryCostIndex(int system, IndustryActivity activity, long now, decimal minimum) =>
+        store.IndustryCostIndex(system, activity, now, minimum);
+
     internal IEnumerable<long> TimedModules(long ship) => store.TimedModules(ship);
 
     internal bool MayHaveIndustrialProtection(long now) =>
@@ -76,7 +79,7 @@ internal sealed partial class EconomyTransaction(
             .IndexedSnapshots(nameof(NpcMarketAssortment), assortments)
             .Where(o => assortments.Contains(new(o.StationId, o.TypeId, o.Bid, o.Kind, o.SourceOrderId)));
 
-    internal IEnumerable<EconomySavedPersonalOrder> StationPersonalOrders(int station, int? typeId = null) =>
+    internal IEnumerable<EconomySavedPersonalOrder> StationPersonalOrders(long station, int? typeId = null) =>
         ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>())
             .IndexedSnapshots(
                 nameof(SavedPersonalOrder.StationId),
@@ -89,6 +92,15 @@ internal sealed partial class EconomyTransaction(
         ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>())
             .IndexedSnapshots(nameof(SavedPersonalOrder.RegionId), region, (nameof(SavedPersonalOrder.TypeId), type))
             .Where(order => order.RegionId == region && order.TypeId == type);
+
+    internal IEnumerable<EconomySavedPersonalOrder> UpwellRegionalOrders(int region, int? type) =>
+        ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>())
+            .IndexedSnapshots(nameof(UpwellRegionalOrders), region, type is int id ? (nameof(SavedPersonalOrder.TypeId), id) : null)
+            .Where(order =>
+                order.RegionId == region
+                && order.StationId >= Eden.Gameplay.Structures.StructureRules.FirstStructureId
+                && (type is null || order.TypeId == type)
+            );
 
     internal IEnumerable<EconomySavedPersonalOrder> PersonalOrdersOfType(int type) =>
         ((EconomySet<SavedPersonalOrder, EconomySavedPersonalOrder>)Set<SavedPersonalOrder>())
@@ -149,6 +161,14 @@ internal sealed partial class EconomyTransaction(
         if (owner?.HomeStationMoveEvents is { } events)
         {
             AfterCommit(() => events.Publish(pilotId));
+        }
+    }
+
+    internal void ContractsChanged()
+    {
+        if (database is not null)
+        {
+            AfterCommit(database.NotifyContractsChanged);
         }
     }
 
@@ -390,7 +410,7 @@ internal sealed partial class EconomyTransaction(
         where T : class =>
         row switch
         {
-            OwnedItem item => Set<SavedContractEscrow>().Find(item.Id) is null,
+            OwnedItem item => Set<SavedContractEscrow>().Find(item.Id) is null && Set<SavedHypernetEscrow>().Find(item.Id) is null,
             Ship ship => Set<SavedContractEscrow>().Find(ship.Id) is null,
             Pilot pilot => pilot.ActiveShip is not null && pilot.ActiveShip.OwnerId == pilot.Id,
             _ => true,

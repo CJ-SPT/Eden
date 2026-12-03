@@ -1,23 +1,65 @@
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
+using Eden.Data.World.Planetary;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Characters;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
 using Eden.World.Corporations;
+using Eden.World.Planetary;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Structures;
 
+internal sealed record StructureCombatTarget(
+    long Id,
+    int SystemId,
+    int TypeId,
+    SpacePosition Position,
+    SavedStructure? Structure,
+    SavedPlanetaryOffice? Office
+)
+{
+    internal bool Destroyed => Structure?.State == StructureState.Destroyed || Office?.Stage == PlanetaryOfficeStage.Destroyed;
+}
+
 internal static class StructureCombatTargets
 {
-    internal static SavedStructure? Find(WorldAction world, long id) =>
-        world is EconomyTransaction && world.Structure(id) is not null ? world.Set<SavedStructure>().Find(id) : null;
+    internal static int? System(WorldAction world, long id) =>
+        PlanetaryOfficeCombat.Find(world, id)?.SystemId ?? world.Structure(id)?.SystemId;
+
+    internal static StructureCombatTarget? Find(WorldAction world, long id, long now)
+    {
+        if (world is not EconomyTransaction)
+        {
+            return null;
+        }
+        if (PlanetaryOfficeCombat.Find(world, id) is { } office)
+        {
+            int type = PlanetaryOrbitStore.OfficeType(office, now);
+            return type == 0 ? null : new(id, office.SystemId, type, new(office.X, office.Y, office.Z), null, office);
+        }
+        return world.Structure(id) is not null && world.Set<SavedStructure>().Find(id) is { } structure
+            ? new(id, structure.SystemId, structure.TypeId, Position(structure), structure, null)
+            : null;
+    }
+
+    internal static void Check(WorldAction world, CatalogDbContext catalog, StructureCombatTarget target, long now, long? attacker = null)
+    {
+        if (target.Office is { } office)
+        {
+            StructureMissileSettlement.Advance(world, catalog, office.SystemId, now);
+            PlanetaryOfficeCombat.Check(world, catalog, office, attacker, now);
+            return;
+        }
+        Check(world, catalog, target.Structure!, now, attacker);
+    }
 
     internal static void Check(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long now, long? attacker = null)
     {
@@ -35,21 +77,40 @@ internal static class StructureCombatTargets
             pilot is not null
             && context.Security >= StructureRules.HighSecurityBoundary
             && CorporationWarStore.HasActiveWar(world, pilot.CorporationId, structure.CorporationId, now);
-        StructureCombatRules.CheckAttack(context.Structure, context.Security, battle, retaliation, warTarget);
+        StructureCombatRules.CheckAttack(context.Structure, context.Security, battle, now, retaliation, warTarget);
     }
 
     internal static bool Available(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long now) =>
-        StructureCombatRules.Vulnerable(
-            StructureCombatRules
-                .Advance(
-                    StructureBattlePersistence.Context(world, catalog, structure, now),
-                    StructureBattlePersistence.Read(world, catalog, structure),
-                    now
-                )
-                .State
+        StructureCombatRules.VulnerableAt(
+            StructureCombatRules.Advance(
+                StructureBattlePersistence.Context(world, catalog, structure, now),
+                StructureBattlePersistence.Read(world, catalog, structure),
+                now
+            ),
+            now
         );
 
+    internal static bool Available(WorldAction world, CatalogDbContext catalog, StructureCombatTarget target, long now) =>
+        target.Office is { } office ? PlanetaryOfficeCombat.Available(office, now) : Available(world, catalog, target.Structure!, now);
+
     internal static SpacePosition Position(SavedStructure structure) => new(structure.X, structure.Y, structure.Z);
+
+    internal static void Aggress(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        StructureCombatTarget target,
+        long now,
+        long end
+    )
+    {
+        if (target.Office is { } office)
+        {
+            PlanetaryOfficeCombat.Aggress(world, catalog, office, pilotId, now, end);
+            return;
+        }
+        Aggress(world, pilotId, target.Id, target.SystemId, now, end);
+    }
 
     internal static void Aggress(WorldAction world, long pilotId, long structureId, int system, long now, long end)
     {
@@ -74,6 +135,18 @@ internal static class StructureCombatTargets
     internal static CombatDamageSettlement Apply(
         WorldAction world,
         CatalogDbContext catalog,
+        StructureCombatTarget target,
+        DamageVector damage,
+        long now,
+        CombatParty attacker
+    ) =>
+        target.Office is { } office
+            ? PlanetaryOfficeCombat.Apply(world, catalog, office, damage, now, attacker)
+            : Apply(world, catalog, target.Structure!, damage, now, attacker);
+
+    internal static CombatDamageSettlement Apply(
+        WorldAction world,
+        CatalogDbContext catalog,
         SavedStructure structure,
         DamageVector damage,
         long now,
@@ -82,6 +155,17 @@ internal static class StructureCombatTargets
     {
         var defense = StructureBattlePersistence.Profile(world, catalog, structure).Defense;
         var hit = StructureBattlePersistence.Apply(world, catalog, structure, damage, now);
+        ProjectContributions.RecordStructureDamage(
+            world,
+            catalog,
+            attacker.CharacterId,
+            structure.Id,
+            structure.TypeId,
+            structure.SystemId,
+            structure.CorporationId,
+            hit.Applied,
+            now
+        );
         bool destroyed = hit.Battle.State == StructureState.Destroyed;
         if (hit.Applied > 0 && CorporationWarStore.ParticipatesInActiveWar(world, structure.CorporationId, now))
         {

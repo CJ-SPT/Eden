@@ -15,7 +15,7 @@ internal sealed record EconomyContract(
     bool IssuerCollected,
     bool WinnerCollected,
     ContractType Type,
-    int EndStationId,
+    long EndStationId,
     int EndSystemId,
     int EndConstellationId,
     int EndRegionId,
@@ -27,7 +27,7 @@ internal sealed record EconomyContract(
     long? AssigneeId,
     long? AcceptorId,
     ContractStatus Status,
-    int StationId,
+    long StationId,
     int SystemId,
     int ConstellationId,
     int RegionId,
@@ -44,10 +44,25 @@ internal sealed record EconomyContract(
     long DepositCents,
     long SalesTaxCents,
     bool Reclaimed,
-    bool Dismissed
+    bool Dismissed,
+    int? IssuerWalletKey,
+    int? AcceptorWalletKey,
+    int? AcceptorCorporationId,
+    long? OrganizationAssigneeId,
+    int? DivisionFlag,
+    long? SourceStorageId,
+    ContractAvailability Availability
 );
 
-internal sealed record EconomyContractBid(long Id, long ContractId, long BidderId, long AmountCents, long Time, bool Dismissed);
+internal sealed record EconomyContractBid(
+    long Id,
+    long ContractId,
+    long BidderId,
+    long AmountCents,
+    long Time,
+    bool Dismissed,
+    int? BidderCorporationId
+);
 
 internal sealed record EconomyContractChange(
     long Id,
@@ -133,7 +148,14 @@ internal sealed partial class ResidentEconomy
                         row.DepositCents,
                         row.SalesTaxCents,
                         row.Reclaimed,
-                        row.Dismissed
+                        row.Dismissed,
+                        row.IssuerWalletKey,
+                        row.AcceptorWalletKey,
+                        row.AcceptorCorporationId,
+                        row.OrganizationAssigneeId,
+                        row.DivisionFlag,
+                        row.SourceStorageId,
+                        row.Availability
                     ),
                 state => new SavedContract
                 {
@@ -174,13 +196,21 @@ internal sealed partial class ResidentEconomy
                     SalesTaxCents = state.SalesTaxCents,
                     Reclaimed = state.Reclaimed,
                     Dismissed = state.Dismissed,
+                    IssuerWalletKey = state.IssuerWalletKey,
+                    AcceptorWalletKey = state.AcceptorWalletKey,
+                    AcceptorCorporationId = state.AcceptorCorporationId,
+                    OrganizationAssigneeId = state.OrganizationAssigneeId,
+                    DivisionFlag = state.DivisionFlag,
+                    SourceStorageId = state.SourceStorageId,
+                    Availability = state.Availability,
                 },
                 ProjectSavedContract,
                 "Id,BuyoutCents,CurrentBidCents,AuctionAccountingLevel,IssuerCollected,WinnerCollected,Type,EndStationId,"
                     + "EndSystemId,EndConstellationId,EndRegionId,DurationDays,CollateralCents,PackageId,IssuerId,IssuerCorporationId,"
                     + "AssigneeId,AcceptorId,Status,StationId,SystemId,ConstellationId,RegionId,Issued,"
                     + "Expires,Accepted,Completed,PriceCents,RewardCents,Title,Description,Volume,"
-                    + "BrokerCents,DepositCents,SalesTaxCents,Reclaimed,Dismissed",
+                    + "BrokerCents,DepositCents,SalesTaxCents,Reclaimed,Dismissed,IssuerWalletKey,AcceptorWalletKey,"
+                    + "AcceptorCorporationId,OrganizationAssigneeId,DivisionFlag,SourceStorageId,Availability",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -190,7 +220,7 @@ internal sealed partial class ResidentEconomy
                         reader.GetBoolean(5),
                         reader.GetBoolean(6),
                         (ContractType)reader.GetInt32(7),
-                        reader.GetInt32(8),
+                        reader.GetInt64(8),
                         reader.GetInt32(9),
                         reader.GetInt32(10),
                         reader.GetInt32(11),
@@ -202,7 +232,7 @@ internal sealed partial class ResidentEconomy
                         reader.IsDBNull(17) ? null : reader.GetInt64(17),
                         reader.IsDBNull(18) ? null : reader.GetInt64(18),
                         (ContractStatus)reader.GetInt32(19),
-                        reader.GetInt32(20),
+                        reader.GetInt64(20),
                         reader.GetInt32(21),
                         reader.GetInt32(22),
                         reader.GetInt32(23),
@@ -219,7 +249,14 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(34),
                         reader.GetInt64(35),
                         reader.GetBoolean(36),
-                        reader.GetBoolean(37)
+                        reader.GetBoolean(37),
+                        reader.IsDBNull(38) ? null : reader.GetInt32(38),
+                        reader.IsDBNull(39) ? null : reader.GetInt32(39),
+                        reader.IsDBNull(40) ? null : reader.GetInt32(40),
+                        reader.IsDBNull(41) ? null : reader.GetInt64(41),
+                        reader.IsDBNull(42) ? null : reader.GetInt32(42),
+                        reader.IsDBNull(43) ? null : reader.GetInt64(43),
+                        (ContractAvailability)reader.GetInt32(44)
                     ),
                 state => new(state.Id),
                 indexes:
@@ -229,6 +266,11 @@ internal sealed partial class ResidentEconomy
                     new("AcceptorId", row => row.AcceptorId),
                     new("Status", row => row.Status),
                     new("PackageId", row => row.PackageId),
+                    new("StationId", row => row.StationId),
+                    new("EndStationId", row => row.EndStationId),
+                    new("IssuerCorporationId", row => row.IssuerCorporationId),
+                    new("AcceptorCorporationId", row => row.AcceptorCorporationId),
+                    new("OrganizationAssigneeId", row => row.OrganizationAssigneeId),
                 ],
                 rowIdIsKey: true
             )
@@ -237,7 +279,7 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedContractBid, EconomyContractBid>(
                 "WorldContractBid",
                 row => new(row.Id),
-                row => new(row.Id, row.ContractId, row.BidderId, row.AmountCents, row.Time, row.Dismissed),
+                row => new(row.Id, row.ContractId, row.BidderId, row.AmountCents, row.Time, row.Dismissed, row.BidderCorporationId),
                 state => new SavedContractBid
                 {
                     Id = state.Id,
@@ -246,9 +288,10 @@ internal sealed partial class ResidentEconomy
                     AmountCents = state.AmountCents,
                     Time = state.Time,
                     Dismissed = state.Dismissed,
+                    BidderCorporationId = state.BidderCorporationId,
                 },
                 ProjectSavedContractBid,
-                "Id,ContractId,BidderId,AmountCents,Time,Dismissed",
+                "Id,ContractId,BidderId,AmountCents,Time,Dismissed,BidderCorporationId",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -256,10 +299,16 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(3),
                         reader.GetInt64(4),
                         reader.GetInt64(5),
-                        reader.GetBoolean(6)
+                        reader.GetBoolean(6),
+                        reader.IsDBNull(7) ? null : reader.GetInt32(7)
                     ),
                 state => new(state.Id),
-                indexes: [new("ContractId", row => row.ContractId), new("BidderId", row => row.BidderId)],
+                indexes:
+                [
+                    new("ContractId", row => row.ContractId),
+                    new("BidderId", row => row.BidderId),
+                    new("BidderCorporationId", row => row.BidderCorporationId),
+                ],
                 rowIdIsKey: true
             )
         );
@@ -413,7 +462,8 @@ internal sealed partial class ResidentEconomy
                     IssuerId,IssuerCorporationId,AssigneeId,AcceptorId,
                     Status,StationId,SystemId,ConstellationId,RegionId,Issued,Expires,Accepted,Completed,
                     PriceCents,RewardCents,Title,Description,Volume,BrokerCents,DepositCents,SalesTaxCents,Reclaimed,
-                    Dismissed)
+                    Dismissed,IssuerWalletKey,AcceptorWalletKey,AcceptorCorporationId,OrganizationAssigneeId,DivisionFlag,SourceStorageId,
+                    Availability)
                 SELECT json_extract(value,'$.Id'),json_extract(value,'$.BuyoutCents'),json_extract(value,'$.CurrentBidCents'),
                     json_extract(value,'$.AuctionAccountingLevel'),json_extract(value,
                     '$.IssuerCollected'),json_extract(value,'$.WinnerCollected'),
@@ -427,11 +477,16 @@ internal sealed partial class ResidentEconomy
                     json_extract(value,'$.PriceCents'),json_extract(value,'$.RewardCents'),json_extract(value,'$.Title'),
                     json_extract(value,'$.Description'),json_extract(value,'$.Volume'),json_extract(value,'$.BrokerCents'),
                     json_extract(value,'$.DepositCents'),json_extract(value,'$.SalesTaxCents'),json_extract(value,'$.Reclaimed'),
-                    json_extract(value,'$.Dismissed')
+                    json_extract(value,'$.Dismissed'),json_extract(value,'$.IssuerWalletKey'),json_extract(value,'$.AcceptorWalletKey'),
+                    json_extract(value,'$.AcceptorCorporationId'),json_extract(value,'$.OrganizationAssigneeId'),
+                    json_extract(value,'$.DivisionFlag'),json_extract(value,'$.SourceStorageId'),json_extract(value,'$.Availability')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET CurrentBidCents=excluded.CurrentBidCents,IssuerCollected=excluded.IssuerCollected,
-                WinnerCollected=excluded.WinnerCollected,
-                    AcceptorId=excluded.AcceptorId,Status=excluded.Status,Accepted=excluded.Accepted,
+                    WinnerCollected=excluded.WinnerCollected,Expires=excluded.Expires,SalesTaxCents=excluded.SalesTaxCents,
+                    AcceptorId=excluded.AcceptorId,AcceptorCorporationId=excluded.AcceptorCorporationId,
+                    AcceptorWalletKey=excluded.AcceptorWalletKey,Status=excluded.Status,Accepted=excluded.Accepted,
+                    EndStationId=excluded.EndStationId,EndSystemId=excluded.EndSystemId,
+                    EndConstellationId=excluded.EndConstellationId,EndRegionId=excluded.EndRegionId,
                     Completed=excluded.Completed,Volume=excluded.Volume,PackageId=excluded.PackageId,
                     Reclaimed=excluded.Reclaimed,Dismissed=excluded.Dismissed
                 """
@@ -452,9 +507,10 @@ internal sealed partial class ResidentEconomy
             world.Database.ExecuteSql(
                 $"""
                 INSERT INTO WorldContractBid(
-                    Id,ContractId,BidderId,AmountCents,Time,Dismissed)
+                    Id,ContractId,BidderId,AmountCents,Time,Dismissed,BidderCorporationId)
                 SELECT json_extract(value,'$.Id'),json_extract(value,'$.ContractId'),json_extract(value,'$.BidderId'),
-                    json_extract(value,'$.AmountCents'),json_extract(value,'$.Time'),json_extract(value,'$.Dismissed')
+                    json_extract(value,'$.AmountCents'),json_extract(value,'$.Time'),json_extract(value,'$.Dismissed'),
+                    json_extract(value,'$.BidderCorporationId')
                 FROM json_each({values}) WHERE 1
                 ON CONFLICT(Id) DO UPDATE SET Dismissed=excluded.Dismissed
                 """

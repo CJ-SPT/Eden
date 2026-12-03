@@ -3,12 +3,14 @@ using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Planetary;
 using Eden.Data.World.Repair;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Thermal;
@@ -21,6 +23,7 @@ using Eden.World.Combat.Npcs;
 using Eden.World.Exploration;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
+using Eden.World.Planetary;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
@@ -133,7 +136,7 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
             return lesson;
         }
         var target = Target(world, catalog, pilot, targetId, now);
-        double distance = Distance(catalog, pilot, target.Pilot);
+        double distance = Distance(catalog, pilot, target);
         if (
             distance > Math.Min(TackleDefinitions.MaximumDistance, ship.GetValueOrDefault(DogmaAttributeId.MaxTargetRange))
             || distance > module.Optimal && module.Falloff == 0
@@ -170,7 +173,7 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
             module = RemoteRepairRules.Ramp(module, rampCycles);
         }
         long end = checked(now + (long)Math.Ceiling(module.DurationMilliseconds * TimeSpan.TicksPerMillisecond));
-        AssistancePersistence.Apply(world, catalog, pilot, target.Pilot, now, end);
+        Assist(world, catalog, pilot, target, now, end);
         var fuel = RemoteRepairRules.AncillaryKind(group) is { } ancillary
             ? AncillaryFuelPersistence.Consume(
                 world,
@@ -246,12 +249,12 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
             }
             _ = Health(world, pilot, PilotFittingStore.ShipAttributes(world, catalog, pilot), now);
             var target = Target(world, catalog, pilot, row.TargetId, now);
-            double distance = Distance(catalog, pilot, target.Pilot);
+            double distance = Distance(catalog, pilot, target);
             if (cycle.Module.Effect == DogmaEffect.MutadaptiveRemoteArmorRepair && distance > cycle.Module.Optimal)
             {
                 throw new InvalidDataException("The mutadaptive repair target has left optimal range.");
             }
-            AssistancePersistence.Apply(world, catalog, pilot, target.Pilot, now, now);
+            Assist(world, catalog, pilot, target, now, now);
             applied = Apply(world, catalog, pilot, target, cycle.Module, distance, now);
         }
         if (cycle.Module.Effect == DogmaEffect.MutadaptiveRemoteArmorRepair)
@@ -287,11 +290,22 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
         transaction.Commit();
     }
 
-    private sealed record RepairTarget(Pilot Pilot, IReadOnlyDictionary<DogmaAttributeId, double> Attributes, ShipHealth Health);
+    private sealed record RepairTarget(
+        SpacePosition Position,
+        int TypeId,
+        IReadOnlyDictionary<DogmaAttributeId, double> Attributes,
+        ShipHealth Health,
+        Pilot? Pilot = null,
+        SavedPlanetaryOffice? Office = null
+    );
 
     private static TransactionParticipants RepairParticipants(WorldAction world, long pilotId, long moduleId) =>
         world.Set<WorldRemoteRepair>().Find(moduleId) is { } row && row.PilotId == pilotId
-            ? new(pilots: [pilotId], ships: [row.SourceShipId, row.TargetId])
+            ? new(
+                systems: PlanetaryOfficeCombat.Find(world, row.TargetId) is { } office ? [office.SystemId] : [],
+                pilots: [pilotId],
+                ships: [row.SourceShipId, row.TargetId]
+            )
             : TransactionParticipants.None;
 
     private static Pilot Pilot(WorldAction world, long pilotId) => world.Filter<Pilot>(p => p.Id == pilotId).Single();
@@ -308,6 +322,20 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
 
     private static RepairTarget Target(WorldAction world, CatalogDbContext catalog, Pilot source, long targetId, long now)
     {
+        if (PlanetaryRules.IsOffice(targetId))
+        {
+            if (
+                world is not EconomyTransaction
+                || PlanetaryOfficeCombat.Find(world, targetId) is not { } office
+                || CrimewatchPersistence.System(catalog, source.ActiveShip) != office.SystemId
+            )
+            {
+                throw new InvalidDataException("The customs office is unavailable for remote repairs.");
+            }
+            int type = PlanetaryOrbitStore.OfficeType(office, now);
+            var health = PlanetaryOfficeCombat.RepairHealth(world, catalog, office, now);
+            return new(new(office.X, office.Y, office.Z), type, catalog.FittingAttributes(type), health, Office: office);
+        }
         Eden.World.Sovereignty.EntosisPersistence.RequireAssistance(world, targetId, now);
         if (Eden.World.Flight.PilotCapitalTravelStore.ActiveMode(world, targetId, now) is not null)
         {
@@ -328,22 +356,40 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
         {
             throw new InvalidDataException("That ship cannot receive remote assistance.");
         }
-        return new(pilot, values, Health(world, pilot, values, now));
-    }
-
-    private static double Distance(CatalogDbContext catalog, Pilot source, Pilot target)
-    {
-        var a = source.ActiveShip.Position!;
-        var b = target.ActiveShip.Position!;
-        return Math.Max(
-            0,
-            new SpacePosition(a.X, a.Y, a.Z).DistanceTo(new(b.X, b.Y, b.Z))
-                - (catalog.FittingType(source.ActiveShip.TypeId)!.Radius ?? 0)
-                - (catalog.FittingType(target.ActiveShip.TypeId)!.Radius ?? 0)
+        var position = pilot.ActiveShip.Position;
+        return new(
+            new(position.X, position.Y, position.Z),
+            pilot.ActiveShip.TypeId,
+            values,
+            Health(world, pilot, values, now),
+            Pilot: pilot
         );
     }
 
-    private static RemoteRepairApplied Apply(
+    private static double Distance(CatalogDbContext catalog, Pilot source, RepairTarget target)
+    {
+        var a = source.ActiveShip.Position!;
+        return Math.Max(
+            0,
+            new SpacePosition(a.X, a.Y, a.Z).DistanceTo(target.Position)
+                - (catalog.FittingType(source.ActiveShip.TypeId)!.Radius ?? 0)
+                - (catalog.FittingType(target.TypeId)!.Radius ?? 0)
+        );
+    }
+
+    private static void Assist(WorldAction world, CatalogDbContext catalog, Pilot source, RepairTarget target, long now, long end)
+    {
+        if (target.Office is { } office)
+        {
+            PlanetaryOfficeCombat.Assist(world, catalog, source, office, now, end);
+        }
+        else
+        {
+            AssistancePersistence.Apply(world, catalog, source, target.Pilot!, now, end);
+        }
+    }
+
+    private static RemoteRepairApplied? Apply(
         WorldAction world,
         CatalogDbContext catalog,
         Pilot source,
@@ -360,8 +406,18 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
         }
         double amount = RemoteRepairRules.Amount(module, distance, impedance);
         var health = RemoteRepairRules.Apply(target.Health, module.Kind, amount);
+        if (target.Office is { } office)
+        {
+            if (target.Health.Remaining != health.Remaining)
+            {
+                PlanetaryOfficeCombat.SaveHealth(office, health.Remaining, now);
+            }
+            return null;
+        }
         double restored = RemoteRepairRules.RestoredHp(module.Kind, target.Health.Remaining, health.Remaining);
-        IncursionStore.RecordRepair(world, catalog, source, target.Pilot, module.Kind, restored, now);
+        var pilot = target.Pilot!;
+        IncursionStore.RecordRepair(world, catalog, source, pilot, module.Kind, restored, now);
+        Eden.World.Corporations.ProjectContributions.RecordRemoteRepair(world, catalog, source, pilot, module.Kind, restored, now);
         var saved = world.Set<ShipHealthState>().Find(health.ShipId) ?? world.Add(new ShipHealthState { ShipId = health.ShipId }).Entity;
         saved.ShieldCharge = health.Remaining.Shield;
         if (module.Kind == RemoteRepairKind.Armor)
@@ -373,6 +429,6 @@ internal sealed partial class PilotRemoteRepairStore(WorldDatabase database, IRe
             saved.StructureDamage = health.Defense.Structure - health.Remaining.Structure;
         }
         saved.UpdatedAt = Math.Max(now, saved.UpdatedAt);
-        return new(target.Pilot.Id, health);
+        return new(pilot.Id, health);
     }
 }

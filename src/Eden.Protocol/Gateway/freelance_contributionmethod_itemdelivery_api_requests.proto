@@ -1,0 +1,93 @@
+syntax = "proto3";
+package eve_public.freelance.contributionmethod.itemdelivery.api;
+option csharp_namespace = "Eden.Protocol.Gateway.Freelance.ContributionmethodItemdeliveryApi";
+
+// Pinned build 3662168 eve_public/freelance/contributionmethod/itemdelivery/api/requests.proto.
+import "freelance_contributionmethod_itemdelivery_itemdelivery.proto";
+import "freelance_project.proto";
+import "freelance_inventory_generic_item.proto";
+
+message DeliverRequest {
+  .eve_public.freelance.project.Identifier project = 1;
+  .eve_public.freelance.contributionmethod.itemdelivery.DeliveryLocation delivery_location = 2;
+  .eve_public.inventory.genericitem.Identifier item = 3;
+  uint32 quantity = 4;
+  .eve_public.inventory.genericitem.Location item_location = 5;
+}
+
+message DeliverResponse {
+  message Escrowed {
+    .eve_public.freelance.contributionmethod.itemdelivery.Identifier delivery = 1;
+  }
+  message DeliveryLocationDoesNotExist {
+  }
+  message DeliveryLocationNotInFullPower {
+  }
+  message CharacterNotDocked {
+  }
+  message ItemNotOwnedByDeliverer {
+  }
+  message InvalidItemLocation {
+  }
+  message ItemNotFoundAtLocation {
+  }
+  message InvalidItemType {
+  }
+  message QuantityTooHigh {
+    message MaxProgressPerContributionExceeded {
+      uint32 max_quantity = 1;
+    }
+    message MaxRemainingParticipantContributionsExceeded {
+      uint32 max_quantity = 1;
+    }
+    message MaxRemainingProjectContributionsExceeded {
+      uint32 max_quantity = 1;
+    }
+    oneof condition {
+      .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.QuantityTooHigh.MaxProgressPerContributionExceeded max_progress_per_contribution = 1;
+      .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.QuantityTooHigh.MaxRemainingParticipantContributionsExceeded max_remaining_participant_contributions = 2;
+      .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.QuantityTooHigh.MaxRemainingProjectContributionsExceeded max_remaining_project_contributions = 3;
+    }
+  }
+  message CharacterNotCommitted {
+  }
+  message ProjectDoesNotAllowItemDelivery {
+  }
+  message ProjectDoesNotExist {
+  }
+  oneof result {
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.Escrowed escrowed = 1;
+    bool unspecified_error = 2;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.DeliveryLocationDoesNotExist delivery_location_does_not_exist = 3;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.DeliveryLocationNotInFullPower delivery_location_not_in_full_power = 4;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.CharacterNotDocked character_not_docked = 5;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.ItemNotOwnedByDeliverer item_not_owned_by_deliverer = 6;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.InvalidItemLocation invalid_item_location = 7;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.ItemNotFoundAtLocation item_not_found_at_location = 8;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.InvalidItemType invalid_item_type = 9;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.QuantityTooHigh quantity_too_high = 10;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.CharacterNotCommitted character_not_committed = 11;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.ProjectDoesNotAllowItemDelivery project_does_not_allow_item_delivery = 12;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.DeliverResponse.ProjectDoesNotExist project_does_not_exist = 13;
+  }
+}
+
+message GetStatusRequest {
+  .eve_public.freelance.contributionmethod.itemdelivery.Identifier delivery = 1;
+}
+
+message GetStatusResponse {
+  message Escrowed {
+  }
+  message ContributionSucceeded {
+    uint32 quantity_delivered = 1;
+    uint32 quantity_returned = 2;
+  }
+  message ContributionFailed {
+  }
+  oneof status {
+    .eve_public.freelance.contributionmethod.itemdelivery.api.GetStatusResponse.Escrowed escrowed = 1;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.GetStatusResponse.ContributionSucceeded succeeded = 2;
+    .eve_public.freelance.contributionmethod.itemdelivery.api.GetStatusResponse.ContributionFailed failed = 3;
+  }
+}
