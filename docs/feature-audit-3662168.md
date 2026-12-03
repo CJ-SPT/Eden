@@ -34,8 +34,9 @@ Subsequent updates revise the scores for
 [Contracts and direct trade](#contracts-and-direct-trade-update-december-2-2026),
 [Chat, mail, and social tools](#chat-mail-and-social-tools-update-december-2-2026),
 [Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026),
-[Upwell structures](#upwell-structures-update-december-2-2026), and
-[published ships](#ships-marked-complete-update-december-2-2026). The other measured inventories and scores refer to
+[Upwell structures](#upwell-structures-update-december-2-2026),
+[published ships](#ships-marked-complete-update-december-2-2026), and
+[published modules](#modules-marked-complete-update-december-2-2026). The other measured inventories and scores refer to
 the original audit revision.
 
 ## Pilot, ship, and combat
@@ -98,7 +99,8 @@ the original audit revision.
 | --- | ---: | ---: |
 | Ships admitted by assembly or capsule recovery | 426 / 426 | **100%** |
 | Ships marked complete | 426 / 426 | **100%** |
-| Modules marked complete | 3,733 / 3,984 | **93.7%** |
+| Modules marked complete | 3,974 / 3,984 | **99.75%** |
+| Playable published modules marked complete | 3,974 / 3,974 | **100%** |
 | Charges marked complete | 958 / 1,017 | **94.2%** |
 | Drones marked complete | 142 / 154 | **92.2%** |
 | Mission definitions admitted | 996 / 2,892 | **34.4%** |
@@ -1246,3 +1248,67 @@ Not performed; agent client testing is disabled.
 
 - Install AU-79, switch between clones, and verify the capsule model after undocking and after capsule loss.
 - Launch a survey probe in a Covert Ops ship and compare the displayed flight time with the result notification.
+
+## Modules marked complete update, December 2, 2026
+
+The current exporter marks **3,974 of 3,984** published module entries complete. It marks **all 3,974 playable
+definitions complete**, up from 3,816 complete entries in the previous export. The original November 30 audit recorded
+3,733 complete entries. Ten entries remain in the published denominator. Six retired Mining Foreman Links have no active
+effect and their gameplay is available through Mining Foreman Bursts. Four Lux NPC weapon records lack fitting and firing
+effects. [Published module eligibility](protocol/fitting.md#published-module-eligibility) ·
+[Generated inventory](ship-content-coverage.json) · [CCP Mining Foreman Revolution](https://www.eveonline.com/fr/news/view/mining-foreman-revolution)
+
+Newly verified operation includes paid NPC neutralization and repair suppression, paid scanner and mining rig modifiers,
+both survey launchers, all six Entosis Links, fighter equipment and capital tractors. Eden now operates all five Emergency
+Hull Energizers, the Citizen Miner, both capital sensor arrays, the Zero-Point Mass Entangler, the Xarasier Capital Micro
+Jump Drive and the Tactical Capsuleer Recloner. NPC local repair suppression uses Eden's hosted calculation with the
+pinned size multipliers. The recloner's fuel and capsule settlement use the resident world and save the protection deadline.
+[Module consumer coverage](protocol/fitting.md#module-consumer-coverage) ·
+[Neutralizers and NPC local repair](protocol/fitting.md#neutralizers-and-npc-local-repair) ·
+[Capital module protocol](protocol/capital-logistics.md#capital-sensor-arrays-mass-entangler-and-tactical-recloning)
+
+### Automated validation
+
+Two exports against the installed build 3662168 catalog took **11.51** and **10.75 seconds** and matched byte for byte.
+A separate SQL query matched the exact **3,984** published module IDs. Every complete entry passed its fitting and operation
+checks. The comparison also matched every entry in the other inventory categories to its previous JSON record.
+
+The combined run built the solution in **15.03 seconds** with zero warnings or errors. It ran **542** focused cases in
+**423.16 seconds**. It passed **539** cases and exposed two Tech II survey fitting failures and one assertion that still
+expected fighter equipment to be incomplete. The survey launcher now routes its flight-time modifier to the paid survey
+operation, and the coverage test now requires the implemented fighter consumer.
+
+| Area | Combined selectors using `FullyQualifiedName~` |
+| --- | --- |
+| Defenses, fitting and catalog | `AssaultDamageControlTests`, `ShipContentCoverageTests`, `PassiveFittingTests`, `DroneEquipmentTests` |
+| Mining, scanning and sovereignty | `MiningTierTests`, `MiningCrystalTests`, `ProbeScanningTests`, `InformationBoundaryTests`, `Entosis` |
+| Capsules, world and boosters | `CapsuleCombatTests`, `WorldMigrationTests`, `CombatBoosterTests`, `RecloneProtection` |
+| Capacitor warfare and NPC repairs | `CapacitorWarfare`, `NpcCapacitor`, `NpcRepairTests` |
+| Capital modules | `CapitalTravelTests.CapitalSensorArray`, `CapitalTravelTests.MassEntangler`, `CapitalTravelTests.CapitalMicroJump`, `CapitalTravelTests.TacticalRecloner` |
+
+The combined filter excluded `AdmittedEnergyHullBonusesConsumeTheirEarnedModifiersOnce`. An independent checkout of the
+baseline `7c5dc17b` reproduced its six missing Energy Pulse Weapons fixture cases for the same six Triglavian hulls.
+
+The final focused run passed **67 of 67** cases in **62.99 seconds** after a **12.16-second** feature build. It used a
+union of the following `FullyQualifiedName~` selectors. These cases covered the corrected survey fitting, the fighter
+consumer assertion, Burst ECM, fighter sensor strength, the fleet directory and capsule settlement.
+
+- `AreaWeaponTests`, `CapitalTravelTests.CapitalSensorArray`, `CapitalTravelTests.TacticalRecloner`, `TacticalRecloneProtectionTests`
+- `CapsuleCombatTests.TacticalRecloneSpawns`, `DroneEquipmentTests.CoverageIdentifiesImplemented`
+- `ProbeScanningTests.CovertOpsShortensThePaidSurveyFlight`, `ProbeScanningTests.NativeSurveyProbeReportsTheFirstHit`,
+  `InformationTests.SignalFocusingRigShortensThePaidScannerDeadline`
+
+The final solution build passed in **14.50 seconds** with zero warnings or errors and reproduced the published coverage
+inventory. The Windows export SHA-256 is `6FF11028EF37A0E9B5AC8353BEE2265559A4120F2A60352B1DE8333B4202256E`.
+The Git blob uses LF line endings and has SHA-256 `98F8DD54FF43EE434D52B0E35FA5FE4FA34F1B70B736E3A60A3758D26FDDD3C5`.
+Both Python policy suites passed nine cases each. `tools/Format.ps1 -Check` passed in a clean checkout in **41.69 seconds**.
+Documentation links and anchors and Git whitespace checks passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Activate an Emergency Hull Energizer and verify the immediate burnout indicator and the paid structure resistance cycle.
+- Reclone into a fleet supercarrier and verify the fleet entry, replacement capsule animation and temporary protection.

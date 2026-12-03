@@ -7,6 +7,8 @@ namespace Eden.World.Propulsion;
 
 internal static class SpatialNavigationSchema
 {
+    internal const int TacticalRecloneProtectionVersion = 281;
+
     internal static void Configure(ModelBuilder model)
     {
         model.Entity<SpatialNavigationState>().ToTable("WorldSpatialNavigation").HasKey(s => s.ShipId);
@@ -21,6 +23,7 @@ internal static class SpatialNavigationSchema
                 ShipId INTEGER PRIMARY KEY REFERENCES WorldShip(Id) ON DELETE CASCADE,
                 TargetingReadyAt INTEGER NOT NULL DEFAULT 0,
                 GateCloakUntil INTEGER NOT NULL DEFAULT 0,
+                TacticalRecloneUntil INTEGER NOT NULL DEFAULT 0,
                 FieldScrambledUntil INTEGER NOT NULL DEFAULT 0,
                 CloakModuleId INTEGER NOT NULL DEFAULT 0,
                 CloakTargetingMilliseconds REAL NOT NULL DEFAULT 0, CloakReactivationMilliseconds REAL NOT NULL DEFAULT 0,
@@ -38,6 +41,10 @@ internal static class SpatialNavigationSchema
         if (!columns.Contains(nameof(SpatialNavigationState.FieldScrambledUntil)))
         {
             world.Database.ExecuteSqlRaw("ALTER TABLE WorldSpatialNavigation ADD COLUMN FieldScrambledUntil INTEGER NOT NULL DEFAULT 0");
+        }
+        if (!columns.Contains(nameof(SpatialNavigationState.TacticalRecloneUntil)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSpatialNavigation ADD COLUMN TacticalRecloneUntil INTEGER NOT NULL DEFAULT 0");
         }
     }
 }

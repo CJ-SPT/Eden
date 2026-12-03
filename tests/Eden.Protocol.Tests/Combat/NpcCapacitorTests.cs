@@ -238,6 +238,37 @@ public sealed partial class CapacitorWarfareTests
         Assert.Equal(WorldMigration.CurrentVersion, verify.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
     }
 
+    [Fact]
+    public void RepairSuppressionUpgradePreservesExistingCapacitorRows()
+    {
+        using Fixture f = Prepare();
+        long module = f.Fit(530);
+        NpcSpace(f);
+        var pulse = ActivateNpc(f, module, DogmaEffect.EnergyNosferatu);
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            world.Database.ExecuteSqlRaw(
+                """
+                ALTER TABLE WorldNpcEnergy RENAME TO WorldNpcEnergyAfterUpgrade;
+                CREATE TABLE WorldNpcEnergy(
+                    NpcId INTEGER PRIMARY KEY REFERENCES WorldNpc(Id) ON DELETE CASCADE,
+                    Charge REAL NOT NULL CHECK(Charge>=0),UpdatedAt INTEGER NOT NULL);
+                INSERT INTO WorldNpcEnergy SELECT NpcId,Charge,UpdatedAt FROM WorldNpcEnergyAfterUpgrade;
+                DROP TABLE WorldNpcEnergyAfterUpgrade;
+                PRAGMA user_version=279;
+                """
+            );
+        }
+        WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
+        WorldInitialization.Initialize(new(f.Db.Path), f.Clock);
+        using WorldDbContext verify = new(f.Db.Path);
+        var energy = verify.Set<WorldNpcEnergy>().Find(EnergyNpcId)!;
+        Assert.Equal(pulse.TargetCapacitor, energy.Charge);
+        Assert.Equal(f.Clock.Now, energy.UpdatedAt);
+        Assert.Null(energy.RepairState());
+        Assert.Equal(WorldMigration.CurrentVersion, verify.Database.SqlQueryRaw<int>("PRAGMA user_version").AsEnumerable().Single());
+    }
+
     [Theory]
     [InlineData(40665, DogmaEffect.EnergyNosferatu, 100, 16.1875)]
     [InlineData(40659, DogmaEffect.EnergyNeutralizer, 4000, 83.25)]
@@ -284,9 +315,65 @@ public sealed partial class CapacitorWarfareTests
         Assert.Equal(before, after);
         using WorldDbContext world = new(f.Db.Path);
         var npc = world.Set<WorldNpc>().Find(EnergyNpcId)!;
+        Assert.Null(world.Set<WorldNpcEnergy>().Find(EnergyNpcId)!.RepairState());
         Assert.Equal(0, npc.ShieldRepairAt);
         Assert.Equal(0, npc.ArmorRepairAt);
         Assert.Equal(0, npc.RepairRevision);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PaidNeutralizerSuppressesDueNpcRepairsAndTheLevelRecoversAfterCheckpoint(bool neutralize)
+    {
+        using Fixture f = Prepare();
+        long module = f.Fit(neutralize ? 533 : 530);
+        NpcSpace(f);
+        using (CatalogDbContext catalog = new(f.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR IGNORE INTO DogmaAttribute VALUES (630,'entityArmorRepairDuration'),(631,'entityArmorRepairAmount'),
+                    (1010,'entityArmorRepairDelayChanceMedium'),(1896,'entityCapacitorLevelModifierMedium');
+                INSERT OR REPLACE INTO TypeAttribute VALUES (11901,630,1000),(11901,631,4),(11901,1010,0),
+                    (11901,55,5),(533,1896,0);
+                """
+            );
+        }
+        long dueAt = f.Clock.Now + TimeSpan.TicksPerMillisecond;
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            var npc = world.Set<WorldNpc>().Find(EnergyNpcId)!;
+            npc.ArmorDamage = 10;
+            npc.ArmorRepairAt = dueAt;
+            world.SaveChanges();
+        }
+        var encounters = f.Db.Services.GetRequiredService<INpcEncounters>();
+        NpcContact Read() => encounters.List(30000142, f.Clock.Now).Single(n => n.Id == EnergyNpcId);
+        using (LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            Assert.Equal(0, Read().RepairRevision);
+            f.Clock.Milliseconds += 1;
+            var effect = neutralize ? DogmaEffect.EnergyNeutralizer : DogmaEffect.EnergyNosferatu;
+            var pulse = ActivateNpc(f, module, effect);
+            Assert.True(pulse.Applied > 0);
+            var afterPulse = Read();
+            Assert.Equal(neutralize ? 0 : 1, afterPulse.RepairRevision);
+            Assert.Equal(neutralize ? 10 : 6, afterPulse.Health.Defense.Armor - afterPulse.Health.Remaining.Armor);
+            await live.FlushAsync();
+        }
+        using (WorldDbContext world = new(f.Db.Path))
+        {
+            var energy = world.Set<WorldNpcEnergy>().Find(EnergyNpcId)!;
+            Assert.Equal(neutralize ? new NpcCapacitorState(0, dueAt) : null, energy.RepairState());
+        }
+        f.Clock.Milliseconds += 1000;
+        using (LiveWorld reopened = new(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            var recovered = Read();
+            Assert.Equal(neutralize ? 1 : 2, recovered.RepairRevision);
+            Assert.Equal(neutralize ? 6 : 2, recovered.Health.Defense.Armor - recovered.Health.Remaining.Armor);
+        }
     }
 
     [Fact]

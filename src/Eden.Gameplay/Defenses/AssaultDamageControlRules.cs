@@ -9,7 +9,8 @@ public sealed record AssaultDamageControl(
     double DurationMilliseconds,
     double CapacitorNeed,
     double ReactivationMilliseconds,
-    double ActiveResonance
+    double ActiveResonance,
+    DogmaEffect Effect = DogmaEffect.AssaultDamageControl
 );
 
 public sealed record AssaultDamageControlSchedule(long StartedAt, long ExpiresAt, long ReadyAt)
@@ -40,6 +41,37 @@ public static class AssaultDamageControlRules
             new(DogmaAttributeId.StructureKineticResonance, DogmaAttributeId.DamageControlHullKineticResonance),
             new(DogmaAttributeId.StructureThermalResonance, DogmaAttributeId.DamageControlHullThermalResonance),
         ]);
+
+    public static IReadOnlyList<AssaultResistanceBinding> HullResistances { get; } =
+        Array.AsReadOnly(Resistances.Where(binding => binding.ShipAttribute != binding.ModuleAttribute).ToArray());
+
+    public static AssaultDamageControl DefineEnergizer(long item, int type, IReadOnlyDictionary<DogmaAttributeId, double> attributes)
+    {
+        if (HullResistances.Any(binding => !ValidResonance(attributes.GetValueOrDefault(binding.ModuleAttribute))))
+        {
+            throw new InvalidDataException("Invalid Emergency Hull Energizer resistances.");
+        }
+        AssaultDamageControl module = new(
+            item,
+            type,
+            attributes.GetValueOrDefault(DogmaAttributeId.Duration),
+            attributes.GetValueOrDefault(DogmaAttributeId.CapacitorNeed),
+            0,
+            1,
+            DogmaEffect.EmergencyHullEnergizer
+        );
+        Validate(module);
+        return module;
+    }
+
+    // Effect 6484 applies the module's four hull resonances to ship structure for a single paid cycle.
+    public static IEnumerable<DogmaModifier> EnergizerModifiers(long module, long ship) =>
+        HullResistances.Select(binding => new DogmaModifier(
+            ship,
+            binding.ShipAttribute,
+            DogmaOperation.PostMultiply,
+            new DogmaValue.Attribute(module, binding.ModuleAttribute)
+        ));
 
     public static AssaultDamageControl Define(long item, int type, IReadOnlyDictionary<DogmaAttributeId, double> attributes)
     {

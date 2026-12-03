@@ -12,7 +12,7 @@ PHASED_FIELD = 13447
 PRISMATICITE = 90041
 # Pinned phase asteroid sizes have zero static dungeon stock. These are Eden's hosted stock quantities.
 PHASED_STOCK = {90042: 500, 90445: 1000, 90446: 2000}
-GROUPS = {54, 464, 483, 482, 663, 737, 4138}
+GROUPS = {54, 464, 483, 482, 663, 737, 2004, 4138}
 
 # Positive high-security locations from the four UniWiki ice-belt pages, November 9, 2026.
 ICE_SYSTEMS = {

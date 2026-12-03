@@ -7,7 +7,8 @@ public sealed record AssaultDamageControlActivation(
     AssaultDamageControl Module,
     AssaultDamageControlSchedule Schedule,
     double Capacitor,
-    IReadOnlyDictionary<DogmaAttributeId, double> ShipAttributes
+    IReadOnlyDictionary<DogmaAttributeId, double> ShipAttributes,
+    double BurnoutDamage = 0
 );
 
 public interface IPilotAssaultDamageControls

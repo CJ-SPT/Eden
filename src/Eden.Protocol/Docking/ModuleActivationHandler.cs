@@ -201,12 +201,10 @@ internal sealed class ModuleActivationHandler(
                 ?? PilotCallResult.Unsupported,
             var name when InformationWire.Effect(name) is not null => information?.CallModule(context, method, args)
                 ?? PilotCallResult.Unsupported,
-            AssaultDamageControlHandler.EffectName or AssaultDamageControlHandler.BreachControlEffect => assaultDamageControl?.Call(
-                context,
-                service,
-                method,
-                args
-            ) ?? PilotCallResult.Unsupported,
+            AssaultDamageControlHandler.EffectName
+            or AssaultDamageControlHandler.BreachControlEffect
+            or AssaultDamageControlHandler.EnergizerEffect => assaultDamageControl?.Call(context, service, method, args)
+                ?? PilotCallResult.Unsupported,
             SignatureSuppressionHandler.EffectName => signatureSuppression?.Call(context, service, method, args)
                 ?? PilotCallResult.Unsupported,
             MiningWireDefinitions.EffectName or MiningWireDefinitions.GasEffectName => mining.Call(

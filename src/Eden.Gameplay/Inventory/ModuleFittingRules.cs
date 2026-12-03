@@ -98,7 +98,8 @@ public static class ModuleFittingRules
             || groupId is ProbeScanRules.LauncherGroup or ProbeScanRules.SurveyLauncherGroup && effects.Contains(DogmaEffect.UseMissiles)
             || Enum.IsDefined((InformationGroup)groupId)
                 && (InformationRules.Effect(groupId) is { } information ? effects.Contains(information) : true)
-            || groupId == AssaultDamageControlRules.Group && effects.Contains(DogmaEffect.AssaultDamageControl)
+            || groupId == AssaultDamageControlRules.Group
+                && (effects.Contains(DogmaEffect.AssaultDamageControl) || effects.Contains(DogmaEffect.EmergencyHullEnergizer))
             || typeId == BreacherRules.CounterType && effects.Contains(DogmaEffect.BreachControl)
             || groupId == SignatureSuppressionRules.Group && effects.Contains(DogmaEffect.SignatureSuppression)
             || AncillaryRepairRules.Kind(groupId) is { } ancillary
@@ -123,27 +124,29 @@ public static class ModuleFittingRules
                     or TackleDefinitions.WarpCoreStabilizerGroup
                 && (groupId == TackleDefinitions.GrapplerGroup || !InventoryDefinitions.RequiresSpecificShip(attributes))
                 && effects.Any(e => TackleDefinitions.Targeted(e) || e == DogmaEffect.WarpCoreStabilizer)
-            || SupportModuleDefinitions.Effect(groupId) is { } support
+            || SupportModuleDefinitions.Effect(groupId, typeId) is { } support
                 && effects.Contains(support)
-                && !InventoryDefinitions.RequiresSpecificShip(attributes)
+                && (SupportModuleDefinitions.HighSlotGroup(groupId) || !InventoryDefinitions.RequiresSpecificShip(attributes))
             || MissileDefinitions.SupportedLauncher(groupId, attributes) && effects.Contains(DogmaEffect.UseMissiles)
             || groupId switch
             {
-                InventoryDefinitions.MiningLaserGroup or InventoryDefinitions.StripMinerGroup or InventoryDefinitions.ModulatedMinerGroup =>
-                    effects.Contains(DogmaEffect.MiningLaser)
-                        && (
-                            groupId == InventoryDefinitions.ModulatedMinerGroup
-                            || MiningDefinitions.Family(groupId, attributes) == MiningFamily.Ice
-                            || (
-                                groupId == InventoryDefinitions.StripMinerGroup
-                                    ? MiningDefinitions.IsOreStripMiner(attributes)
-                                    : !InventoryDefinitions.RequiresSpecificShip(attributes)
-                            )
+                InventoryDefinitions.MiningLaserGroup
+                or InventoryDefinitions.StripMinerGroup
+                or InventoryDefinitions.ModulatedMinerGroup
+                or InventoryDefinitions.CitizenMiningLaserGroup => effects.Contains(DogmaEffect.MiningLaser)
+                    && (
+                        groupId == InventoryDefinitions.ModulatedMinerGroup
+                        || MiningDefinitions.Family(groupId, attributes) == MiningFamily.Ice
+                        || (
+                            groupId == InventoryDefinitions.StripMinerGroup
+                                ? MiningDefinitions.IsOreStripMiner(attributes)
+                                : !InventoryDefinitions.RequiresSpecificShip(attributes)
                         )
-                        && (
-                            attributes.GetValueOrDefault(DogmaAttributeId.MiningDamageCloudChance) == 0
-                            || MiningDefinitions.IsDeepCore(attributes)
-                        ),
+                    )
+                    && (
+                        attributes.GetValueOrDefault(DogmaAttributeId.MiningDamageCloudChance) == 0
+                        || MiningDefinitions.IsDeepCore(attributes)
+                    ),
                 ShieldBoostDefinitions.Group => effects.Contains(DogmaEffect.ShieldBoosting),
                 Sovereignty.EntosisRules.ModuleGroup => effects.Contains(Sovereignty.EntosisRules.Effect),
                 Flight.CapitalTravelRules.GeneratorGroup => Flight.CapitalTravelRules.ModuleField(typeId) is not null
@@ -153,8 +156,7 @@ public static class ModuleFittingRules
                 Flight.ShipCompressionRules.Group => Flight.ShipCompressionRules.IsCompressor(typeId)
                     && effects.Contains(DogmaEffect.IndustrialItemCompression),
                 Flight.CapitalModeRules.Group => Flight.CapitalModeRules.Effect(typeId) is { } mode && effects.Contains(mode),
-                Flight.CapitalModeRules.CloneVatGroup => typeId == Flight.CapitalModeRules.CloneVat
-                    && effects.Contains(DogmaEffect.CloneJumpAccepting),
+                Flight.CapitalModeRules.CloneVatGroup => Flight.CapitalModeRules.Effect(typeId) is { } clone && effects.Contains(clone),
                 Flight.CapitalTravelRules.EconomizerGroup => effects.Contains(DogmaEffect.JumpDriveEconomizer),
                 Flight.CapitalTravelRules.TitanPortalGroup => typeId == Flight.CapitalTravelRules.TitanPortalGenerator
                     && effects.Contains(DogmaEffect.TitanJumpPortalGeneration),

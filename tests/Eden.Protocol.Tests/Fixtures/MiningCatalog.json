@@ -10248,6 +10248,70 @@
       ]
     },
     {
+      "id": 48780,
+      "name": "Citizen Miner",
+      "groupId": 2004,
+      "groupName": "Citizen Mining Laser",
+      "categoryId": 7,
+      "mass": 0.0,
+      "radius": 25.0,
+      "capacity": 0.0,
+      "attributes": [
+        {
+          "id": 6,
+          "value": 5.0
+        },
+        {
+          "id": 9,
+          "value": 40.0
+        },
+        {
+          "id": 30,
+          "value": 1.0
+        },
+        {
+          "id": 47,
+          "value": 1.0
+        },
+        {
+          "id": 50,
+          "value": 60.0
+        },
+        {
+          "id": 54,
+          "value": 10000.0
+        },
+        {
+          "id": 73,
+          "value": 10000.0
+        },
+        {
+          "id": 77,
+          "value": 6.0
+        },
+        {
+          "id": 182,
+          "value": 3386.0
+        },
+        {
+          "id": 277,
+          "value": 0.0
+        },
+        {
+          "id": 422,
+          "value": 1.0
+        },
+        {
+          "id": 633,
+          "value": 0.0
+        },
+        {
+          "id": 1768,
+          "value": 11346.0
+        }
+      ]
+    },
+    {
       "id": 52306,
       "name": "Talassonite",
       "groupId": 4029,
@@ -36501,6 +36565,84 @@
     },
     {
       "dataset": "client/typedogma",
+      "key": 48780,
+      "data": {
+        "dogmaAttributes": [
+          {
+            "attributeID": 6,
+            "value": 5.0
+          },
+          {
+            "attributeID": 9,
+            "value": 40.0
+          },
+          {
+            "attributeID": 30,
+            "value": 1.0
+          },
+          {
+            "attributeID": 47,
+            "value": 1.0
+          },
+          {
+            "attributeID": 50,
+            "value": 60.0
+          },
+          {
+            "attributeID": 54,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 73,
+            "value": 10000.0
+          },
+          {
+            "attributeID": 77,
+            "value": 6.0
+          },
+          {
+            "attributeID": 182,
+            "value": 3386.0
+          },
+          {
+            "attributeID": 277,
+            "value": 0.0
+          },
+          {
+            "attributeID": 422,
+            "value": 1.0
+          },
+          {
+            "attributeID": 633,
+            "value": 0.0
+          },
+          {
+            "attributeID": 1768,
+            "value": 11346.0
+          }
+        ],
+        "dogmaEffects": [
+          {
+            "effectID": 12,
+            "isDefault": 0
+          },
+          {
+            "effectID": 16,
+            "isDefault": 0
+          },
+          {
+            "effectID": 42,
+            "isDefault": 0
+          },
+          {
+            "effectID": 67,
+            "isDefault": 1
+          }
+        ]
+      }
+    },
+    {
+      "dataset": "client/typedogma",
       "key": 52306,
       "data": {
         "dogmaAttributes": [
@@ -49723,6 +49865,28 @@
         "basePrice": 23.0,
         "portionSize": 100,
         "groupID": 460
+      }
+    },
+    {
+      "dataset": "client/types",
+      "key": 48780,
+      "data": {
+        "volume": 5.0,
+        "typeID": 48780,
+        "graphicID": 11146,
+        "capacity": 0.0,
+        "metaLevel": 0,
+        "isDynamicType": 0,
+        "typeNameID": 540202,
+        "iconID": 1061,
+        "published": 1,
+        "radius": 25.0,
+        "metaGroupID": 1,
+        "mass": 0.0,
+        "basePrice": 0.0,
+        "portionSize": 1,
+        "techLevel": 1,
+        "groupID": 2004
       }
     },
     {

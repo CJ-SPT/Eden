@@ -693,6 +693,9 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Fitting and module families
 
 - [Published hull completion](protocol/fitting.md#published-hull-completion)
+- [Module consumer coverage](protocol/fitting.md#module-consumer-coverage)
+- [Published module eligibility](protocol/fitting.md#published-module-eligibility)
+- [Neutralizers and NPC local repair](protocol/fitting.md#neutralizers-and-npc-local-repair)
 - [Tactical ship modes](protocol/fitting.md#tactical-ship-modes)
 - [Strategic cruiser subsystems](protocol/fitting.md#strategic-cruiser-subsystems)
 - [Capital propulsion and Abyssal siege](protocol/fitting.md#capital-propulsion-and-abyssal-siege)

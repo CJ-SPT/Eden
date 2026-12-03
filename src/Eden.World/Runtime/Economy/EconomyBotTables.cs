@@ -1106,16 +1106,25 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<Eden.Data.World.Combat.Npcs.WorldNpcEnergy, EconomyWorldNpcEnergy>(
                 "WorldNpcEnergy",
                 row => new(row.NpcId),
-                row => new(row.NpcId, row.Charge, row.UpdatedAt),
+                row => new(row.NpcId, row.Charge, row.UpdatedAt, row.RepairLevel, row.RepairLevelAt),
                 state => new Eden.Data.World.Combat.Npcs.WorldNpcEnergy
                 {
                     NpcId = state.NpcId,
                     Charge = state.Charge,
                     UpdatedAt = state.UpdatedAt,
+                    RepairLevel = state.RepairLevel,
+                    RepairLevelAt = state.RepairLevelAt,
                 },
                 ProjectWorldNpcEnergy,
-                "NpcId,Charge,UpdatedAt",
-                reader => new(reader.GetInt64(1), reader.GetDouble(2), reader.GetInt64(3)),
+                "NpcId,Charge,UpdatedAt,RepairLevel,RepairLevelAt",
+                reader =>
+                    new(
+                        reader.GetInt64(1),
+                        reader.GetDouble(2),
+                        reader.GetInt64(3),
+                        reader.IsDBNull(4) ? null : reader.GetDouble(4),
+                        reader.GetInt64(5)
+                    ),
                 state => new(state.NpcId),
                 indexes: [new("NpcId", row => row.NpcId)],
                 primaryColumn: "NpcId"
@@ -2867,7 +2876,8 @@ internal sealed partial class ResidentEconomy
                         row.GateCloakUntil,
                         row.FieldScrambledUntil,
                         row.CloakStartedAt,
-                        row.CloakStabilizedUntil
+                        row.CloakStabilizedUntil,
+                        row.TacticalRecloneUntil
                     ),
                 state => new Eden.Data.World.Propulsion.SpatialNavigationState
                 {
@@ -2877,6 +2887,7 @@ internal sealed partial class ResidentEconomy
                     FieldScrambledUntil = state.FieldScrambledUntil,
                     CloakStartedAt = state.CloakStartedAt,
                     CloakStabilizedUntil = state.CloakStabilizedUntil,
+                    TacticalRecloneUntil = state.TacticalRecloneUntil,
                     CloakReactivationMilliseconds = state.CloakReactivationMilliseconds,
                     CloakTargetingMilliseconds = state.CloakTargetingMilliseconds,
                     HeadingX = state.HeadingX,
@@ -2893,7 +2904,7 @@ internal sealed partial class ResidentEconomy
                 ProjectSpatialNavigationState,
                 "ShipId,CloakModuleId,CloakReactivationMilliseconds,CloakTargetingMilliseconds,HeadingX,HeadingY,"
                     + "HeadingZ,JumpEndsAt,JumpModuleId,JumpStartedAt,TargetingReadyAt,VelocityX,VelocityY,VelocityZ,"
-                    + "GateCloakUntil,FieldScrambledUntil,CloakStartedAt,CloakStabilizedUntil",
+                    + "GateCloakUntil,FieldScrambledUntil,CloakStartedAt,CloakStabilizedUntil,TacticalRecloneUntil",
                 reader =>
                     new(
                         reader.GetInt64(1),
@@ -2913,7 +2924,8 @@ internal sealed partial class ResidentEconomy
                         reader.GetInt64(15),
                         reader.GetInt64(16),
                         reader.GetInt64(17),
-                        reader.GetInt64(18)
+                        reader.GetInt64(18),
+                        reader.GetInt64(19)
                     ),
                 state => new(state.ShipId),
                 indexes:
@@ -3959,7 +3971,7 @@ internal sealed partial class EconomyTransaction
         }
         foreach (var row in Retained<Eden.Data.World.Combat.Npcs.WorldNpcEnergy>())
         {
-            if (!double.IsFinite(row.Charge) || !(row.Charge >= 0))
+            if (!double.IsFinite(row.Charge) || !(row.Charge >= 0) || row.RepairLevel is double level && !(level is >= 0 and <= 1))
             {
                 throw new InvalidDataException("Invalid resident WorldNpcEnergy values.");
             }
@@ -4389,6 +4401,7 @@ internal sealed partial class EconomyTransaction
         {
             if (
                 row.GateCloakUntil < 0
+                || row.TacticalRecloneUntil < 0
                 || row.FieldScrambledUntil < 0
                 || !double.IsFinite(row.CloakReactivationMilliseconds)
                 || !double.IsFinite(row.CloakTargetingMilliseconds)

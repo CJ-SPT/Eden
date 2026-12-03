@@ -164,6 +164,59 @@ public sealed class CombatBoosterTests
     }
 
     [Theory]
+    [InlineData(false, 3, 576)]
+    [InlineData(true, 5, 720)]
+    public async Task NanoheuristicCloneMapperUsesBiologyAndRetainsItsPinnedCloneBehavior(bool capsuleDestroyed, int biology, int minutes)
+    {
+        var clock = CalendarTestData.Clock();
+        using var db = BoosterTestData.Create(clock, clones: true);
+        WorldDatabase database = new(db.Path);
+        int type = BoosterRules.NanoheuristicCloneMapper;
+        PassiveCatalogFixture.LoadCombatBoosters(database.CatalogPath, new HashSet<int> { type });
+        using (WorldDbContext sql = new(db.Path))
+        {
+            sql.Set<PilotSkill>().Find(BoosterTestData.Pilot, BoosterRules.BiologySkill)!.Points = TrainedSkill.PointsForLevel(1, biology);
+            sql.SaveChanges();
+        }
+        long mapper = BoosterTestData.Item(db, type, quantity: 2);
+        var boosters = BoosterTestData.Store(db);
+        var clones = db.Services.GetRequiredService<IPilotJumpClones>();
+        ActiveBooster expected;
+        using (LiveWorld live = new(database, clock, _ => { }))
+        {
+            var consumed = BoosterTestData.Consume(db, mapper);
+            expected = Assert.Single(consumed.Snapshot.Boosters);
+            Assert.Equal(type, expected.TypeId);
+            Assert.Equal(1, consumed.Change.Item.Quantity);
+            Assert.NotEqual(mapper, expected.ItemId);
+            Assert.Equal(clock.Now + TimeSpan.FromMinutes(minutes).Ticks, expected.ExpiresAt);
+            Assert.True(expected.Effects!.SurvivesDeath);
+            Assert.False(expected.Effects.FollowsJumpClones);
+            Assert.Empty(expected.Effects.Modifiers);
+            if (!capsuleDestroyed)
+            {
+                clones.Install(BoosterTestData.Pilot);
+            }
+            await live.FlushAsync();
+        }
+        using LiveWorld reopened = new(database, clock, _ => { });
+        Assert.Equal(expected, Assert.Single(boosters.Read(BoosterTestData.Pilot).Boosters));
+        long pod = HomeStationTestData.MakeActiveCapsule(db, HomeStationTestData.Origin);
+        if (capsuleDestroyed)
+        {
+            HomeStationTestData.Travel(db, HomeStationTestData.Other);
+            db.Services.GetRequiredService<IPilotHomeStation>().SelfDestruct(BoosterTestData.Pilot, pod);
+            Assert.Equal(expected, Assert.Single(boosters.Read(BoosterTestData.Pilot).Boosters));
+        }
+        else
+        {
+            var body = Assert.Single(clones.Read(BoosterTestData.Pilot).Clones);
+            clones.Jump(BoosterTestData.Pilot, pod, body.StationId, body.Id, JumpCloneRules.FeeCents);
+            Assert.Empty(boosters.Read(BoosterTestData.Pilot).Boosters);
+        }
+    }
+
+    [Theory]
     [InlineData(45530, .85)]
     [InlineData(45531, .86)]
     public void BoosterPenaltyUsesCurrentSpecialistHullAndKeepsOriginalRolls(int type, double factor)

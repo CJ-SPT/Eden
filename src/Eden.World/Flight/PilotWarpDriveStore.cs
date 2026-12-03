@@ -19,6 +19,7 @@ internal sealed class PilotWarpDriveStore(WorldDatabase database) : IPilotWarpDr
         using CatalogDbContext catalog = new(database.CatalogPath);
         Eden.World.Sovereignty.EntosisPersistence.RequireTravel(transaction, shipId, now);
         PilotCapitalTravelStore.RequireMobile(transaction, catalog, pilotId, shipId, now);
+        PilotCapitalTravelStore.RequireReclonerInactive(transaction, shipId, now);
         Eden.World.Combat.LanceDisruption.RequireTravel(transaction, shipId, now);
         if (Eden.World.Propulsion.PilotSpatialModuleStore.FieldScrambled(transaction, shipId, now))
         {
@@ -27,6 +28,10 @@ internal sealed class PilotWarpDriveStore(WorldDatabase database) : IPilotWarpDr
         if (transaction.Set<SavedLanceDisruption>().Find(shipId)?.OscillatorEndsAt > now)
         {
             throw new InvalidDataException("The transportation field prevents your ship from warping.");
+        }
+        if (Eden.World.Repair.PilotSupportModuleStore.HighSlotActive(transaction, shipId, now))
+        {
+            throw new InvalidDataException("The active support module prevents your ship from warping.");
         }
         var pilot = transaction.Pilots.SingleOrDefault(p => p.Id == pilotId && p.ActiveShipId == shipId);
         if (pilot?.ActiveShip.Position is null)

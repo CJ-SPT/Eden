@@ -94,6 +94,26 @@ public sealed partial class InformationTests
         Assert.Equal(3750, f.Fitting.ModuleAttributes(f.PilotId, item)[DogmaAttributeId.Duration], 7);
     }
 
+    [Theory]
+    [InlineData(442, DogmaEffect.CargoScan)]
+    [InlineData(443, DogmaEffect.ShipScan)]
+    public void SignalFocusingRigShortensThePaidScannerDeadline(int scannerType, DogmaEffect effect)
+    {
+        using Fixture f = Prepare();
+        PassiveCatalogFixture.LoadRigs(f.CatalogPath);
+        Eden.Protocol.Tests.Persistence.SmallHullTests.Board(f, 2998); // Noctis
+        long scanner = f.Fit(scannerType);
+        var item = f.Inventory.List(f.PilotId, f.ShipId).Single(i => i.Id == scanner);
+        double unriggedDuration = f.Fitting.ModuleAttributes(f.PilotId, item)[DogmaAttributeId.Duration];
+        _ = f.Fit(31312, online: false); // Medium Signal Focusing Kit I
+        Space(f);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        long target = Target(f);
+        var result = Store(f).Begin(f.PilotId, scanner, effect, target, new HashSet<long> { target }, f.Clock.Now);
+        Assert.Equal(unriggedDuration * 0.85, result.Cycle.Module.DurationMilliseconds, 7);
+        Assert.Equal(TimeSpan.FromMilliseconds(unriggedDuration * 0.85).Ticks, result.Cycle.ReadyAt - f.Clock.Now);
+    }
+
     [Fact]
     public void NoctisUsesActualBudgetsEarnedTractorAndSalvageBonusesAndAdditiveRigs()
     {

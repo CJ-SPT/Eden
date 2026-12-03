@@ -60,7 +60,7 @@ internal sealed class SupportModuleHandler(TimeProvider clock, IPilotSupportModu
             {
                 continue;
             }
-            if (!context.Flight.Cloaked && !cycle.Stopping && cycle.Repeats > 0)
+            if (CanActivate(context, cycle.Module.Effect) && !cycle.Stopping && cycle.Repeats > 0)
             {
                 try
                 {
@@ -93,7 +93,7 @@ internal sealed class SupportModuleHandler(TimeProvider clock, IPilotSupportModu
             context.Flight.SetSupportEffect(Contact(previous), false);
         }
         context.Flight.SetSupportEffect(Contact(cycle), true);
-        wire.Refresh(context, result.Capacitor);
+        wire.Refresh(context, result.Capacitor, SupportModuleDefinitions.RequiresClearFlight(effect));
     }
 
     private void Stop(PilotCallContext context, Cycle cycle)
@@ -104,7 +104,7 @@ internal sealed class SupportModuleHandler(TimeProvider clock, IPilotSupportModu
         if (cycle.ShipId == context.Pilot.ShipId)
         {
             context.Flight.SetSupportEffect(Contact(cycle), false);
-            wire.Refresh(context);
+            wire.Refresh(context, refreshFlight: SupportModuleDefinitions.RequiresClearFlight(cycle.Module.Effect));
         }
     }
 
@@ -126,6 +126,14 @@ internal sealed class SupportModuleHandler(TimeProvider clock, IPilotSupportModu
         context.Notifications.Add(new ShipEffectChanged(Effect(cycle), Now(), active, active, active ? null : Now()));
 
     private long Now() => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+
+    private static bool CanActivate(PilotCallContext context, DogmaEffect effect) =>
+        context.Flight.CanUseSelfModules
+        && !context.Flight.Cloaked
+        && (
+            !SupportModuleDefinitions.RequiresClearFlight(effect)
+            || !context.Flight.InWarp && !context.Flight.PreparingWarp && !context.Flight.MicroJumpSpooling
+        );
 
     public PilotCallResult Call(PilotCallContext context, string service, string method, object?[] args)
     {
@@ -155,7 +163,10 @@ internal sealed class SupportModuleHandler(TimeProvider clock, IPilotSupportModu
         {
             if (method == "Activate" && args is [long module, _, var target, long repeats] && repeats is >= 0 and <= int.MaxValue)
             {
-                if (!context.Flight.CanUseSelfModules || target is not null && !Equals(target, context.Pilot.ShipId))
+                bool allowed = SupportModuleDefinitions.RequiresClearFlight(requested.Value)
+                    ? CanActivate(context, requested.Value)
+                    : context.Flight.CanUseSelfModules;
+                if (!allowed || target is not null && !Equals(target, context.Pilot.ShipId))
                 {
                     return new PilotCallResult.Failure("Activate the support module on your own ship in space.");
                 }

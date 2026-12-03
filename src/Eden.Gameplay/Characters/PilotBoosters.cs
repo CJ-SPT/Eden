@@ -16,6 +16,7 @@ public sealed record CharacterBoosterProfile(
 {
     public int NonDiminishingUses { get; init; }
     public bool HasDogmaEffects { get; init; }
+    public bool EnablesTacticalReclone { get; init; }
 }
 
 public sealed record ActiveBooster(long ItemId, int TypeId, int Slot, int Bonus, long StartedAt, long ExpiresAt)
@@ -55,6 +56,7 @@ public interface IPilotBoosters
 public static class BoosterRules
 {
     public const int Group = 303;
+    public const int NanoheuristicCloneMapper = 56733;
     public const int BiologySkill = 3405;
     public const int NeurotoxinRecoverySkill = 25530;
     public const int NeurotoxinControlSkill = 25538;
@@ -77,7 +79,7 @@ public static class BoosterRules
         if (
             booster.Slot <= 0
             || booster.Bonus < 0
-            || booster.Bonus == 0 && booster.NonDiminishingUses <= 0 && !booster.HasDogmaEffects
+            || booster.Bonus == 0 && booster.NonDiminishingUses <= 0 && !booster.HasDogmaEffects && !booster.EnablesTacticalReclone
             || biology is < 0 or > 5
             || durationMultiplier <= 0
             || born > now

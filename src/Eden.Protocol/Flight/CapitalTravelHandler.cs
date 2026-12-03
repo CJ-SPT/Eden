@@ -30,6 +30,7 @@ internal sealed partial class CapitalTravelHandler(
     internal const string TitanPortalEffectName = "jumpPortalGeneration";
     internal const string PortalEffectName = "jumpPortalGenerationBO";
     private DogmaActiveEffect? _lastEffect;
+    private IReadOnlyList<FleetRecloner> _lastRecloners = [];
     private int _lastModeTypeId;
     private readonly ConcurrentQueue<(long Pilot, InventoryChange Change)> _fuelChanges = new();
     private long _recipient;
@@ -391,8 +392,9 @@ internal sealed partial class CapitalTravelHandler(
         AdvanceCompressors(context);
         AdvanceProtection(context);
         var mode = pilot != 0 && CapitalModeRules.CanUseMode(context.Pilot.ShipGroupId) ? travel.Mode(context.Pilot.ShipId) : null;
-        var repeat = RepeatBastion(context, mode);
+        var repeat = RepeatMode(context, mode);
         mode = repeat ?? mode;
+        AdvanceRecloners(context, pilot);
         var current =
             pilot == 0 ? null
             : travel.Field(pilot) is { } field ? Effect(field)
@@ -420,6 +422,7 @@ internal sealed partial class CapitalTravelHandler(
                         or DogmaEffect.CapitalIndustrialCore
                         or DogmaEffect.CompactIndustrialCore
                         or DogmaEffect.CloneJumpAccepting
+                        or DogmaEffect.CloneRespawnBay
                 && fitting is not null
             )
             {
@@ -448,6 +451,7 @@ internal sealed partial class CapitalTravelHandler(
             DogmaEffect.CapitalSiege or DogmaEffect.Bastion or DogmaEffect.CapitalIndustrialCore or DogmaEffect.CompactIndustrialCore =>
                 "effects.SiegeMode",
             DogmaEffect.CapitalTriage => "effects.TriageMode",
+            DogmaEffect.CloneRespawnBay => "effects.VisualModuleEffect",
             _ => null,
         };
         if (graphic is not null && flight.Pilot.ShipId == effect.ShipId)
@@ -461,7 +465,7 @@ internal sealed partial class CapitalTravelHandler(
                             ? CapitalTravelRules.IndustrialPortalGenerator
                             : CapitalTravelRules.TitanPortalGenerator,
                         DogmaEffect.CovertJumpPortalGeneration => CapitalTravelRules.CovertPortalGenerator,
-                        DogmaEffect.Bastion => modeTypeId,
+                        DogmaEffect.Bastion or DogmaEffect.CloneRespawnBay => modeTypeId,
                         _ => 0,
                     },
                     0,
@@ -506,7 +510,7 @@ internal sealed partial class CapitalTravelHandler(
     {
         if (context.Selected)
         {
-            CancelBastionRepeat(context.Pilot, module);
+            CancelModeRepeat(context.Pilot, module);
         }
         // Resident paid effects survive connection cleanup and end at their deadlines.
     }

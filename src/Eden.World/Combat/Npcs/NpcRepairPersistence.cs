@@ -11,7 +11,7 @@ internal static class NpcRepairPersistence
     internal static double Draw() =>
         System.Security.Cryptography.RandomNumberGenerator.GetInt32(ProbabilityResolution) / (double)ProbabilityResolution;
 
-    internal static void Advance(WorldNpc npc, IReadOnlyDictionary<DogmaAttributeId, double> attributes, long now)
+    internal static void Advance(WorldNpc npc, IReadOnlyDictionary<DogmaAttributeId, double> attributes, long now, WorldNpcEnergy? energy)
     {
         var defense = ShipHealth.DefenseFrom(attributes);
         LiveHealth health = new(
@@ -28,7 +28,8 @@ internal static class NpcRepairPersistence
             health,
             npc.DestroyedAt is null && npc.RetiredAt is null,
             now,
-            Draw
+            Draw,
+            NpcCapacitorRules.RepairLevel(attributes, energy?.RepairState(), now)
         );
         if (result.Health != health)
         {

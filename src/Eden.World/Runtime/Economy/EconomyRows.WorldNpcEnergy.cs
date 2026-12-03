@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Runtime.Economy;
 
-internal sealed record EconomyWorldNpcEnergy(long NpcId, double Charge, long UpdatedAt);
+internal sealed record EconomyWorldNpcEnergy(long NpcId, double Charge, long UpdatedAt, double? RepairLevel, long RepairLevelAt);
 
 internal sealed partial class ResidentEconomy
 {
@@ -32,13 +32,15 @@ internal sealed partial class ResidentEconomy
                 world.Database.ExecuteSql(
                     $"""
                     INSERT INTO WorldNpcEnergy(
-                        NpcId,Charge,UpdatedAt
+                        NpcId,Charge,UpdatedAt,RepairLevel,RepairLevelAt
                     )
                     SELECT
-                        json_extract(value,'$.NpcId'),json_extract(value,'$.Charge'),json_extract(value,'$.UpdatedAt')
+                        json_extract(value,'$.NpcId'),json_extract(value,'$.Charge'),json_extract(value,'$.UpdatedAt'),
+                        json_extract(value,'$.RepairLevel'),json_extract(value,'$.RepairLevelAt')
                     FROM json_each({values}) WHERE 1
                     ON CONFLICT(NpcId) DO UPDATE SET
-                        Charge=excluded.Charge,UpdatedAt=excluded.UpdatedAt
+                        Charge=excluded.Charge,UpdatedAt=excluded.UpdatedAt,
+                        RepairLevel=excluded.RepairLevel,RepairLevelAt=excluded.RepairLevelAt
                     """
                 );
             }

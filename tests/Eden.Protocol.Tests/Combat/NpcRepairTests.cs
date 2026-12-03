@@ -70,14 +70,16 @@ public sealed class NpcRepairTests
     }
 
     [Theory]
-    [InlineData(0, 0, true)]
-    [InlineData(0.5, 0.499999, false)]
-    [InlineData(0.5, 0.5, true)]
-    [InlineData(1, 0.999999, false)]
-    public void DelayChanceUsesTheCatalogProbabilityBoundary(double chance, double roll, bool repaired)
+    [InlineData(0, 1, 0, true)]
+    [InlineData(0.5, 1, 0.499999, false)]
+    [InlineData(0.5, 1, 0.5, true)]
+    [InlineData(1, 1, 0.999999, false)]
+    [InlineData(0.5, 0.5, 0.749999, false)]
+    [InlineData(0.5, 0.5, 0.75, true)]
+    public void DelayChanceUsesTheCatalogProbabilityBoundary(double chance, double level, double roll, bool repaired)
     {
         NpcRepairProfile profile = new(s_profile.Shield! with { DelayChance = chance }, null);
-        var result = NpcRepairRules.Advance(profile, new(Now), Damaged(), true, Now, () => roll);
+        var result = NpcRepairRules.Advance(profile, new(Now), Damaged(), true, Now, () => roll, level);
         Assert.Equal(repaired ? 7 : 0, result.Health.Remaining.Shield);
         Assert.Equal(repaired ? 1 : 0, result.State.Revision);
         Assert.Equal(Now + 5 * TimeSpan.TicksPerSecond, result.State.ShieldReadyAt);
@@ -382,7 +384,7 @@ public sealed class NpcRepairTests
         using var transaction = world.Database.BeginTransaction();
         var npc = world.Set<WorldNpc>().Find(f.Npc.Id)!;
         var attributes = PilotFittingStore.ReadAttributes(catalog, npc.TypeId);
-        NpcRepairPersistence.Advance(npc, attributes, f.Clock.Now);
+        NpcRepairPersistence.Advance(npc, attributes, f.Clock.Now, energy: null);
         f.Clock.Seconds = 5;
         var pilot = world.Pilots.Find(NpcCombatTests.Fixture.PilotId)!;
         var damage = new DamageVector(1, 1, 1, 1);

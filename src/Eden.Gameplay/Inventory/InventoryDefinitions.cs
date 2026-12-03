@@ -115,6 +115,10 @@ public enum DogmaEffect
     AnchorLift = 650,
     CynosuralGeneration = 2857,
     CloneJumpAccepting = 2858,
+    CloneRespawnBay = 8093,
+    NetworkedSensorArray = 6567,
+    IntegratedSensorArray = 12597,
+    MassEntangler = 7142,
     FighterTackle = 6464,
     FighterBombLaunch = 6485,
     CapitalIndustrialCore = 4575,
@@ -209,6 +213,7 @@ public enum DogmaEffect
     AncillaryRemoteArmorRepair = 6651,
     AncillaryRemoteShieldBoost = 6652,
     MutadaptiveRemoteArmorRepair = 7166,
+    EmergencyHullEnergizer = 6484,
     AssaultDamageControl = 7012,
     EnergyNeutralizer = 6187,
     StructureEnergyNeutralizer = 6216,
@@ -344,8 +349,10 @@ public static class InventoryDefinitions
     public const int ModulatedMinerGroup = 483;
     public const int GasScoopGroup = 737;
     public const int GasHarvesterGroup = 4138;
+    public const int CitizenMiningLaserGroup = 2004;
 
-    public static bool IsOreMiningGroup(int groupId) => groupId is MiningLaserGroup or StripMinerGroup or ModulatedMinerGroup;
+    public static bool IsOreMiningGroup(int groupId) =>
+        groupId is MiningLaserGroup or StripMinerGroup or ModulatedMinerGroup or CitizenMiningLaserGroup;
 
     public static bool IsMiningGroup(int groupId) => IsOreMiningGroup(groupId) || groupId is GasScoopGroup or GasHarvesterGroup;
 

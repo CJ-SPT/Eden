@@ -1,5 +1,7 @@
+using Eden.Data.Catalog;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Information;
 using Eden.Gameplay.Inventory;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
@@ -10,6 +12,8 @@ internal static class ProbeCatalog
 {
     private const int AbyssalMetaGroup = 15;
     private const int ProbeLaunchingEffect = 3793;
+    private const int SurveyFlightTimeEffect = 6965;
+    internal const DogmaAttributeId SurveyFlightTimeBonus = (DogmaAttributeId)2701;
 
     internal static bool Launcher(CatalogDbContext catalog, int typeId, int group)
     {
@@ -27,10 +31,29 @@ internal static class ProbeCatalog
             && effects.Count == FittingCatalog.Effects(catalog, typeId).Count
             && effects.All(e =>
                 e.EffectID is (int)DogmaEffect.Online or (int)DogmaEffect.HighPower or (int)DogmaEffect.UseMissiles
-                || e.EffectCategory is 0 or 4
+                || group == ProbeScanRules.SurveyLauncherGroup
+                    && SurveyFlightTimeModifier(e)
+                    && catalog.FittingAttributes(typeId).GetValueOrDefault(SurveyFlightTimeBonus) is > -100 and < 0
+                || e.EffectID != SurveyFlightTimeEffect
+                    && e.EffectCategory is 0 or 4
                     && (e.ModifierInfo ?? []).All(m => PassiveCatalog.Parse(m, e.EffectCategory.Value) is not null)
             );
     }
+
+    // The launcher contributes this once in LaunchSurvey after the charge's fitted flight time is evaluated.
+    internal static bool SurveyFlightTimeModifier(ClientDogmaeffects effect) =>
+        effect is { EffectID: SurveyFlightTimeEffect, EffectCategory: (int)PassiveEffectPhase.Online }
+        && effect.ModifierInfo
+            is [
+                {
+                    Domain: "charID",
+                    Func: "OwnerRequiredSkillModifier",
+                    SkillTypeID: (int)InformationSkill.Survey,
+                    ModifiedAttributeID: (int)DogmaAttributeId.MissileFlightTime,
+                    ModifyingAttributeID: (int)SurveyFlightTimeBonus,
+                    Operation: (int)DogmaOperation.PostPercent,
+                },
+            ];
 
     internal static bool Probe(CatalogDbContext catalog, int typeId, int group)
     {

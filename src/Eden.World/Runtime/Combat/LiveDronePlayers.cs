@@ -61,7 +61,10 @@ internal sealed partial class LiveCombatRuntime
 
     private AggressionDecision? DroneLegality(DronePlayer source, DronePlayer victim, int system, long now)
     {
-        if (owner.Economy.TetherProtected(victim.ShipId, now))
+        if (
+            owner.Economy.TetherProtected(victim.ShipId, now)
+            || victim.Capsule && TacticalRecloneProtection.Active(owner.Economy, victim.ShipId, now)
+        )
         {
             return null;
         }

@@ -2,7 +2,9 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Inventory;
 using Eden.Infrastructure.Registration;
 using Eden.World.Ammunition;
@@ -10,6 +12,7 @@ using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
+using Eden.World.Propulsion;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
 using Eden.World.Storage;
@@ -21,6 +24,31 @@ namespace Eden.World.Repair;
 [Injectable]
 internal sealed class PilotSupportModuleStore(WorldDatabase database, TimeProvider clock) : IPilotSupportModules
 {
+    internal static bool HighSlotActive(WorldAction world, long ship, long now, bool sensorArrayOnly = false) =>
+        world is EconomyTransaction transaction
+        && transaction
+            .TimedModules(ship)
+            .Any(module =>
+                world.Set<ActiveFittedModule>().Find(module) is { } active
+                && active.ShipId == ship
+                && active.ExpiresAt > now
+                && world.Set<OwnedItem>().Find(module) is { Online: true, Singleton: true } item
+                && item.LocationId == ship
+                && InventoryDefinitions.IsHighSlot(item.FlagId)
+                && (
+                    item.TypeId is SupportModuleDefinitions.NetworkedSensorArray or SupportModuleDefinitions.IntegratedSensorArray
+                    || !sensorArrayOnly && item.TypeId == SupportModuleDefinitions.MassEntangler
+                )
+            );
+
+    internal static void CheckDocking(WorldAction world, long ship, long now)
+    {
+        if (HighSlotActive(world, ship, now, sensorArrayOnly: true))
+        {
+            throw new InvalidDataException("Wait for the capital sensor array cycle to finish before docking.");
+        }
+    }
+
     public SupportActivation Activate(long pilotId, long moduleId, DogmaEffect effect, long now) =>
         Activate(pilotId, moduleId, effect, now, false);
 
@@ -36,6 +64,8 @@ internal sealed class PilotSupportModuleStore(WorldDatabase database, TimeProvid
         var pilot = world.Pilots.Single(p => p.Id == pilotId);
         var module = world.Set<OwnedItem>().Find(moduleId);
         int group = module is null ? 0 : catalog.RequireItem(module.TypeId).GroupId;
+        bool high = SupportModuleDefinitions.HighSlotGroup(group);
+        var hull = catalog.RequireItem(pilot.ActiveShip.TypeId);
         if (
             pilot.ActiveShip.Position is null
             || module is null
@@ -43,9 +73,10 @@ internal sealed class PilotSupportModuleStore(WorldDatabase database, TimeProvid
             || module.LocationId != pilot.ActiveShipId
             || !module.Singleton
             || !module.Online
-            || !InventoryDefinitions.IsMediumSlot(module.FlagId)
-            || SupportModuleDefinitions.Effect(group) != effect
+            || !(high ? InventoryDefinitions.IsHighSlot(module.FlagId) : InventoryDefinitions.IsMediumSlot(module.FlagId))
+            || SupportModuleDefinitions.Effect(group, module.TypeId) != effect
             || !SupportModuleCatalog.Supported(catalog, module.TypeId, group)
+            || high && !InventoryDefinitions.CanFitShip(catalog.FittingAttributes(module.TypeId), hull.Id, hull.GroupId)
         )
         {
             throw new InvalidDataException("Use an online fitted support module on your active ship in space.");
@@ -87,14 +118,36 @@ internal sealed class PilotSupportModuleStore(WorldDatabase database, TimeProvid
         {
             throw new InvalidDataException("A destroyed ship cannot activate a support module.");
         }
+        if (high && world is not EconomyTransaction)
+        {
+            throw new InvalidDataException("This support module requires the resident world.");
+        }
+        if (high)
+        {
+            world.RequireUncloaked(pilot.ActiveShipId);
+        }
         double capacitor = ShipResources.SpendCapacitor(world, pilot.ActiveShipId, ship, support.CapacitorNeed, now);
+        if (SupportModuleDefinitions.DisallowsTethering(effect) && world.Set<SavedPilotTether>().Find(pilot.ActiveShipId) is { } tether)
+        {
+            world.Remove(tether);
+        }
+        if (effect == DogmaEffect.MassEntangler)
+        {
+            foreach (var fitted in world.FittedItems(pilotId, pilot.ActiveShipId))
+            {
+                if (FittingCatalog.Effects(catalog, fitted.TypeId).Contains(DogmaEffect.Microwarpdrive))
+                {
+                    PilotPropulsionStore.StopActiveCycle(world, pilotId, pilot.ActiveShipId, fitted.Id, now);
+                }
+            }
+        }
         var active =
             world.Set<ActiveFittedModule>().Find(moduleId)
             ?? world.Add(new ActiveFittedModule { ModuleId = moduleId, ShipId = pilot.ActiveShipId }).Entity;
         cooldown ??= world.Set<ModuleCooldown>().Add(new() { ModuleId = moduleId }).Entity;
         cooldown.Kind = ModuleCooldownKind.Cycle;
         cooldown.ReadyAt = checked(now + (long)Math.Ceiling(support.DurationMilliseconds * TimeSpan.TicksPerMillisecond));
-        active.ExpiresAt = overloaded ? cooldown.ReadyAt : 0;
+        active.ExpiresAt = high || overloaded ? cooldown.ReadyAt : 0;
         var heat = overloaded ? ShipHeatPersistence.BeginPaidCycle(world, catalog, calculation, moduleId, now, cooldown.ReadyAt) : null;
         world.SaveChanges();
         transaction.Commit();
@@ -114,9 +167,19 @@ internal sealed class PilotSupportModuleStore(WorldDatabase database, TimeProvid
             var active = world.Set<ActiveFittedModule>().Find(moduleId);
             if (active?.ShipId == shipId)
             {
+                long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+                using CatalogDbContext catalog = new(database.CatalogPath);
+                if (
+                    active.ExpiresAt > now
+                    && world.Set<OwnedItem>().Find(moduleId) is { } item
+                    && SupportModuleDefinitions.HighSlotGroup(catalog.RequireItem(item.TypeId).GroupId)
+                )
+                {
+                    return;
+                }
                 if (active.ExpiresAt > 0)
                 {
-                    ShipHeatPersistence.CancelSource(world, pilotId, shipId, moduleId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
+                    ShipHeatPersistence.CancelSource(world, pilotId, shipId, moduleId, now);
                 }
                 world.Remove(active);
                 world.SaveChanges();

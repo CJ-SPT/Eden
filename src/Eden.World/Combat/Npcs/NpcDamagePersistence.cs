@@ -72,7 +72,10 @@ internal static partial class NpcDamagePersistence
             CrimewatchPersistence.Npc(world, pilot.Id, npc.SystemId, now);
         }
         var defense = ShipHealth.DefenseFrom(attributes);
-        NpcRepairPersistence.Advance(npc, attributes, now);
+        var repairEnergy = NpcRepairRules.IsDue(npc.ShieldRepairAt, npc.ArmorRepairAt, now)
+            ? world.Set<WorldNpcEnergy>().Find(npc.Id)
+            : null;
+        NpcRepairPersistence.Advance(npc, attributes, now, repairEnergy);
         HullDamage health = new(
             ChargedResource.Recharged(
                 npc.ShieldCharge,
@@ -98,7 +101,7 @@ internal static partial class NpcDamagePersistence
         npc.ArmorDamage = defense.Armor - result.Remaining.Armor;
         npc.StructureDamage = defense.Structure - result.Remaining.Structure;
         npc.UpdatedAt = Math.Max(now, npc.UpdatedAt);
-        NpcRepairPersistence.Advance(npc, attributes, now);
+        NpcRepairPersistence.Advance(npc, attributes, now, repairEnergy);
         NpcBounty? reward = null;
         var aggression = world.Set<NpcAggression>().Find(npc.Id);
         if (result.Remaining.Destroyed)

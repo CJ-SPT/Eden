@@ -1,5 +1,6 @@
 using Eden.Gameplay.Docking;
 using Eden.Infrastructure.Diagnostics;
+using Eden.Protocol.Combat;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Targeting;
@@ -63,6 +64,16 @@ internal sealed class PilotSessionOutput(
         await write(
             new PilotSessionChange(accountId, clientId, context.Pilot, previous, context.ControlledStructureId, previousControl).ToBlue()
         );
+        if (
+            previous.ShipGroupId == FleetDefinitions.CapsuleGroup
+            && previous.ShipId != context.Pilot.ShipId
+            && context.DestroyedShip?.ShipId == previous.ShipId
+            && context.Pilot.ShipGroupId == FleetDefinitions.CapsuleGroup
+            && context.Pilot.Position is not null
+        )
+        {
+            await SendNotificationAsync(new PlayerPodRespawnNotification());
+        }
         report(
             previous.ShipId != context.Pilot.ShipId
                 ? $"Pilot {context.Pilot.PilotId} boarded ship {context.Pilot.ShipId} "

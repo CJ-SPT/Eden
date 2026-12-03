@@ -38,14 +38,15 @@ internal static class ShipContentAudit
     private const int FormatVersion = 1;
     private const int AbyssalMetaGroup = 15;
     private const int OverloadEffectCategory = 5;
+    private const int LegacyMiningForemanLinkGroup = 316;
     private const int LargeMicroJumpDrive = 4383;
     private const int MediumMicroJumpDrive = 33915;
-    private static readonly CatalogDefinition<bool> s_weaponHulls = new(
-        "audited-weapon-hulls",
-        (catalog, weapon) =>
+    private static readonly CatalogDefinition<bool> s_restrictedModuleHulls = new(
+        "audited-restricted-module-hulls",
+        (catalog, module) =>
         {
-            var restrictions = ShipFittingRestrictions.Read(catalog.FittingAttributes(weapon));
-            var group = catalog.RequireItem(weapon).GroupId;
+            var restrictions = ShipFittingRestrictions.Read(catalog.FittingAttributes(module));
+            var group = catalog.RequireItem(module).GroupId;
             IReadOnlySet<int> groups =
                 group == AreaWeaponRules.ProjectorGroup ? new HashSet<int> { (int)HullClass.Supercarrier } : restrictions.Groups;
             return catalog.Definitions.Items.Values.Any(hull =>
@@ -127,7 +128,9 @@ internal static class ShipContentAudit
                 new(
                     ContentSupportState.Nonfunctional,
                     ShipContentMilestone.StaticCatalogClosure,
-                    "Lux entry lacks normal fitting/firing definitions; see the energy-turret milestone 16 in docs/protocol/fitting.md."
+                    type.GroupId == LegacyMiningForemanLinkGroup
+                        ? "Retired Mining Foreman Link with no activation effect in build 3662168. Its replacement is Mining Foreman Burst."
+                        : "Lux NPC weapon record with no fitting or firing effect in build 3662168."
                 )
             );
         }
@@ -423,7 +426,7 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    catalog.Definition(s_weaponHulls, type.Id),
+                    catalog.Definition(s_restrictedModuleHulls, type.Id),
                     ShipContentMilestone.Supercapitals,
                     "Paid projector programs, native point targeting and an admitted eligible supercarrier."
                 )
@@ -431,14 +434,23 @@ internal static class ShipContentAudit
         }
         var effects = PassiveCatalog.Effects(catalog, type.Id);
         bool rig = RigRules.Groups.Contains(type.GroupId);
+        var moduleAttributes = catalog.FittingAttributes(type.Id);
+        if (type.GroupId == EntosisRules.ModuleGroup)
+        {
+            _ = EntosisCatalog.Module(moduleAttributes, 1);
+        }
         checks.Add(
             new(
                 ContentOperation.Operation,
                 true,
                 milestone,
-                rig
-                    ? "RigCatalog.Supported / PassiveCatalog.Parse; fitted modifiers admitted."
-                    : "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile."
+                type.GroupId switch
+                {
+                    EntosisRules.ModuleGroup => "PilotEntosisStore pays the pinned capacitor and fuel costs for sovereignty capture.",
+                    ProbeScanRules.SurveyLauncherGroup => "PilotProbeScanningStore launches loaded probes for timed moon surveys.",
+                    _ when rig => "RigCatalog.Supported / PassiveCatalog.Parse; fitted modifiers admitted.",
+                    _ => "FittingCatalog.Definition admits an implemented active family or fully parsed passive profile.",
+                }
             )
         );
         if (effects.Any(effect => effect.EffectCategory == OverloadEffectCategory))
@@ -480,8 +492,7 @@ internal static class ShipContentAudit
                 )
             );
         }
-        AddDroneConsumers(effects, checks);
-        var moduleAttributes = catalog.FittingAttributes(type.Id);
+        AddDroneConsumers(effects, rig, checks);
         if (
             type.GroupId == (int)MissileLauncherGroup.RapidTorpedo
             || CombatDefinitions.IsSupportedAmmoTurret(type.GroupId, moduleAttributes)
@@ -494,7 +505,7 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    catalog.Definition(s_weaponHulls, type.Id),
+                    catalog.Definition(s_restrictedModuleHulls, type.Id),
                     ShipContentMilestone.CapitalModes,
                     "Fitting and firing are implemented on admitted hulls matching the pinned type and group restrictions."
                 )
@@ -516,23 +527,20 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    false,
+                    NpcCapacitorRules.SupportsRepairSuppression(moduleAttributes),
                     ShipContentMilestone.EnergyAndRemoteSupport,
-                    "Player/NPC capacitor drains work; the NPC repair-suppression formula remains evidence-blocked."
+                    "Paid neutralizer cycles use the pinned entity capacitor level modifiers to suppress NPC local repairs."
                 )
             );
         }
-        if (
-            type.GroupId == (int)InformationGroup.TractorBeam
-            && InventoryDefinitions.RequiresSpecificShip(catalog.FittingAttributes(type.Id))
-        )
+        if (type.GroupId == (int)InformationGroup.TractorBeam && InventoryDefinitions.RequiresSpecificShip(moduleAttributes))
         {
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    false,
+                    catalog.Definition(s_restrictedModuleHulls, type.Id),
                     ShipContentMilestone.IndustrialCommand,
-                    "Capital tractor profiles validate; their required capital industrial hull cohort remains unavailable."
+                    "PilotInformationStore pays the pinned tractor cycle on an admitted hull matching the fitting restrictions."
                 )
             );
         }
@@ -540,31 +548,44 @@ internal static class ShipContentAudit
         {
             const int salvageAccessEffect = 2794;
             bool salvage = effects.Any(e => e.EffectID == salvageAccessEffect);
-            bool probes = effects
-                .SelectMany(e => e.ModifierInfo ?? [])
-                .Any(m => m.ModifiedAttributeID is (int)DogmaAttributeId.ProbeStrength or (int)DogmaAttributeId.ProbeDeviation);
-            bool hacking = effects
-                .SelectMany(e => e.ModifierInfo ?? [])
-                .Any(m => m.ModifiedAttributeID is (int)DogmaAttributeId.VirusCoherence or (int)DogmaAttributeId.VirusStrength);
+            var modifiers = RigCatalog.Modifiers(catalog, type.Id);
+            bool probes = modifiers.Any(m => m.Attribute is DogmaAttributeId.ProbeStrength or DogmaAttributeId.ProbeDeviation);
+            bool hacking = modifiers.Any(m => m.Attribute is DogmaAttributeId.VirusCoherence or DogmaAttributeId.VirusStrength);
+            bool scanDuration = HasFittedModifier(DogmaAttributeId.Duration, (int)FittingSkill.CpuManagement);
+            bool miningYield = HasFittedModifier(DogmaAttributeId.MiningAmount, MiningDefinitions.DeepCoreMiningSkill);
+            bool iceDuration = HasFittedModifier(DogmaAttributeId.Duration, (int)MiningSkill.IceHarvesting);
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    salvage || probes || hacking,
-                    milestone == ShipContentMilestone.InformationAndSalvage && !salvage ? ShipContentMilestone.Mining : milestone,
+                    salvage || probes || hacking || scanDuration || miningYield || iceDuration,
+                    miningYield || iceDuration ? ShipContentMilestone.Mining
+                        : scanDuration ? ShipContentMilestone.InformationAndSalvage
+                        : milestone,
                     salvage ? "Salvage Tackle feeds the paid salvager's additive access chance."
                         : probes ? "Scanning rig modifiers feed authoritative probe strength and deviation."
                         : hacking ? "Analyzer rigs feed the authoritative hacking virus profile."
-                        : "Rig fitting/modifiers work; the owning mining consumer remains unfinished."
+                        : scanDuration ? "Signal Focusing Kits reduce the paid duration of cargo and ship scanner cycles."
+                        : miningYield ? "The paid deep-core mining cycle uses the rig's fitted mining yield."
+                        : iceDuration ? "The paid ice harvesting cycle uses the rig's fitted duration."
+                        : "No supported consumer for this rig profile."
                 )
             );
+
+            bool HasFittedModifier(DogmaAttributeId attribute, int skill) =>
+                modifiers.Any(m =>
+                    m is { Domain: ModifierDomain.Ship, Selector: ModifierSelector.RequiredSkill, Operation: DogmaOperation.PostPercent }
+                    && m.Attribute == attribute
+                    && m.SelectionId == skill
+                );
         }
         return true;
     }
 
-    private static void AddDroneConsumers(IReadOnlyList<ClientDogmaeffects> effects, List<ContentCapabilityCheck> checks)
+    private static void AddDroneConsumers(IReadOnlyList<ClientDogmaeffects> effects, bool rig, List<ContentCapabilityCheck> checks)
     {
         HashSet<ShipContentMilestone> consumers = [];
-        foreach (var source in effects.SelectMany(effect => effect.ModifierInfo ?? []))
+        bool fighterModifiersSupported = true;
+        foreach (var (effect, source) in effects.SelectMany(effect => (effect.ModifierInfo ?? []).Select(source => (effect, source))))
         {
             if (source.Domain != "charID" || source.ModifiedAttributeID is not long attribute)
             {
@@ -601,6 +622,14 @@ internal static class ShipContentAudit
             if (consumer is { } stage)
             {
                 consumers.Add(stage);
+                if (stage == ShipContentMilestone.Fighters)
+                {
+                    fighterModifiersSupported &=
+                        selector == ModifierSelector.OwnerRequiredSkill
+                        && DroneEquipmentRules.SupportsOwnerModifier(DroneEquipmentRules.FighterOperationSkill, (DogmaAttributeId)attribute)
+                        && effect.EffectCategory is long phase
+                        && PassiveCatalog.Parse(source, phase, rig: rig) is not null;
+                }
             }
         }
         foreach (var stage in consumers.Order())
@@ -608,10 +637,12 @@ internal static class ShipContentAudit
             checks.Add(
                 new(
                     ContentOperation.ConsumerCoverage,
-                    stage is ShipContentMilestone.CombatDrones or ShipContentMilestone.Mining or ShipContentMilestone.UtilityDrones,
+                    stage != ShipContentMilestone.Fighters || fighterModifiersSupported,
                     stage,
                     stage == ShipContentMilestone.Fighters
-                        ? "Fighter selectors retain their unfinished consumer milestone."
+                        ? fighterModifiersSupported
+                            ? "DroneCatalog.Skilled applies fitted owner modifiers to fighter weapons, speed and shields."
+                            : "Unsupported fitted fighter modifier."
                         : "DroneCatalog.Skilled / FittingCalculation; deployed combat, mining and utility drones consume these effects."
                 )
             );

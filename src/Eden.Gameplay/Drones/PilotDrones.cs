@@ -1,4 +1,5 @@
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 
@@ -94,6 +95,18 @@ public sealed record DroneProfile(
     public FighterTackle? Tackle { get; init; }
     public FighterBomb? Bomb { get; init; }
     public FighterSacrifice? Sacrifice { get; init; }
+    public FighterSensors? Sensors { get; init; }
+}
+
+public readonly record struct FighterSensors(double Radar, double Ladar, double Magnetometric, double Gravimetric)
+{
+    public void Apply(IDictionary<DogmaAttributeId, double> attributes)
+    {
+        attributes[DogmaAttributeId.RadarStrength] = Radar;
+        attributes[DogmaAttributeId.LadarStrength] = Ladar;
+        attributes[DogmaAttributeId.MagnetometricStrength] = Magnetometric;
+        attributes[DogmaAttributeId.GravimetricStrength] = Gravimetric;
+    }
 }
 
 public sealed record DroneContact(

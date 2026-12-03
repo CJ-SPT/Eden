@@ -2,6 +2,49 @@
 
 [Protocol index](../protocol.md) · [Ship and module completion](../feature-notes.md#ship-and-module-completion-program)
 
+## Capital sensor arrays, mass entangler, and tactical recloning
+
+Build 3662168 uses `dogmaIM.Activate` with `moduleBonusNetworkedSensorArray` (6567),
+`moduleBonusIntegratedSensorArray` (12597), `massEntanglerEffect5` (7142), and `cloneRespawnBay` (8093).
+Fitting and activation use each type's pinned hull restrictions. Networked Sensor Array (41411) fits supercarriers.
+Integrated Sensor Array (90475) fits carriers and command carriers. Both give the hull 500% scan resolution and 50% sensor
+strength and apply the fighter sensor strength selectors. Their paid cycles prevent warp, docking, tethering, and cloaking.
+Area ECM rolls use the deployed fighter's fitted sensor strengths. Aggression against a squadron records the incoming
+combat trigger on its owner's hull.
+Networked raises targeted electronic warfare capacitor costs and disables capital micro-jump equipment. Integrated takes
+120 seconds, extends the targeting range and its cap, and reduces local repair time and capacitor use by 30%.
+[Catalyst expansion notes](https://www.eveonline.com/news/view/catalyst-expansion-notes)
+
+Zero-Point Mass Entangler (49099) applies the pinned 30-second high-slot program. Each cycle reduces mass by 80% and
+maximum velocity by 95%, prevents warp and microwarpdrive operation, and reduces afterburner bonuses. The reduced mass
+stacks across fitted entanglers and enters the wormhole transfer's authoritative mass read. The Xarasier Capital Micro Jump
+Drive (88712) uses the standard capital drive's 250 km relocation with a 16,000 GJ base capacitor requirement, a 150-second
+base reactivation delay and a 120% signature-radius penalty. Its native hull selectors include command carriers and the
+Sarathiel. [Heavy interdictor rules](https://wiki.eveuniversity.org/Heavy_Interdictor) ·
+[24.01 release notes](https://www.eveonline.com/news/view/patch-notes-version-24-01)
+
+The Tactical Capsuleer Recloner (56735) starts a 60-second resident cycle on an eligible supercarrier. The native fleet
+window's `OnFleetRespawnPointsUpdate` consumes one list argument. Each recloner supplies `solarsystemID` and
+`extraClientState.characterID`. The directory updates when a fleet's active entries change. The native recloning
+presentation uses `OnPlayerPodRespawn` after the new capsule is available. These fields and event names were checked in
+stock build 3662168 `code.ccp` (SHA-256 `37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`),
+in `fleetSvc.pyj`, `fleetRespawnPoints.pyj` and `playerdeath.pyj`.
+[CCP recloning release notes](https://www.eveonline.com/news/view/patch-notes-for-version-18-11)
+
+The Nanoheuristic Clone Mapper (56733) lasts six hours before Biology bonuses and survives capsule loss. On capsule loss,
+the settlement chooses the closest funded, active recloner in the same fleet and system. It consumes ten blocks of the
+host's catalog fuel type from its fleet hangar and cargo. The replacement spawns outside the host hull with 5 km of
+clearance, and its 60-second protection deadline persists through checkpoints. Fuel, implant loss, the new capsule and the
+protection deadline commit with the kill record. Home station respawn applies when no eligible recloner can fund the arrival.
+World version 281 stores the protection deadline on the replacement capsule. The capsule stays visible and cannot be
+locked or damaged until that deadline. It becomes targetable at the exact saved tick.
+
+The EVE.js 261108.1 reference uses catalog action restrictions for sensor arrays (`shipActionRestrictions.js`,
+SHA-256 prefix `D394BB2C65F1`) and a shared micro-jump runtime (`microJumpDriveRuntime.js`, `DC0619D26B35`). Its fitting
+preview has a separate entangler effect classifier (`assumedActiveFittingEffects.js`, `F20E38596B7A`). The reference's
+filament admission checks recloner invulnerability (`filamentAdmission.js`, `490FCE156E8A`), while the pinned catalog,
+client consumers and CCP release notes supply the rest of the recloning contract.
+
 Planning baseline, November 20, 2026, Eden `6898acc7`, client build **3662168**. Start with a two-pilot jump-freighter
 delivery to an industrial cynosural field. The shared travel rules from that delivery support later combat capitals,
 fleet travel, and sovereignty infrastructure.

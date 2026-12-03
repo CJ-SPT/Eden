@@ -17,6 +17,9 @@ public static class NpcRepairRules
     private const double DefaultShieldDuration = 10000;
     private const double DefaultShieldDelayChance = 1;
 
+    public static bool IsDue(long shieldReadyAt, long armorReadyAt, long now) =>
+        shieldReadyAt != 0 && shieldReadyAt <= now || armorReadyAt != 0 && armorReadyAt <= now;
+
     public static NpcRepairProfile Profile(IReadOnlyDictionary<DogmaAttributeId, double> attributes) =>
         new(
             Cycle(
@@ -84,7 +87,8 @@ public static class NpcRepairRules
         LiveHealth health,
         bool available,
         long now,
-        Func<double> draw
+        Func<double> draw,
+        double capacitorLevel = 1
     )
     {
         if (now < health.UpdatedAt)
@@ -96,8 +100,8 @@ public static class NpcRepairRules
             return new(health, state is { ShieldReadyAt: 0, ArmorReadyAt: 0 } ? state : state with { ShieldReadyAt = 0, ArmorReadyAt = 0 });
         }
         var current = health.At(now);
-        var shield = Attempt(profile.Shield, state.ShieldReadyAt, current.Shield, health.Defense.Shield, now, draw);
-        var armor = Attempt(profile.Armor, state.ArmorReadyAt, current.Armor, health.Defense.Armor, now, draw);
+        var shield = Attempt(profile.Shield, state.ShieldReadyAt, current.Shield, health.Defense.Shield, now, draw, capacitorLevel);
+        var armor = Attempt(profile.Armor, state.ArmorReadyAt, current.Armor, health.Defense.Armor, now, draw, capacitorLevel);
         bool repaired = shield.Amount > 0 || armor.Amount > 0;
         return new(
             repaired
@@ -115,7 +119,15 @@ public static class NpcRepairRules
 
     private readonly record struct AttemptResult(long ReadyAt, double Amount);
 
-    private static AttemptResult Attempt(NpcRepairCycle? cycle, long ready, double remaining, double capacity, long now, Func<double> draw)
+    private static AttemptResult Attempt(
+        NpcRepairCycle? cycle,
+        long ready,
+        double remaining,
+        double capacity,
+        long now,
+        Func<double> draw,
+        double capacitorLevel
+    )
     {
         if (cycle is null || remaining >= capacity)
         {
@@ -134,7 +146,8 @@ public static class NpcRepairRules
         {
             throw new InvalidDataException("Invalid NPC repair probability draw.");
         }
-        double amount = roll >= cycle.DelayChance ? Math.Min(cycle.Amount, capacity - remaining) : 0;
+        double delayChance = cycle.DelayChance + (1 - cycle.DelayChance) * (1 - capacitorLevel);
+        double amount = roll >= delayChance ? Math.Min(cycle.Amount, capacity - remaining) : 0;
         // One due attempt per observation; a delayed tick never replays missed cycles.
         return new(remaining + amount >= capacity ? 0 : checked(now + cycle.DurationTicks), amount);
     }

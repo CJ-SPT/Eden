@@ -4,10 +4,12 @@ using Eden.Data.Catalog;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Drones;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Combat.Weapons;
+using Eden.World.Exploration;
 using Eden.World.Inventory;
 
 namespace Eden.World.Fittings;
@@ -71,7 +73,9 @@ internal static class PassiveCatalog
     private static ImmutableArray<PassiveModifier> LoadModifiers(CatalogDbContext catalog, int typeId) =>
         Effects(catalog, typeId)
             .Where(e =>
-                e.EffectID != SkillLevelEffect && e.EffectCategory is (int)PassiveEffectPhase.Fitted or (int)PassiveEffectPhase.Online
+                e.EffectID != SkillLevelEffect
+                && e.EffectCategory is (int)PassiveEffectPhase.Fitted or (int)PassiveEffectPhase.Online
+                && !(ProbeCatalog.SurveyFlightTimeModifier(e) && catalog.FittingType(typeId)?.GroupId == ProbeScanRules.SurveyLauncherGroup)
             )
             .SelectMany(e =>
                 MissileSkillCatalog.LegacyModifiers(typeId, e)

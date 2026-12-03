@@ -695,6 +695,7 @@ internal sealed partial class PilotFittingStore
                     or SpatialModuleRules.MicroJumpFieldGroup
                     or SpatialModuleRules.CapitalMicroJumpGroup
             || FittingCatalog.Effects(catalog, module.TypeId).Contains(DogmaEffect.AssaultDamageControl)
+            || FittingCatalog.Effects(catalog, module.TypeId).Contains(DogmaEffect.EmergencyHullEnergizer)
             || module.TypeId == BreacherRules.CounterType
         )
         {

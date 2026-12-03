@@ -86,7 +86,11 @@ internal static class FittingCatalog
         }
         if (
             type.GroupId == AssaultDamageControlRules.Group
-            && (Effects(catalog, typeId).Contains(DogmaEffect.AssaultDamageControl) || typeId == BreacherRules.CounterType)
+            && (
+                Effects(catalog, typeId).Contains(DogmaEffect.AssaultDamageControl)
+                || Effects(catalog, typeId).Contains(DogmaEffect.EmergencyHullEnergizer)
+                || typeId == BreacherRules.CounterType
+            )
             && !AssaultDamageControlCatalog.Supported(catalog, typeId, type.GroupId)
         )
         {
@@ -120,7 +124,10 @@ internal static class FittingCatalog
         {
             return null;
         }
-        if (SupportModuleDefinitions.Effect(type.GroupId) is not null && !SupportModuleCatalog.Supported(catalog, typeId, type.GroupId))
+        if (
+            (SupportModuleDefinitions.HighSlotGroup(type.GroupId) || SupportModuleDefinitions.Effect(type.GroupId) is not null)
+            && !SupportModuleCatalog.Supported(catalog, typeId, type.GroupId)
+        )
         {
             return null;
         }

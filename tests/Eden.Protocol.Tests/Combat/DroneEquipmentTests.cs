@@ -204,7 +204,7 @@ public sealed class DroneEquipmentTests
     }
 
     [Fact]
-    public void CoverageSeparatesWorkingCombatConsumersFromFightersMiningAndUtility()
+    public void CoverageIdentifiesImplementedCombatFighterMiningAndUtilityConsumers()
     {
         using Fixture fixture = Prepare();
         using CatalogDbContext catalog = new(fixture.Base.CatalogPath);
@@ -229,7 +229,7 @@ public sealed class DroneEquipmentTests
                     check =>
                         check.Operation == ContentOperation.ConsumerCoverage
                         && check.Milestone == ShipContentMilestone.Fighters
-                        && !check.Implemented
+                        && check.Implemented
                 );
             }
         }
