@@ -568,7 +568,7 @@ internal sealed class PilotCallRouter(
                         first.ElementAtOrDefault(2) as Dictionary<string, object?>
                     );
                 }
-                else if (args[1] is not null)
+                else if (args[1] is not null && args[1] is not long)
                 {
                     return PilotCallResult.Unsupported;
                 }
