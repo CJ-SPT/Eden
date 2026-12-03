@@ -281,7 +281,16 @@ internal sealed class PilotCallRouter(
                 return result;
             }
         }
-        if (arguments is not object?[] args)
+        object?[] args;
+        if (arguments is object?[] array)
+        {
+            args = array;
+        }
+        else if (arguments is IList<object?> list)
+        {
+            args = list.ToArray();
+        }
+        else
         {
             return PilotCallResult.Unsupported;
         }
