@@ -2,6 +2,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Redemption;
+using Eden.Gameplay.Agents;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Inventory;
@@ -409,6 +410,7 @@ internal sealed class AccountRedemptionStore(WorldDatabase database, TimeProvide
         if (
             type is null
             || !RedemptionRules.Deliverable((InventoryCategory)type.CategoryId)
+                && !WarpathRewardTypes.Physical(id, (InventoryCategory)type.CategoryId)
                 && id is not (AccountEntitlementRules.CharacterResculptCertificateType or AccountEntitlementRules.TrainingCertificateType)
         )
         {

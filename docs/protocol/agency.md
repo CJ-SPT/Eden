@@ -385,3 +385,39 @@ Final TRX: `artifacts/feature-tests/results/agency-final/agency.trx`.
 **Optional maintainer checks.** Open Agency categories while docked and in space; inspect known/unknown ice cards
 and the existing scanner warp action; compare current-system signatures with the probe scanner. Native rendering,
 input and filter/warp interactions remain unverified.
+
+## Warpath security mission season
+
+`EDEN_WARPATH_START` enables the Capsuleer Day XXIII Empire Security Missions track at 11:00 UTC on a chosen
+`yyyy-MM-dd` date. The 33-day calendar follows the original April 30 to June 2, 2026 event, including the final
+week's reward-track extension from 1,000 to 1,500 points. The season ID identifies the hosted track. Character
+challenge instances and claimed rewards are scoped to the configured run.
+
+Build 3662168's `client/challenges` rows 3483–3488 supply the six tiers' mission counts, point values, faction
+conditions, labels, and rewards. The final tier repeats. Only committed security dungeon mission turn-ins for
+the four empire factions count. Mission completion and challenge progress share the resident transaction. Each
+claim settles the next challenge and earned points with the account reward token. Replays leave both ledgers
+unchanged. The published milestone thresholds drive separate one-time goal claims, including the release-week
+extension. The pinned catalog names the original Glamourex crate item 93781 as expired.
+[CCP Warpath announcement](https://www.eveonline.com/news/view/capsuleer-day-xxiii-warpath-is-here) ·
+[CCP Warpath extension](https://www.eveonline.com/news/view/capsuleer-day-xxiii-intensifies) ·
+[EVE University Capsuleer Day XXIII](https://wiki.eveuniversity.org/Capsuleer_Day_XXIII#Agency_Campaign)
+
+`seasons/client/seasonservice.pyj` reads the selected character's season, active challenges and milestone goals.
+Challenge rows use the `seasons.common.challenge.Challenge` new-style class and integer IDs. Its progress,
+reward-ready, point and challenge-replacement notices refresh the client. An active task has no individual expiry
+because its mounted template specifies zero expiration minutes. Challenge and goal claims close at the season end.
+EVE.js 261130.2 comparison uses `seasonManagerService.js` (`9544e76a2615`), `warpathMissionCatalog.js` (`371aabc31a1a`),
+`warpathMissionPayloads.js` (`3117092d5df2`), and `warpathMissionRuntime.js` (`3ed5d2b62078`).
+
+The hosted event covers the Empire Security Missions chain. The other historical Warpath activity chains,
+Quartermaster traders, multiple-season selection, loot table lookup and staff data reload remain open.
+
+**Automated validation.** `WarpathChallengeTests.EligibleMissionTurnInsAdvanceNativeWarpathAndClaimRewardsOnceAcrossCheckpoint`
+passed after a 32.37-second build and a 24.35-second test invocation. It covers five eligible turn-ins, early and replay
+claim rejection, native replies and notifications, checkpoint recovery, physical reward delivery, and the extension and
+closing boundaries. The runtime catalog policy suite passed all nine cases.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open the active Warpath card, turn in an eligible security mission and claim an earned tier.

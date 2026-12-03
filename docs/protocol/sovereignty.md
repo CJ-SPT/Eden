@@ -1377,7 +1377,8 @@ in the sovereignty UI; compare an owned-hub timer with a command node after its 
 The native Hub management controller reads the current fuel access group using
 `sovMgr.GetSovHubFuelAccessGroup(solarSystemID)`. Eden resolves the system's current claimed hub and applies the
 existing alliance read check before returning native None for the unset access group. Quasar fuel operations
-continue to identify a hub by item ID. Access-list assignment and delegated fuel deposits remain gaps.
+continue to identify a hub by item ID. [Fuel access group assignment](#sovereignty-hub-fuel-access-group-assignment)
+records the later write and delegation support.
 
 Build **3662168** `hubController.pyj` passes `_solarSystemID` during initialization. The same argument is
 forwarded unchanged by `sovSvc.pyj`. REA extraction evidence
@@ -1388,6 +1389,30 @@ Local EVE.js 261108.1 `sovMgrService.js` confirms the system ID lookup boundary 
 `SovereigntyProtocolTests.NativeHubFuelAccessGroupReadsBySolarSystemAndRetainsAllianceReadBoundary` passed
 in the shared exact feature run (21.52 seconds to build, 22.90 seconds to test). It covers the native system
 ID, outsiders, hub item IDs and unclaimed systems.
+
+### Sovereignty Hub fuel access group assignment
+
+`sovMgr.SetSovHubFuelAccessGroup(solarSystemID, fuelAccessGroupID)` updates the current claimed hub. The owning
+corporation's station manager can select a group they manage or send Python None to clear the selection. The setter
+and alliance getter return the selected ID or None. Schema **288** retains the selection on the hub through checkpoint
+and restart. Deleting the group clears linked hub selections. Existing hubs start with an unset selection.
+
+`IsOnLocalSovHubFuelAccessGroup()` checks fuel deposit rights in the pilot's current system. The owning corporation's
+station managers can always deposit at an active claim. A configured list also admits members through Eden's existing
+character, corporation, alliance and public access rules. Quasar fuel reads and deposits honor those rights, and a
+deposit still requires an in-range ship and genuine reagents in the pilot's inventory. Upgrade and workforce operations
+keep their alliance and owner permissions.
+
+Build **3662168** `hubController.pyj` passes the solar system ID and the selected group to `sovSvc.pyj`. The
+`menuSvcExtras/openFunctions.pyj` deposit window first checks the owning corporation's station-manager role and then
+checks local list membership. EVE.js **261130.2** `sovMgrService.js` and `sovModernState.js` corroborate the request
+shape and group ID reply. The `sovModernState.js` SHA-256 is
+`6a0a6166196d9da6f7f6348473a5d8ffc49af084517b81890890c9b399c75752`.
+
+`SovereigntyResourceProtocolTests.NativeHubFuelAccessGroupDelegatesOnlyFuelAndSurvivesCheckpoint` exercises native
+assignment, rejection of an unmanaged group, delegate access across alliances, protected inventory and upgrade queries,
+and revocation after reload. `SovereigntyMigrationTests.Version287UpgradeKeepsHubFuelAndDefaultsToNoAccessGroup`
+checks the migration from the previous schema with a populated fuel ledger.
 
 ## Sovereignty resources and upgrades — November 16, 2026
 

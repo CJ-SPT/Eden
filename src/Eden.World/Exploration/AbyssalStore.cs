@@ -34,7 +34,7 @@ internal sealed partial class AbyssalStore(
     INpcSimulation simulation,
     ICooperativeFleets fleets,
     IPilotCombatPresence? presence = null
-) : IAbyssalDeadspace
+) : IAbyssalDeadspace, IAbyssalContentInspection
 {
     private const int DroneFaction = AbyssalEncounters.RogueDrones;
     private const int Sparkneedle = 47847;
@@ -463,29 +463,11 @@ internal sealed partial class AbyssalStore(
     private static void Spawn(WorldAction world, CatalogDbContext catalog, SavedAbyssalRun run, long now)
     {
         var layout = AbyssalEnvironmentStore.RoomLayout(run, run.Room);
-        if (run.ContentVersion == 0)
+        var opponents = RoomOpponents(run, run.Room);
+        for (int slot = 0; slot < opponents.Count; slot++)
         {
-            int typeId = ((run.Seed % 3 + run.Room) % 3) switch
-            {
-                0 => Sparkneedle,
-                1 => Emberneedle,
-                _ => Strikeneedle,
-            };
-            int count = AbyssalContent.HostileCount(run.Tier, run.Room, run.Seed);
-            for (int slot = 0; slot < count; slot++)
-            {
-                int type = run.Tier > 0 && slot == 0 ? AbyssalContent.Overmind(run.Tier) : typeId;
-                SpawnRoomNpc(world, catalog, run, now, type, slot, NpcRole.Pirate, layout.Hostile(slot));
-            }
-        }
-        else
-        {
-            var encounter = AbyssalEncounters.Read(run.Tier, (AbyssalWeather)run.Weather, run.Room, run.Seed);
-            for (int slot = 0; slot < encounter.Opponents.Count; slot++)
-            {
-                var enemy = encounter.Opponents[slot];
-                SpawnRoomNpc(world, catalog, run, now, enemy.TypeId, slot, NpcRole.Pirate, layout.Hostile(slot), enemy.FactionId);
-            }
+            var enemy = opponents[slot];
+            SpawnRoomNpc(world, catalog, run, now, enemy.TypeId, slot, NpcRole.Pirate, layout.Hostile(slot), enemy.FactionId);
         }
 
         int cacheType = run.Mode == (int)AbyssalMode.Cruiser ? AbyssalRules.CacheType : AbyssalRules.CooperativeCacheType;
@@ -498,6 +480,24 @@ internal sealed partial class AbyssalStore(
         {
             SpawnRoomNpc(world, catalog, run, now, field.TypeId, CacheSlot - field.Slot, NpcRole.MissionStructure, field.Position);
         }
+    }
+
+    private static IReadOnlyList<AbyssalOpponent> RoomOpponents(SavedAbyssalRun run, int room)
+    {
+        if (run.ContentVersion != 0)
+        {
+            return AbyssalEncounters.Read(run.Tier, (AbyssalWeather)run.Weather, room, run.Seed).Opponents;
+        }
+        int typeId = ((run.Seed % 3 + room) % 3) switch
+        {
+            0 => Sparkneedle,
+            1 => Emberneedle,
+            _ => Strikeneedle,
+        };
+        return Enumerable
+            .Range(0, AbyssalContent.HostileCount(run.Tier, room, run.Seed))
+            .Select(slot => new AbyssalOpponent(run.Tier > 0 && slot == 0 ? AbyssalContent.Overmind(run.Tier) : typeId, DroneFaction))
+            .ToArray();
     }
 
     private static void SpawnRoomNpc(

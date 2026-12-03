@@ -178,6 +178,10 @@ internal sealed class AccessGroupStore(WorldDatabase database, TimeProvider cloc
                     folder.ViewGroupId = null;
                 }
             }
+            foreach (var hub in world.Filter<Eden.Data.World.Sovereignty.SavedSovereigntyResourceHub>(h => h.FuelAccessGroupId == groupId))
+            {
+                hub.FuelAccessGroupId = null;
+            }
             Eden.World.Corporations.FreelanceProjectStore.AccessListDeleted(world, groupId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc());
             world.Remove(group);
             return true;

@@ -13,6 +13,28 @@ namespace Eden.Protocol.Tests.Sovereignty;
 public sealed class SovereigntyMigrationTests
 {
     [Fact]
+    public async Task Version287UpgradeKeepsHubFuelAndDefaultsToNoAccessGroup()
+    {
+        using SovereigntyCaptureFixture fixture = new();
+        long hub = SovereigntyUpgradeTests.Claim(fixture);
+        SovereigntyUpgradeTests.MoveToHub(fixture, hub);
+        long pilot = SovereigntyCaptureFixture.PilotId;
+        var resources = fixture.World.Services.GetRequiredService<ISovereigntyResources>();
+        resources.AddFuel(pilot, hub, fixture.Grant(81143, 10), 10);
+        await fixture.Live.FlushAsync();
+        fixture.World.Services.Dispose();
+        using (WorldDbContext old = new(fixture.World.Path))
+        {
+            old.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntyResourceHub DROP COLUMN FuelAccessGroupId; PRAGMA user_version=287;");
+        }
+        WorldInitialization.Initialize(new(fixture.World.Path));
+        using var reopened = ServerServices.Build(new(fixture.World.Path), fixture.Clock, liveWorld: true);
+        resources = reopened.GetRequiredService<ISovereigntyResources>();
+        Assert.Null(resources.FuelAccessGroup(pilot, SovereigntyCaptureFixture.SystemId));
+        Assert.Equal(10, Assert.Single(resources.Read(pilot, hub).Allocation.Fuels).Amount);
+    }
+
+    [Fact]
     public async Task Version180UpgradePreservesNeutralHubFuelAndPaidReservation()
     {
         using SovereigntyCaptureFixture fixture = new();

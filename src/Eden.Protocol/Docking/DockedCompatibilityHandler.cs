@@ -100,7 +100,6 @@ internal sealed class DockedCompatibilityHandler(
             ),
             ("air_npe", "get_air_npe_state") => 0,
             ("operationsManager", "can_character_play_the_tutorial") => false,
-            ("seasonManager", "get_season_data_for_character") => PilotCallResult.None,
             ("ProjectDiscovery", "initialize_tutorial_status") => PilotCallResult.None,
             ("milestoneMgr", "ProcessCharacterLogon") => PilotCallResult.None,
             ("securityMgr", "get_modified_systems") => BlueEmpty.Dictionary,

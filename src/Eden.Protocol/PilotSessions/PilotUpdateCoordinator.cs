@@ -116,7 +116,8 @@ internal sealed class PilotUpdateCoordinator(
     HypernetMonitor? hypernet = null,
     Eden.Protocol.Structures.StructureProfileMonitor? structureProfiles = null,
     PetitionMonitor? petitions = null,
-    ShipEmblemMonitor? shipEmblems = null
+    ShipEmblemMonitor? shipEmblems = null,
+    WarpathMonitor? warpath = null
 )
 {
     public bool IsAccountMonitoring => redemption.IsMonitoring || entitlements?.IsMonitoring == true;
@@ -315,6 +316,7 @@ internal sealed class PilotUpdateCoordinator(
         redemption.Advance(context);
         entitlements?.Advance(context);
         shipEmblems?.Advance(context);
+        warpath?.Advance(context);
         using (SessionPerformance.Phase("update.targeting"))
         {
             targeting.Advance(context);

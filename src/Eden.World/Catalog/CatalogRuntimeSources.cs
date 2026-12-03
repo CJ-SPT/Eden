@@ -20,6 +20,7 @@ internal sealed class CatalogRuntimeSources
         "client/billtypes",
         "client/bloodlines",
         "client/blueprints",
+        "client/challenges",
         "client/character_portraitresources",
         "client/character_resources",
         "client/clonegrades",

@@ -7,4 +7,5 @@ public sealed class SavedSovereigntyResourceHub
     public long UpdatedAt { get; set; }
     public long Power { get; set; }
     public long Workforce { get; set; }
+    public long? FuelAccessGroupId { get; set; }
 }

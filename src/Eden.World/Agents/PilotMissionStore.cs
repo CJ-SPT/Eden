@@ -35,7 +35,8 @@ internal sealed partial class PilotMissionStore(
     ICooperativeFleets fleets,
     PilotLossSettlement losses,
     SqliteWorld lookup,
-    IPilotDamageEvents damageEvents
+    IPilotDamageEvents damageEvents,
+    WarpathChallengesStore? warpath = null
 ) : IPilotMissions, IPilotMissionContainers, IPilotResearch, IMissionReinforcements, IResearchInvitationTicks, IMissionExpiryTicks
 {
     private long Now => clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
@@ -742,6 +743,7 @@ internal sealed partial class PilotMissionStore(
                     changes.Add(bonusItem);
                 }
                 Close(world, row, MissionState.Completed, now);
+                warpath?.CountMission(world, agent, row, mission, now);
                 if (
                     !row.Storyline
                     && agent.Type is not (AgentType.FactionalWarfare or AgentType.Heraldry or AgentType.Career)

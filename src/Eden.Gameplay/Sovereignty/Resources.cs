@@ -127,7 +127,11 @@ public interface ISovereigntyResources
 {
     IReadOnlyList<SovereigntyUpgradeDefinition> Definitions();
     SovereigntyResourceView Read(long pilotId, long hubId);
+    SovereigntyResourceView ReadFuel(long pilotId, long hubId);
     bool CanManageHub(long pilotId, long hubId);
+    long? FuelAccessGroup(long pilotId, int systemId);
+    long? SetFuelAccessGroup(long pilotId, int systemId, long? groupId);
+    bool CanDepositFuel(long pilotId, int systemId);
     SovereigntyResourceResult Configure(
         long pilotId,
         long hubId,

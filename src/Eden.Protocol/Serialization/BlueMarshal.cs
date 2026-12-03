@@ -31,6 +31,7 @@ internal sealed record BlueNewObject(string Name, object? State)
     internal const string ContractClass = "contracts.contractStruct.ContractStruct";
     internal const string HypernetCreationClass = "raffles.common.raffle_data.RaffleCreationData";
     internal const string StructureHangarClass = "structures.structureHangarViewState.StructureHangarViewState";
+    internal const string SeasonChallengeClass = "seasons.common.challenge.Challenge";
     internal const string DotApplicationClass = "dotWeapons.common.dotAppInfo.DotApplicationInfo";
     internal const string RowClass = "carbon.common.script.sys.row.Row";
 }
@@ -322,6 +323,7 @@ internal static class BlueMarshal
                         or BlueNewObject.ContractClass
                         or BlueNewObject.HypernetCreationClass
                         or BlueNewObject.StructureHangarClass
+                        or BlueNewObject.SeasonChallengeClass
                 && parts[1] is Dictionary<string, object?> state
             )
             {

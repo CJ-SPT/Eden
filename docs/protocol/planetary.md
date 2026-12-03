@@ -54,6 +54,39 @@ its local simulation, and compares the returned `pins`. EVE.js 261108.1 `planetM
 `726ee5e88e5b`) likewise returns elapsed ticks and serialized colony data.
 [EVE University colony management](https://wiki.eveuniversity.org/Colony_management)
 
+## Staff planetary administration
+
+`planetMgr.GMAddCommodity(pinID, typeID, quantity)` adds real commodities to a pin in the selected pilot's bound colony.
+The current simulation settles before the addition. Storage volume and factory input limits apply to the entire
+quantity. A successful addition can start a factory cycle using the same logic as other colony inputs.
+
+`planetMgr.GMForceInstallProgram(pinID, typeID, cycleTime, lifetimeHours, qtyPerCycle, headRadius)` installs a custom
+extractor program on an owned ECU. Eden uses the requested cycle in 100 ns ticks and lifetime in hours. The designer
+uses cycles of at least ten seconds, a lifetime of up to fourteen days, and the native one-radian preview radius.
+The simulation checks routing bandwidth and removes routes for the previous resource when the type changes. The
+program uses the ordinary production and depletion models. Depletion caps its modeled footprint at the widest
+ordinary extractor head. Both mutations commit to the resident colony before notifying the client to refresh it.
+
+`planetMgr.GMGetLocalDistributionReport(planetID, (theta, phi))` reads the local harmonic resource field at full
+resolution. The outer dictionary contains five maps keyed by resource type ID. The base is the stable density before
+the security multiplier. Quality is that multiplier. Depletion is the change from active and recovering extraction.
+Raw is the current density before clamping, and final is the value used by the ordinary extraction calculation.
+The server requires the low game master account role for all three commands.
+
+Pinned build **3662168** `clientPlanet.pyj` (`9ef4ad5d728a`) supplies the call arguments and designer defaults.
+`planetUISvc.pyj` (`d3c2e8a2a602`) reads the five distribution maps. `planetNavigation.pyj` (`d07c7fc63290`),
+`planetUIPins.pyj` (`932343dfcaf0`), and `ProcessorContainer.pyj` (`84fb7eed4036`) gate the menu items on `ROLE_GML`.
+Local EVE.js **261130.2** `planetMgrService.js` and `planetRuntimeStore.js` provide comparison for pin additions
+and point sampling. [EVE University planetary buildings](https://wiki.eveuniversity.org/Planetary_Buildings)
+
+**Automated validation.** Both staff cases passed. `NativeGmCommodityAdditionUsesOnlyOwnedPinCapacityAndPersists`
+checks account roles, pin and colony ownership, capacity, the client refresh, and saved contents.
+`NativeGmDepositDesignRunsAndReportsTheResidentDistribution` exercises custom extractor deadlines, production,
+the client reply dictionaries, depletion against the same-time resource field, and checkpoint reopening. The
+filter `PlanetaryAdministrationTests|PlanetaryResourceTests|PlanetaryRulesTests` passed **26 cases** in 26.18 seconds
+after a 50.44-second build with zero warnings or errors. The route classifier passed all 21 cases and recognizes
+the three methods as ordinary handler candidates.
+
 ## Customs access, tax quotes and transit routes
 
 An undocked, uncloaked pilot in the customs office's solar system can open their compartment and transfer commodities

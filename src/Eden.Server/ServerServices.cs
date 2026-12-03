@@ -45,7 +45,8 @@ internal static class ServerServices
         bool residentReads = true,
         bool simulationObjects = true,
         bool loadConfiguration = true,
-        SeasonalLoginSchedule? seasonalLogin = null
+        SeasonalLoginSchedule? seasonalLogin = null,
+        WarpathSchedule? warpath = null
     )
     {
         if (loadConfiguration)
@@ -58,6 +59,7 @@ internal static class ServerServices
         services.AddSingleton(
             seasonalLogin ?? SeasonalLoginSchedule.Read(Environment.GetEnvironmentVariable("EDEN_BONUS_SKILL_POINT_WEEKEND_START"))
         );
+        services.AddSingleton(warpath ?? WarpathSchedule.Read(Environment.GetEnvironmentVariable("EDEN_WARPATH_START")));
         services.AddSingleton(_ => CatalogProvider.Open(database.CatalogPath));
         services.AddSingleton(
             new SessionDiagnostics(ServerLog.Console.Information, ServerLog.Console.Warning, ServerLog.Console.Trace)

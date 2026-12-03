@@ -252,6 +252,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Market.LoyaltyStoreSchema.Configure(model);
         Eden.World.Docking.AppliedShipSkinSchema.Configure(model);
         Eden.World.Docking.ShipEmblemFittingSchema.Configure(model);
+        Eden.World.Agents.WarpathSchema.Configure(model);
         model.Entity<SavedPilotNote>().ToTable("WorldPilotNote").HasKey(note => new { note.PilotId, note.TargetId });
         model.Entity<SavedPilotNote>().HasOne<Pilot>().WithMany().HasForeignKey(note => note.PilotId);
         model.Entity<SavedLoyaltyBalance>().ToTable("WorldLoyaltyWallet").HasOne<Pilot>().WithMany().HasForeignKey(b => b.PilotId);

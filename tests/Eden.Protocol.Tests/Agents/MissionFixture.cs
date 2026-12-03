@@ -43,7 +43,8 @@ internal sealed class MissionFixture : IDisposable
         int division = MissionRules.DistributionDivision,
         bool live = false,
         Action<CatalogDbContext>? configure = null,
-        bool combatScene = false
+        bool combatScene = false,
+        WarpathSchedule? warpath = null
     )
     {
         _combatScene = combatScene;
@@ -70,7 +71,7 @@ internal sealed class MissionFixture : IDisposable
         }
         if (live)
         {
-            _live = ServerServices.Build(new(Db.Path), Clock, liveWorld: true);
+            _live = ServerServices.Build(new(Db.Path), Clock, liveWorld: true, warpath: warpath);
         }
     }
 

@@ -132,7 +132,9 @@ internal static partial class SovereigntyResourceRequests
                 return new UpgradeApi.UninstallResponse();
             case FuelPrefix + "GetRequest":
                 var fuel = Fuel.GetRequest.Parser.ParseFrom(payload);
-                return Fuels(Read(Id(fuel.Hub?.Sequential)), resources);
+                var fuelView = resources.ReadFuel(pilot, Id(fuel.Hub?.Sequential));
+                updates?.Observe(account, pilot, fuelView);
+                return Fuels(fuelView, resources);
             case FuelPrefix + "AddRequest":
                 var add = Fuel.AddRequest.Parser.ParseFrom(payload);
                 var added = resources.AddFuel(pilot, Id(add.Hub?.Sequential), Id(add.FuelItem?.Sequential), checked((int)add.Amount));

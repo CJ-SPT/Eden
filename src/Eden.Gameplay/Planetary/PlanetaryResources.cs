@@ -116,7 +116,7 @@ public static class PlanetaryResources
         Span<double> values = stackalloc double[bands * bands];
         values.Clear();
         uint seed = unchecked((uint)planet.Id * 2654435761u ^ (uint)typeId * 2246822519u);
-        double richness = planet.Security is double security ? 1.15 - 0.4 * Math.Clamp(security, 0, 1) : 1;
+        double richness = Quality(planet);
         values[0] = richness * (0.37 + 0.10 * Next(ref seed)) / ConstantHarmonic;
         for (int peak = 0; peak < 5; peak++)
         {
@@ -154,7 +154,10 @@ public static class PlanetaryResources
                     Math.Round(
                         130
                             - 90
-                                * (extraction.HeadRadius - PlanetaryRules.MinimumHeadRadius)
+                                * (
+                                    Math.Clamp(extraction.HeadRadius, PlanetaryRules.MinimumHeadRadius, PlanetaryRules.MaximumHeadRadius)
+                                    - PlanetaryRules.MinimumHeadRadius
+                                )
                                 / (PlanetaryRules.MaximumHeadRadius - PlanetaryRules.MinimumHeadRadius)
                     )
             );
@@ -178,7 +181,29 @@ public static class PlanetaryResources
     public static double MeanDensity(PlanetaryPlanet planet, int typeId, long now, IReadOnlyList<PlanetaryExtraction> extractions) =>
         Math.Clamp(Coefficients(planet, typeId, 1, now, extractions)[0] * ConstantHarmonic, 0, 1);
 
-    public static double Density(ReadOnlySpan<float> coefficients, double latitude, double longitude)
+    public static PlanetaryDistributionSample LocalDistribution(
+        PlanetaryPlanet planet,
+        int typeId,
+        double latitude,
+        double longitude,
+        long now,
+        IReadOnlyList<PlanetaryExtraction> extractions
+    )
+    {
+        double quality = Quality(planet);
+        double original = RawDensity(Coefficients(planet, typeId, MaximumBands), latitude, longitude);
+        double beforeExtraction = RawDensity(Coefficients(planet, typeId, MaximumBands, now), latitude, longitude);
+        double raw = RawDensity(Coefficients(planet, typeId, MaximumBands, now, extractions), latitude, longitude);
+        return new(original / quality, quality, beforeExtraction - raw, Math.Clamp(raw, 0, 1), raw);
+    }
+
+    private static double Quality(PlanetaryPlanet planet) =>
+        planet.Security is double security ? 1.15 - 0.4 * Math.Clamp(security, 0, 1) : 1;
+
+    public static double Density(ReadOnlySpan<float> coefficients, double latitude, double longitude) =>
+        Math.Clamp(RawDensity(coefficients, latitude, longitude), 0, 1);
+
+    private static double RawDensity(ReadOnlySpan<float> coefficients, double latitude, double longitude)
     {
         int bands = (int)Math.Sqrt(coefficients.Length);
         if (bands is < 1 or > MaximumBands || bands * bands != coefficients.Length)
@@ -192,7 +217,7 @@ public static class PlanetaryResources
         {
             density += coefficients[i] * harmonics[i];
         }
-        return Math.Clamp(density, 0, 1);
+        return density;
     }
 
     private static double Next(ref uint seed)

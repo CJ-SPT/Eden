@@ -63,7 +63,7 @@ internal sealed partial class PilotPlanetaryIndustryStore
                             program.ExpiresAt - program.InstalledAt,
                             program.CycleTicks,
                             program.HeadRadius,
-                            pin.Heads!
+                            pin.Heads ?? []
                         );
                     })
             )

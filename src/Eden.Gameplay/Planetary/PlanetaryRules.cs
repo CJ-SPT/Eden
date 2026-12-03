@@ -20,6 +20,11 @@ public static class PlanetaryRules
     public const int MaximumPins = 512;
     public const double MinimumHeadRadius = 0.01;
     public const double MaximumHeadRadius = 0.05;
+
+    // The pinned Deposit Designer sends a fixed one-radian radius and requires a ten-second minimum cycle.
+    private const double DepositDesignerRadius = 1;
+    private const long MinimumDesignerCycleTicks = 10 * TimeSpan.TicksPerSecond;
+    private const int MaximumProgramHours = 336;
     public const long LaunchCooldown = TimeSpan.TicksPerMinute;
     public const long LaunchLifetime = 5 * TimeSpan.TicksPerDay;
     public const int LaunchContainerType = 2263;
@@ -157,6 +162,50 @@ public static class PlanetaryRules
         double phase = Math.Pow(program.BaseQuantity, 0.7);
         double wave = Math.Max(0, (Math.Cos(phase + t / 12) + Math.Cos(phase / 2 + t / 5) + Math.Cos(t / 2)) / 3);
         return checked((int)Math.Max(0, Math.Floor(width * program.BaseQuantity / (1 + t * type.Decay) * (1 + type.Noise * wave))));
+    }
+
+    public static PlanetaryColony ForceInstallProgram(
+        PlanetaryColony colony,
+        PlanetaryPlanet planet,
+        PlanetaryCatalog catalog,
+        long pinId,
+        PlanetaryProgramDesign design,
+        long now,
+        PlanetaryPolicy? policy = null
+    )
+    {
+        var pin = Pin(colony, pinId);
+        var profile = PinType(catalog, pin.TypeId);
+        long duration = checked(design.LifetimeHours * TimeSpan.TicksPerHour);
+        if (
+            profile.Kind != PlanetaryPinKind.Extractor
+            || !PlanetaryResources.Types(planet.TypeId).Contains(design.TypeId)
+            || design.LifetimeHours is < 1 or > MaximumProgramHours
+            || design.CycleTicks < MinimumDesignerCycleTicks
+            || design.CycleTicks > duration
+            || design.BaseQuantity < 0
+            || design.HeadRadius != DepositDesignerRadius
+            || (double)design.CycleTicks / (900 * TimeSpan.TicksPerSecond) * design.BaseQuantity * (1 + profile.Noise) > int.MaxValue
+        )
+        {
+            throw new InvalidDataException("Choose a valid deposit design for this extractor.");
+        }
+        PlanetaryProgram program = new(
+            design.TypeId,
+            now,
+            checked(now + duration),
+            design.CycleTicks,
+            design.BaseQuantity,
+            design.HeadRadius
+        );
+        var installed = Install(pin, program, now);
+        var changed = colony with
+        {
+            Pins = colony.Pins.Select(candidate => candidate.Id == pinId ? installed : candidate).ToArray(),
+            Routes = colony.Routes.Where(route => route.Path[0] != pinId || route.TypeId == program.TypeId).ToArray(),
+        };
+        Validate(changed, planet, catalog, policy);
+        return changed;
     }
 
     public static PlanetaryEditResult Edit(
@@ -421,7 +470,7 @@ public static class PlanetaryRules
                 quote.BaseQuantity,
                 install.HeadRadius
             );
-            Replace(pin with { Program = program, LastRunAt = now, NextRunAt = checked(now + program.CycleTicks) });
+            Replace(Install(pin, program, now));
             routes.RemoveAll(r => r.Path[0] == pin.Id && r.TypeId != program.TypeId);
         }
         var result = colony with
@@ -436,6 +485,14 @@ public static class PlanetaryRules
         Validate(result, planet, catalog, policy);
         return new(PlanetarySimulation.Advance(result, catalog, now, policy), cost);
     }
+
+    private static PlanetaryPin Install(PlanetaryPin pin, PlanetaryProgram program, long now) =>
+        pin with
+        {
+            Program = program,
+            LastRunAt = now,
+            NextRunAt = checked(now + program.CycleTicks),
+        };
 
     private static PlanetaryPin EditableHeads(PlanetaryPin pin, PlanetaryCatalog catalog, long now)
     {

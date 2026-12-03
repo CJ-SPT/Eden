@@ -24,7 +24,8 @@ namespace Eden.World.Planetary;
 [Injectable]
 internal sealed partial class PilotPlanetaryIndustryStore(WorldDatabase database, TimeProvider clock, PilotTrainingStore training)
     : IPilotPlanetaryIndustry,
-        IPlanetaryCustomsOffices
+        IPlanetaryCustomsOffices,
+        IPlanetaryAdministration
 {
     private const double CustomsTaxQuoteTolerance = 0.000001;
 

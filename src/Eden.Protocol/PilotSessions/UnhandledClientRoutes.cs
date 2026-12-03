@@ -3,6 +3,7 @@ using Eden.Protocol.Contracts;
 using Eden.Protocol.Corporations;
 using Eden.Protocol.Development;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.Fleets;
 using Eden.Protocol.Loot;
 using Eden.Protocol.Planetary;
@@ -47,6 +48,7 @@ internal static class UnhandledClientRoutes
         string family = separator >= 0 ? service[..(separator + 1)] : service;
         return family switch
         {
+            AbyssalContentInspectionHandler.BoundService => "abyssal_content_manager",
             DeveloperItemInspector.BoundService => "i2",
             "@agent:" => "agentMgr",
             PlanetaryIndustryHandler.BindingPrefix => "planetMgr",

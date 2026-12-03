@@ -207,6 +207,17 @@ public interface IPilotPlanetaryIndustry
 
 public sealed record PlanetaryResourceAbundance(long MeasuredAt, IReadOnlyDictionary<int, double> MeanDensities);
 
+public sealed record PlanetaryDistributionSample(double Base, double Quality, double Depletion, double Final, double Raw);
+
+public sealed record PlanetaryProgramDesign(int TypeId, long CycleTicks, int LifetimeHours, int BaseQuantity, double HeadRadius);
+
+public interface IPlanetaryAdministration
+{
+    void AddCommodity(long pilotId, int planetId, long pinId, PlanetaryCommodity commodity);
+    IReadOnlyDictionary<int, PlanetaryDistributionSample> LocalDistribution(int planetId, double latitude, double longitude);
+    void ForceInstallProgram(long pilotId, int planetId, long pinId, PlanetaryProgramDesign design);
+}
+
 public sealed record PlanetaryCargoRequest(long ItemId, int Quantity);
 
 public sealed class PlanetaryTaxChangedException() : Exception("The customs tax rate changed. Review the updated tax before transferring.");

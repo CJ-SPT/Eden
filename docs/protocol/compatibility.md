@@ -351,6 +351,50 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Hosted challenge, encounter and administration routes
+
+| Hosted operations | Added pairs |
+| --- | ---: |
+| [Warpath seasonal challenges](agency.md#warpath-security-mission-season) | 10 |
+| [QA Abyssal content inspection](abyssal.md#qa-abyssal-content-inspection) | 3 |
+| [Staff planetary administration](planetary.md#staff-planetary-administration) | 3 |
+| [Sovereignty Hub fuel access group assignment](sovereignty.md#sovereignty-hub-fuel-access-group-assignment) | 1 |
+
+World version **288** stores seasonal mission challenge progress and Sovereignty Hub fuel access groups. Planetary
+administration uses the resident colony and resource simulation. The Abyssal inspection tool reads the location and
+spawn plan of the QA pilot's current encounter.
+
+A 181.98-second scan used the build 3662168 archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, and the working tree over `1857751e`.
+It found **1,094 of 1,364 pairs (80.2%)**, with **258 unmatched**, **12 compatibility-only**,
+**30 unresolved selectors**, and zero decode failures. All 1,929 caller sites agree with the original inventory.
+The generated route registry and unresolved CSV match byte for byte.
+
+### Automated validation
+
+Exact checks cover the native Abyssal export and rebinding after travel, planetary pin cargo and extractor output,
+Warpath mission turn-ins and duplicate claims, and fuel access delegation, revocation and migration from version 287.
+The two final sovereignty exact filters passed after a 44.29-second build and an 18.36-second test invocation.
+Tool restore, solution restore and solution build completed in 1.73 seconds with zero warnings and errors.
+
+The final affected filter passed **237 of 237** tests in 196.87 seconds after a 31.01-second build.
+
+```text
+FullyQualifiedName~Eden.Protocol.Tests.Agents.WarpathChallengeTests|FullyQualifiedName~Eden.Protocol.Tests.Agents.MissionProtocolTests|FullyQualifiedName~Eden.Protocol.Tests.Agents.MissionPersistenceTests|FullyQualifiedName~Eden.Protocol.Tests.Agents.MissionStorylineProgressTests|FullyQualifiedName~Eden.Protocol.Tests.PilotSessions.SharedBookmarkServiceTests|FullyQualifiedName~Eden.Protocol.Tests.Serialization.BlueMarshalTests|FullyQualifiedName~Eden.Protocol.Tests.Persistence.RedemptionTests.GrantsArePrivatePersistentAndIdempotentEvenAfterClaimAndReopen|FullyQualifiedName~Eden.Protocol.Tests.Persistence.RedemptionTests.NativeBatchReportsUnavailableTokensWithoutLosingEligibleRewardsOrLeakingForeignRewards|FullyQualifiedName~Eden.Protocol.Tests.Persistence.WorldInitializationTests|FullyQualifiedName~Eden.Protocol.Tests.Exploration.AbyssalContentInspectionTests|FullyQualifiedName~Eden.Protocol.Tests.Exploration.AbyssalRoomContentTests|FullyQualifiedName~Eden.Protocol.Tests.Exploration.AbyssalCooperativeTests|FullyQualifiedName~Eden.Protocol.Tests.Planetary.PlanetaryAdministrationTests|FullyQualifiedName~Eden.Protocol.Tests.Planetary.PlanetaryResourceTests|FullyQualifiedName~Eden.Protocol.Tests.Planetary.PlanetaryRulesTests|FullyQualifiedName~Eden.Protocol.Tests.Planetary.PlanetaryProtocolTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyProtocolTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyResourceProtocolTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyResourceBoundaryTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyUpgradeTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyMigrationTests|FullyQualifiedName~Eden.Protocol.Tests.Sovereignty.SovereigntyClaimCustodyTests
+```
+
+The route classifier passed 21 tests, catalog setup passed nine, and formatting policy passed nine. The checks
+and the runtime catalog policy completed in 6.20 seconds. `Format.ps1 -Check` checked 3,944 files and line widths
+in a 79.43-second restore and formatting sequence.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Legacy directory, sovereignty and account reads
 
 | Feature | Pinned routes |

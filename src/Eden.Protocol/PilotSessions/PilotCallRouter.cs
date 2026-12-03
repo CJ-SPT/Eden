@@ -11,6 +11,7 @@ using Eden.Infrastructure.Registration;
 using Eden.Protocol.Corporations;
 using Eden.Protocol.Development;
 using Eden.Protocol.Docking;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Serialization;
 
@@ -321,6 +322,7 @@ internal sealed class PilotCallRouter(
                 or "invbroker"
                 or "dogmaIM"
                 or "i2"
+                or "abyssal_content_manager"
                 or "corpRegistry"
                 or "allianceRegistry"
                 or "crimewatch"
@@ -342,6 +344,19 @@ internal sealed class PilotCallRouter(
                 or "posMgr"
         )
         {
+            if (
+                service == "abyssal_content_manager"
+                && method is "MachoResolveObject" or "MachoBindObject"
+                && (
+                    !AbyssalContentInspectionHandler.CanInspect(context)
+                    || args.Length != (method == "MachoResolveObject" ? 1 : 2)
+                    || !Equals(args[0], (long)context.Pilot.SystemId)
+                    || keywords is { Count: > 0 }
+                )
+            )
+            {
+                return new PilotCallResult.Failure("Bind the Abyssal Content Tool in your current system as QA.");
+            }
             if (service == "i2" && method is "MachoResolveObject" or "MachoBindObject")
             {
                 if (!DeveloperItemInspector.CanInspect(context))
@@ -560,6 +575,7 @@ internal sealed class PilotCallRouter(
                 string boundService =
                     service == "charMgr" ? GlobalInventoryHandler.BoundService
                     : service == "i2" ? DeveloperItemInspector.BoundService
+                    : service == "abyssal_content_manager" ? AbyssalContentInspectionHandler.BoundService
                     : service == "agentMgr" ? $"@agent:{args[0]}"
                     : service == "planetMgr" ? $"@planet:{args[0]}"
                     : service == "planetOrbitalRegistryBroker" ? $"@planetorbit:{args[0]}"

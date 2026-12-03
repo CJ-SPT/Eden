@@ -1,5 +1,45 @@
 # Abyssal Deadspace
 
+## QA Abyssal content inspection
+
+The stock Abyssal Content Tool binds `abyssal_content_manager` to the caller's current `session.solarsystemid2`.
+Eden resolves and binds that moniker for selected pilots with the QA account role. The reference expires on a
+location change. The bound `GetContentDetailsForShipLocation()` takes zero arguments and requires the selected hull
+to be an entered participant in the current, unexpired Abyssal run. The request returns Python `None` outside a run.
+
+The reply carries the stable `content_id`, a text `plan`, and `entry_item_ids_by_location_id`. The client displays
+the plan and saves it as text without parsing it. Eden exports JSON with the saved run seed, filament, weather, tier,
+mode, current room and content version. Each room includes the planned scenery, environmental fields, conduit,
+cache, and opponent placements from the same resident rules used during materialization. Eden arrivals use
+coordinates, so the entry-item dictionary is empty. Conduit IDs in the text identify exits. The export is read-only
+and uses the saved generation so the legacy content version retains its original choices.
+[EVE University Abyssal layout](https://wiki.eveuniversity.org/Abyssal_Deadspace)
+
+Static build **3662168** evidence comes from the original archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+`AbyssalContentToolWindow.load_plan_from_grid` constructs the moniker at offset 12 and makes the read at 21.
+`insider.QAMenu` exposes the tool under `ROLE_QA`. The two generation routes require a content authoring runtime
+and a compatible original plan grammar. The NPC spawn report requires native budgets, behavior IDs, fleet tags and
+weights in addition to NPC composition. EVE.js `261130.2` supplies report field names but its production route
+returns an empty report without a fixture provider. Those three routes remain outside this inspection coverage.
+
+| Evidence file | SHA-256 |
+| --- | --- |
+| `eve/devtools/script/abyssal_content_tool.pyj` | `1db9408b5bbd949f745337dfb7c41fef751337a979686aaad1afad098874dbde` |
+| `eve/devtools/script/abyssal_npc_spawn_tool.pyj` | `a945a962529d08756a49e32cbcad07c06fe19ff1e291d61d91b859316ea3cace` |
+| `eve/devtools/script/insider.pyj` | `84fedbddb897d79285519c9051526986ff7f7e8d7abb9b1d70182751f49442ea` |
+| EVE.js `server/src/abyssal/transport/abyssalContentManagerService.js` | `2cce4d6ece762135c8a5356b10ec47999c414fa9ab81363aec27a1280439f01a` |
+
+**Automated validation.** The exact `QaExportsTheCurrentRunAndItsSpawnPlanThroughTheNativeBinding` and
+`EveryFilamentProducesReproducibleDistinctRoomsWithPinnedHostiles` filters passed on `1857751e` plus the Abyssal
+changes. `tools/Test-Feature.ps1` built in 88.31 seconds with zero warnings or errors and ran both cases in
+17.99 seconds. Coverage includes role and location checks, binding expiry on travel, the native reply, the saved
+run deadline, actual room spawn identities and positions, and seeded planning across all supported filaments.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Seeded rooms, acquisition and Proving Grounds
 
 Build 3662168 supports all 35 Abyssal filaments, tiers 0–6 and the cruiser, frigate and destroyer admission paths.

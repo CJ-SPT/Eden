@@ -25,7 +25,7 @@ namespace Eden.World.Storage;
 
 internal static class WorldMigration
 {
-    internal const int CurrentVersion = 287;
+    internal const int CurrentVersion = 288;
 
     public static void Open(
         WorldDbContext world,
@@ -392,6 +392,7 @@ internal static class WorldMigration
         Eden.World.Market.LoyaltyStoreSchema.Upgrade(world);
         Eden.World.Docking.AppliedShipSkinSchema.Upgrade(world);
         Eden.World.Docking.ShipEmblemFittingSchema.Upgrade(world);
+        Eden.World.Agents.WarpathSchema.Upgrade(world);
         if (version < 155)
         {
             world.Database.ExecuteSqlRaw(

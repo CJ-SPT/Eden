@@ -1,14 +1,18 @@
+using Eden.Data.World.AccessGroups;
 using Eden.Data.World.Alliances;
+using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
+using Eden.Gameplay.AccessGroups;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
+using Eden.World.AccessGroups;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Corporations;
@@ -72,6 +76,54 @@ internal sealed partial class SovereigntyResourceStore(WorldDatabase database, T
             }
         });
 
+    public long? FuelAccessGroup(long pilotId, int systemId) =>
+        Live.Economy.Inspect(world =>
+        {
+            var claim = RequireSystemClaim(world, systemId);
+            RequireClaimAccess(world, pilotId, claim, manage: false);
+            return world.Set<SavedSovereigntyResourceHub>().Find(claim.HubId)?.FuelAccessGroupId;
+        });
+
+    public long? SetFuelAccessGroup(long pilotId, int systemId, long? groupId)
+    {
+        using var action = Live.Economy.Begin(new(pilots: [pilotId], systems: [systemId]));
+        var claim = RequireSystemClaim(action, systemId);
+        RequireClaimAccess(action, pilotId, claim, manage: true);
+        if (
+            groupId is long group
+            && (
+                action.Set<SavedAccessGroup>().Find(group) is null
+                || !AccessGroupRules.CanManage(AccessGroupStore.Role(action, pilotId, group))
+            )
+        )
+        {
+            throw new UnauthorizedAccessException("Choose a fuel access group you can manage.");
+        }
+        if (action.Set<SavedSovereigntyResourceHub>().Find(claim.HubId) is not { } hub)
+        {
+            using CatalogDbContext catalog = new(database.CatalogPath);
+            hub = action
+                .Add(
+                    new SavedSovereigntyResourceHub
+                    {
+                        HubId = claim.HubId,
+                        SystemId = systemId,
+                        UpdatedAt = Now,
+                        Power = SovereigntyResourceCatalog.System(catalog, systemId).StarPower,
+                    }
+                )
+                .Entity;
+        }
+        hub.FuelAccessGroupId = groupId;
+        action.Commit();
+        return groupId;
+    }
+
+    public bool CanDepositFuel(long pilotId, int systemId) =>
+        Live.Economy.Inspect(world =>
+            world.Set<SavedSovereigntyClaim>().Find(systemId) is { } claim && CanDepositFuel(world, pilotId, claim)
+        );
+
     public void AdvanceSites(int systemId)
     {
         if (LiveWorld.Find(database.Path) is not { } live)
@@ -105,31 +157,58 @@ internal sealed partial class SovereigntyResourceStore(WorldDatabase database, T
 
     private static SavedSovereigntyClaim Require(WorldAction world, long pilotId, long hubId, bool manage = false)
     {
-        var claim =
-            world.Filter<SavedSovereigntyClaim>(row => row.HubId == hubId).SingleOrDefault()
-            ?? throw new InvalidDataException("This sovereignty hub has no active claim.");
+        var claim = RequireHubClaim(world, hubId);
+        RequireClaimAccess(world, pilotId, claim, manage);
+        return claim;
+    }
+
+    private static void RequireClaimAccess(WorldAction world, long pilotId, SavedSovereigntyClaim claim, bool manage)
+    {
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Choose your selected pilot.");
-        if (
-            world.Set<SavedAllianceMember>().Find(pilot.CorporationId)?.AllianceId != claim.AllianceId
-            || world.Set<SavedAlliance>().Find(claim.AllianceId) is not { ClosedAt: null }
-        )
+        if (!OwningAlliance(world, pilot, claim))
         {
             throw new UnauthorizedAccessException("This hub belongs to another alliance.");
         }
-        if (manage)
+        if (manage && !CanManage(world, pilot, claim))
         {
-            var corporation = world.Set<SavedCorporation>().Find(pilot.CorporationId);
-            if (
-                pilot.CorporationId != claim.CorporationId
-                || corporation is null
-                || !CorporationRoleStore.Effective(world, pilotId, corporation).Roles.Has(CorporationRole.StationManager)
-            )
-            {
-                throw new UnauthorizedAccessException("The owning corporation's structure manager is required.");
-            }
+            throw new UnauthorizedAccessException("The owning corporation's structure manager is required.");
         }
-        return claim;
     }
+
+    private static SavedSovereigntyClaim RequireHubClaim(WorldAction world, long hubId) =>
+        world.Filter<SavedSovereigntyClaim>(row => row.HubId == hubId).SingleOrDefault()
+        ?? throw new InvalidDataException("This sovereignty hub has no active claim.");
+
+    private static SavedSovereigntyClaim RequireSystemClaim(WorldAction world, int systemId) =>
+        world.Set<SavedSovereigntyClaim>().Find(systemId) ?? throw new InvalidDataException("This system has no active sovereignty claim.");
+
+    private static bool OwningAlliance(WorldAction world, Pilot pilot, SavedSovereigntyClaim claim) =>
+        world.Set<SavedAllianceMember>().Find(pilot.CorporationId)?.AllianceId == claim.AllianceId
+        && world.Set<SavedAlliance>().Find(claim.AllianceId) is { ClosedAt: null };
+
+    private static bool CanManage(WorldAction world, Pilot pilot, SavedSovereigntyClaim claim) =>
+        pilot.CorporationId == claim.CorporationId
+        && world.Set<SavedCorporation>().Find(pilot.CorporationId) is { } corporation
+        && CorporationRoleStore.Effective(world, pilot.Id, corporation).Roles.Has(CorporationRole.StationManager);
+
+    private static bool CanDepositFuel(WorldAction world, long pilotId, SavedSovereigntyClaim claim) =>
+        world.Pilots.Find(pilotId) is { } pilot
+        && (
+            OwningAlliance(world, pilot, claim) && CanManage(world, pilot, claim)
+            || world.Set<SavedSovereigntyResourceHub>().Find(claim.HubId)?.FuelAccessGroupId is long groupId
+                && world.Set<SavedAlliance>().Find(claim.AllianceId) is { ClosedAt: null }
+                && AccessGroupRules.GrantsAccess(
+                    AccessGroupStore
+                        .Match(
+                            world,
+                            groupId,
+                            pilotId,
+                            pilot.CorporationId,
+                            world.Set<SavedAllianceMember>().Find(pilot.CorporationId)?.AllianceId
+                        )
+                        .Role
+                )
+        );
 
     private static void InRange(WorldAction world, CatalogDbContext catalog, long pilotId, SavedStructure structure)
     {
@@ -187,11 +266,19 @@ internal sealed partial class SovereigntyResourceStore(WorldDatabase database, T
         return new(before with { Quantity = item.Quantity }, before);
     }
 
-    public SovereigntyResourceView Read(long pilotId, long hubId)
+    public SovereigntyResourceView Read(long pilotId, long hubId) => Read(pilotId, hubId, allowFuelAccess: false);
+
+    public SovereigntyResourceView ReadFuel(long pilotId, long hubId) => Read(pilotId, hubId, allowFuelAccess: true);
+
+    private SovereigntyResourceView Read(long pilotId, long hubId, bool allowFuelAccess)
     {
         using var action = Live.Economy.Begin(new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
-        var claim = Require(action, pilotId, hubId);
+        var claim = RequireHubClaim(action, hubId);
+        if (!allowFuelAccess || !CanDepositFuel(action, pilotId, claim))
+        {
+            RequireClaimAccess(action, pilotId, claim, manage: false);
+        }
         SovereigntyResourcePersistence.Advance(action, catalog, Now);
         var result = SovereigntyResourcePersistence.View(action, catalog, claim, Now);
         action.Commit();
@@ -305,7 +392,11 @@ internal sealed partial class SovereigntyResourceStore(WorldDatabase database, T
         long now
     )
     {
-        var claim = Require(action, pilotId, hubId, true);
+        var claim = RequireHubClaim(action, hubId);
+        if (!CanDepositFuel(action, pilotId, claim))
+        {
+            throw new UnauthorizedAccessException("Join the sovereignty hub's fuel access group before depositing reagents.");
+        }
         SovereigntyResourcePersistence.Advance(action, catalog, now);
         InRange(action, catalog, pilotId, action.Set<SavedStructure>().Find(hubId)!);
         var item = Source(action, pilotId, itemId);

@@ -33,7 +33,8 @@ internal static class SovereigntyResourceSchema
         model.Entity<SavedSovereigntyMiningLink>().HasIndex(row => row.HubId);
     }
 
-    internal static void Upgrade(WorldDbContext world) =>
+    internal static void Upgrade(WorldDbContext world)
+    {
         world.Database.ExecuteSqlRaw(
             """
                 CREATE TABLE IF NOT EXISTS WorldSovereigntyResourceHub(
@@ -41,7 +42,8 @@ internal static class SovereigntyResourceSchema
                     SystemId INTEGER NOT NULL,
                     UpdatedAt INTEGER NOT NULL,
                     Power INTEGER NOT NULL,
-                    Workforce INTEGER NOT NULL);
+                    Workforce INTEGER NOT NULL,
+                    FuelAccessGroupId INTEGER);
                 CREATE INDEX IF NOT EXISTS IX_WorldSovereigntyResourceHub_SystemId ON WorldSovereigntyResourceHub(SystemId);
                 CREATE TABLE IF NOT EXISTS WorldSovereigntyUpgrade(
                     Id INTEGER PRIMARY KEY,
@@ -93,4 +95,10 @@ internal static class SovereigntyResourceSchema
                 CREATE INDEX IF NOT EXISTS IX_WorldSovereigntyMiningLink_HubId ON WorldSovereigntyMiningLink(HubId);
             """
         );
+        var columns = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldSovereigntyResourceHub')");
+        if (!columns.AsEnumerable().Contains(nameof(SavedSovereigntyResourceHub.FuelAccessGroupId)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntyResourceHub ADD COLUMN FuelAccessGroupId INTEGER");
+        }
+    }
 }

@@ -70,6 +70,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Seeded rooms, acquisition and Proving Grounds](protocol/abyssal.md#seeded-rooms-acquisition-and-proving-grounds)
 - [Per-item mutation coverage](protocol/abyssal.md#per-item-mutation-coverage)
 - [Cooperative admission and exact trace expiry](protocol/abyssal.md#cooperative-admission-and-exact-trace-expiry)
+- [QA Abyssal content inspection](protocol/abyssal.md#qa-abyssal-content-inspection)
 
 ### Agent missions and research
 
@@ -556,6 +557,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Compatibility and route audits
 
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
+- [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted catalog, reward and staff routes](protocol/compatibility.md#hosted-catalog-reward-and-staff-routes)
 - [Native client diagnostics](protocol/compatibility.md#native-client-diagnostics)
 - [Cluster, character and station route ownership](protocol/compatibility.md#cluster-character-and-station-route-ownership)
@@ -1130,6 +1132,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Native colony templates](protocol/planetary-templates.md#native-colony-templates)
 - [Shared resource depletion and recovery](protocol/planetary-resources.md#shared-depletion-and-recovery)
 - [QA planetary simulation verification](protocol/planetary.md#qa-planetary-simulation-verification)
+- [Staff planetary administration](protocol/planetary.md#staff-planetary-administration)
 - [Customs access, tax quotes and transit routes](protocol/planetary.md#customs-access-tax-quotes-and-transit-routes)
 - [PI customs quantities and transfer refresh](protocol/planetary.md#customs-quantity-parsing-and-staged-transfer-refresh--november-16-2026)
 - [PI customs capacity and tax](protocol/planetary.md#customs-storage-and-tax-configuration--november-16-2026)
@@ -1337,6 +1340,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Sovereignty activity and capitals, November 16, 2026](protocol/sovereignty.md#sovereignty-activity-and-capitals--november-16-2026)
 - [Sovereignty resources and upgrades, November 16, 2026](protocol/sovereignty.md#sovereignty-resources-and-upgrades--november-16-2026)
 - [Sovereignty Hub fuel access group lookup](protocol/sovereignty.md#sovereignty-hub-fuel-access-group-lookup)
+- [Sovereignty Hub fuel access group assignment](protocol/sovereignty.md#sovereignty-hub-fuel-access-group-assignment)
 
 ### Startup and authentication
 
@@ -1387,6 +1391,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### The Agency
 
+- [Warpath security mission season](protocol/agency.md#warpath-security-mission-season)
 - [Dynamic bounty payouts and map output](protocol/agency.md#dynamic-bounty-payouts-and-map-output)
 - [Hosted public activities](protocol/agency.md#hosted-public-activities)
 - [Sovereignty ore discovery](protocol/agency.md#sovereignty-ore-discovery)

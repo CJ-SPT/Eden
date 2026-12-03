@@ -6,7 +6,14 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Runtime.Economy;
 
-internal sealed record EconomySovereigntyResourceHub(long HubId, int SystemId, long UpdatedAt, long Power, long Workforce);
+internal sealed record EconomySovereigntyResourceHub(
+    long HubId,
+    int SystemId,
+    long UpdatedAt,
+    long Power,
+    long Workforce,
+    long? FuelAccessGroupId
+);
 
 internal sealed partial class ResidentEconomy
 {
@@ -15,7 +22,7 @@ internal sealed partial class ResidentEconomy
             new EconomyTable<SavedSovereigntyResourceHub, EconomySovereigntyResourceHub>(
                 "WorldSovereigntyResourceHub",
                 row => new(row.HubId),
-                row => new(row.HubId, row.SystemId, row.UpdatedAt, row.Power, row.Workforce),
+                row => new(row.HubId, row.SystemId, row.UpdatedAt, row.Power, row.Workforce, row.FuelAccessGroupId),
                 state => new SavedSovereigntyResourceHub
                 {
                     HubId = state.HubId,
@@ -23,10 +30,19 @@ internal sealed partial class ResidentEconomy
                     UpdatedAt = state.UpdatedAt,
                     Power = state.Power,
                     Workforce = state.Workforce,
+                    FuelAccessGroupId = state.FuelAccessGroupId,
                 },
                 ProjectSovereigntyResourceHub,
-                "HubId,SystemId,UpdatedAt,Power,Workforce",
-                reader => new(reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3), reader.GetInt64(4), reader.GetInt64(5)),
+                "HubId,SystemId,UpdatedAt,Power,Workforce,FuelAccessGroupId",
+                reader =>
+                    new(
+                        reader.GetInt64(1),
+                        reader.GetInt32(2),
+                        reader.GetInt64(3),
+                        reader.GetInt64(4),
+                        reader.GetInt64(5),
+                        reader.IsDBNull(6) ? null : reader.GetInt64(6)
+                    ),
                 state => new(state.HubId),
                 indexes: [new("SystemId", row => row.SystemId)],
                 primaryColumn: "HubId"
@@ -45,19 +61,21 @@ internal sealed partial class ResidentEconomy
             string rows = JsonSerializer.Serialize(batch.Where(change => change.Value is not null).Select(change => change.Value));
             world.Database.ExecuteSql(
                 $"""
-                INSERT INTO WorldSovereigntyResourceHub(HubId,SystemId,UpdatedAt,Power,Workforce)
+                INSERT INTO WorldSovereigntyResourceHub(HubId,SystemId,UpdatedAt,Power,Workforce,FuelAccessGroupId)
                 SELECT
                     json_extract(value,'$.HubId'),
                     json_extract(value,'$.SystemId'),
                     json_extract(value,'$.UpdatedAt'),
                     json_extract(value,'$.Power'),
-                    json_extract(value,'$.Workforce')
+                    json_extract(value,'$.Workforce'),
+                    json_extract(value,'$.FuelAccessGroupId')
                 FROM json_each({rows}) WHERE 1
                 ON CONFLICT(HubId) DO UPDATE SET
                     SystemId=excluded.SystemId,
                     UpdatedAt=excluded.UpdatedAt,
                     Power=excluded.Power,
-                    Workforce=excluded.Workforce
+                    Workforce=excluded.Workforce,
+                    FuelAccessGroupId=excluded.FuelAccessGroupId
                 """
             );
         }

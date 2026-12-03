@@ -1069,6 +1069,7 @@ internal sealed partial class ResidentEconomy
         RegisterShipEmblemFits();
         RegisterRedemption();
         RegisterSeasonalLoginClaims();
+        RegisterWarpathProgress();
         RegisterSavedFittings();
         RegisterCharacterSettings();
         RegisterModState();

@@ -8,7 +8,7 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Sovereignty;
 
 [Injectable]
-internal sealed class SovereigntyResourceHandler(ISovereigntyResources resources, IPilotEntosis entosis) : ISelectedPilotCallHandler
+internal sealed class SovereigntyResourceHandler(ISovereigntyResources resources) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -25,7 +25,8 @@ internal sealed class SovereigntyResourceHandler(ISovereigntyResources resources
             && args[1] is string or byte[]
             && BlueMarshal.Text(args[1]) == "orbitalSkyhook";
         bool listing = service == "colonyResourcesMgr" && method == "GetMyCorporationSkyhooks";
-        bool access = service == "sovMgr" && method is "GetSovHubFuelAccessGroup" or "IsOnLocalSovHubFuelAccessGroup";
+        bool access =
+            service == "sovMgr" && method is "GetSovHubFuelAccessGroup" or "SetSovHubFuelAccessGroup" or "IsOnLocalSovHubFuelAccessGroup";
         if (!component && !listing && !access)
         {
             return PilotCallResult.Unsupported;
@@ -43,15 +44,16 @@ internal sealed class SovereigntyResourceHandler(ISovereigntyResources resources
             if (access && method == "GetSovHubFuelAccessGroup" && args is [long system] && system is > 0 and <= int.MaxValue)
             {
                 // Build 3662168's HubController passes its solar-system ID, unlike the fuel gateway.
-                var hub = entosis.Hub((int)system) is { Claim: not null } claimed
-                    ? claimed
-                    : throw new InvalidDataException("This sovereignty hub has no active claim.");
-                resources.Read(context.Pilot.PilotId, hub.HubId);
-                return PilotCallResult.None;
+                return FuelGroup(resources.FuelAccessGroup(context.Pilot.PilotId, (int)system));
+            }
+            if (access && method == "SetSovHubFuelAccessGroup" && args is [long target, var list] && target is > 0 and <= int.MaxValue)
+            {
+                long? group = list is null ? null : BlueRead.PositiveInteger(list);
+                return FuelGroup(resources.SetFuelAccessGroup(context.Pilot.PilotId, (int)target, group));
             }
             if (access && method == "IsOnLocalSovHubFuelAccessGroup" && args.Length == 0)
             {
-                return entosis.Hub(context.Pilot.SystemId) is { } local && resources.CanManageHub(context.Pilot.PilotId, local.HubId);
+                return resources.CanDepositFuel(context.Pilot.PilotId, context.Pilot.SystemId);
             }
             if (component && args is [long id, _, var operation] && BlueMarshal.Text(operation) == "IsCharacterAuthorised")
             {
@@ -79,6 +81,8 @@ internal sealed class SovereigntyResourceHandler(ISovereigntyResources resources
             return new PilotCallResult.Failure(error.Message);
         }
     }
+
+    private static PilotCallResult FuelGroup(long? group) => group is long id ? id : PilotCallResult.None;
 }
 
 internal sealed record CorporationSkyhooksReply(IReadOnlyList<SovereigntySkyhook> Skyhooks) : BlueModel

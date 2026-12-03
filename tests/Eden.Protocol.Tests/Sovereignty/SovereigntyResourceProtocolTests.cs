@@ -1,9 +1,13 @@
+using Eden.Data.World.Structures;
+using Eden.Gameplay.AccessGroups;
 using Eden.Gameplay.Sovereignty;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
 using Eden.Protocol.Gateway;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 using Eden.Protocol.Sovereignty;
+using Eden.Protocol.Tests.PilotSessions;
 using Eden.Server.Authentication;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
@@ -18,6 +22,79 @@ namespace Eden.Protocol.Tests.Sovereignty;
 
 public sealed class SovereigntyResourceProtocolTests
 {
+    [Fact]
+    public async Task NativeHubFuelAccessGroupDelegatesOnlyFuelAndSurvivesCheckpoint()
+    {
+        const long system = SovereigntyCaptureFixture.SystemId;
+        const long ownerAccount = 1000001;
+        const long depositorAccount = 1000002;
+        const long ownerId = SovereigntyCaptureFixture.PilotId;
+        const long depositorId = SovereigntyCaptureFixture.OtherPilotId;
+        using SovereigntyCaptureFixture fixture = new();
+        long hub = SovereigntyUpgradeTests.Claim(fixture);
+        var position = fixture.Live.Economy.Inspect(world => world.Set<SavedStructure>().Find(hub)!);
+        fixture.Position(new(position.X + 1000, position.Y, position.Z), depositorId);
+        var hubIdentifier = new HubId { Sequential = (ulong)hub };
+        var get = Request(new Fuel.GetRequest { Hub = hubIdentifier }, depositorId);
+        long item = fixture.Grant(81143, 10, pilot: depositorId);
+        var add = Request(
+            new Fuel.AddRequest
+            {
+                Hub = hubIdentifier,
+                FuelItem = new() { Sequential = (ulong)item },
+                Amount = 4,
+            },
+            depositorId
+        );
+        var upgrades = Request(new Upgrade.GetHubUpgradesRequest { Hub = hubIdentifier }, depositorId);
+        var gateway = fixture.World.Services.GetRequiredService<GatewayRequests>();
+        var groups = fixture.World.Services.GetRequiredService<IPilotAccessGroups>();
+        long group = groups.Create(ownerId, "Hub fuel donations", "").Id;
+        long unmanaged = groups.Create(depositorId, "Foreign group", "").Id;
+        groups.ChangeMembers(ownerId, group, [new(depositorId, AccessGroupRole.Member)]);
+
+        using (CorporationTestClient owner = new(fixture.World, ownerAccount))
+        using (CorporationTestClient depositor = new(fixture.World, depositorAccount))
+        {
+            Assert.Equal(false, Reply(depositor, "IsOnLocalSovHubFuelAccessGroup", []));
+            Assert.Equal(403u, gateway.Handle(add, depositorAccount).StatusCode);
+            Assert.Equal(10, fixture.Quantity(item));
+            Assert.IsType<PilotCallResult.Failure>(depositor.CallService("sovMgr", "SetSovHubFuelAccessGroup", [system, group]));
+            Assert.IsType<PilotCallResult.Failure>(owner.CallService("sovMgr", "SetSovHubFuelAccessGroup", [system, unmanaged]));
+            Assert.Equal(group, Reply(owner, "SetSovHubFuelAccessGroup", [system, group]));
+            Assert.Equal(group, Reply(owner, "GetSovHubFuelAccessGroup", [system]));
+            Assert.Equal(true, Reply(depositor, "IsOnLocalSovHubFuelAccessGroup", []));
+            Assert.Equal(403u, gateway.Handle(upgrades, depositorAccount).StatusCode);
+            Assert.Equal(401u, gateway.Handle(add, ownerAccount).StatusCode);
+            Assert.Equal(200u, gateway.Handle(add, depositorAccount).StatusCode);
+            Assert.Equal(6, fixture.Quantity(item));
+            var fuel = gateway.Handle(get, depositorAccount);
+            Assert.Equal(200u, fuel.StatusCode);
+            Assert.Equal(4u, Assert.Single(fuel.Payload.Unpack<Fuel.GetResponse>().Fuels).Amount);
+            Assert.Empty(gateway.SovereigntyNotices(depositorAccount));
+        }
+
+        await fixture.Live.FlushAsync();
+        fixture.World.Services.Dispose();
+        using var reopened = Eden.Server.ServerServices.Build(new(fixture.World.Path), fixture.Clock, liveWorld: true);
+        using CorporationTestClient restored = new(reopened, ownerAccount);
+        Assert.Equal(group, Reply(restored, "GetSovHubFuelAccessGroup", [system]));
+        var restoredGateway = reopened.GetRequiredService<GatewayRequests>();
+        Assert.Equal(200u, restoredGateway.Handle(get, depositorAccount).StatusCode);
+        reopened.GetRequiredService<IPilotAccessGroups>().ChangeMembers(ownerId, group, [new(depositorId, AccessGroupRole.Excluded)]);
+        Assert.Equal(403u, restoredGateway.Handle(add, depositorAccount).StatusCode);
+        Assert.Same(PilotCallResult.None, restored.CallService("sovMgr", "SetSovHubFuelAccessGroup", [system, null]));
+        Assert.Equal(403u, restoredGateway.Handle(get, depositorAccount).StatusCode);
+        Assert.Equal(group, Reply(restored, "SetSovHubFuelAccessGroup", [system, group]));
+        reopened.GetRequiredService<IPilotAccessGroups>().Delete(ownerId, group);
+        Assert.Same(PilotCallResult.None, restored.CallService("sovMgr", "GetSovHubFuelAccessGroup", [system]));
+
+        static object? Reply(CorporationTestClient client, string method, object?[] args) =>
+            BlueMarshal.Decode(
+                BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(client.CallService("sovMgr", method, args)).Reply)
+            );
+    }
+
     [Fact]
     public void PinnedGatewayFieldNumbersPreserveNativeFuelAndWorkforceWireShapes()
     {
