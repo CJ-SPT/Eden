@@ -37,10 +37,6 @@ internal static class FlightRequestWire
         {
             return new FlightCommand.Undock(undockingShipId);
         }
-        if (service != "beyonce")
-        {
-            return null;
-        }
         return (method, arguments) switch
         {
             // Build 3662168 MenuSvc._AlignTo sends both keyword names, with one None.
