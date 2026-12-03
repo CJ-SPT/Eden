@@ -99,7 +99,7 @@ public interface IStarbaseTowers
 {
     bool Enabled { get; }
     StarbaseTowerLaunch? TryLaunch(long pilotId, long shipId, long itemId, long corporation, SpacePosition heading);
-    bool OwnsId(long id);
+    bool OwnsId(long id, bool includeAttached = false);
     bool OwnsBattery(long id);
     IReadOnlyList<StarbaseTowerLocation> ReadCorporation(long pilotId);
     int ReadMoon(long pilotId, long shipId, long towerId);

@@ -66,6 +66,10 @@ internal sealed partial class StarbaseTowerStore
         var world = action.World;
         using CatalogDbContext catalog = new(database.CatalogPath);
         var pilot = Active(world, catalog, pilotId, shipId);
+        if (world.Set<SavedStarbaseSilo>().Find(towerId) is not null)
+        {
+            throw new InvalidDataException("This standard silo operates as offline material storage.");
+        }
         if (world.Set<SavedStarbaseBattery>().Find(towerId) is { } battery)
         {
             SetBatteryOnline(world, catalog, pilot, battery, online, now);
@@ -206,26 +210,39 @@ internal sealed partial class StarbaseTowerStore
             double volume = FuelVolume(catalog, item);
             ItemSpawnRules.CheckCapacity(volume, quantity, used, capacity);
             used += volume * quantity;
-            if (quantity == item.Quantity)
-            {
-                item.OwnerId = to;
-                item.LocationId = destinationId;
-                item.FlagId = request.FlagId;
-                changes.Add(new(PilotInventoryStore.Read(catalog, item), before));
-            }
-            else
-            {
-                var split = InventoryPersistence.SplitTransfer(world, catalog, item, before, destinationId, request.FlagId, quantity);
-                var separated = world.Set<OwnedItem>().Find(split[1].Item.Id)!;
-                separated.OwnerId = to;
-                changes.Add(split[0]);
-                changes.Add(new(PilotInventoryStore.Read(catalog, separated), null));
-            }
+            MoveStarbaseStock(world, catalog, item, before, destinationId, request.FlagId, to, quantity, changes);
         }
         ReconcileFuelAdvisories(world, catalog, tower, profile, now);
         NotifyFuelBayAfterCommit(world, tower.Id);
         action.Commit();
         return changes;
+    }
+
+    private static void MoveStarbaseStock(
+        WorldAction world,
+        CatalogDbContext catalog,
+        OwnedItem item,
+        InventoryItem before,
+        long destination,
+        int flag,
+        long owner,
+        int quantity,
+        List<InventoryChange> changes
+    )
+    {
+        if (quantity == item.Quantity)
+        {
+            item.OwnerId = owner;
+            item.LocationId = destination;
+            item.FlagId = flag;
+            changes.Add(new(PilotInventoryStore.Read(catalog, item), before));
+            return;
+        }
+        var split = InventoryPersistence.SplitTransfer(world, catalog, item, before, destination, flag, quantity);
+        var separated = world.Set<OwnedItem>().Find(split[1].Item.Id)!;
+        separated.OwnerId = owner;
+        changes.Add(split[0]);
+        changes.Add(new(PilotInventoryStore.Read(catalog, separated), null));
     }
 
     public void AdvanceFuel()

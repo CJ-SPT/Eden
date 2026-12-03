@@ -553,9 +553,15 @@ internal sealed partial class EconomySet<TRow, TState>(EconomyTable<TRow, TState
                     (afterRow as Eden.Data.World.Docking.SavedVacantShip) ?? (beforeRow as Eden.Data.World.Docking.SavedVacantShip);
                 var deployment = (afterRow as SavedDeployedCargoContainer) ?? (beforeRow as SavedDeployedCargoContainer);
                 var probe = (afterRow as SavedScanProbe) ?? (beforeRow as SavedScanProbe);
+                var silo = (afterRow as SavedStarbaseSilo) ?? (beforeRow as SavedStarbaseSilo);
                 int? changedSystem = miningSite is { Family: MiningFamily.Ice }
                     ? miningSite.SystemId
-                    : retirementSystem ?? missionSiteSystem ?? vacancy?.SystemId ?? deployment?.SystemId ?? probe?.SystemId;
+                    : retirementSystem
+                        ?? missionSiteSystem
+                        ?? vacancy?.SystemId
+                        ?? deployment?.SystemId
+                        ?? probe?.SystemId
+                        ?? silo?.SystemId;
                 changes.Add(
                     new(table.Name, key.Id, Resident: true, System: changedSystem, KeepNpcPopulationDeadline: keepPopulationDeadline)
                 );

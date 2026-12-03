@@ -22,7 +22,8 @@ internal sealed class SystemObjects(
     Eden.Gameplay.FactionWarfare.IWarzoneShipcasters? shipcasters = null,
     Eden.Gameplay.Exploration.IProvingGrounds? proving = null,
     Eden.Gameplay.Combat.IEncounterSurveillance? ess = null,
-    Eden.Gameplay.Exploration.IVoidSpace? voidSpace = null
+    Eden.Gameplay.Exploration.IVoidSpace? voidSpace = null,
+    Eden.Gameplay.Exploration.IDungeonPlaytest? dungeonPlaytest = null
 ) : ISystemObjects
 {
     private const long ObjectEstimatedBytes = 192;
@@ -47,6 +48,10 @@ internal sealed class SystemObjects(
 
     public IReadOnlyList<StaticSpaceObject> Load(int systemId)
     {
+        if (systemId == Eden.Gameplay.Exploration.DungeonPlaytestRules.SystemId && dungeonPlaytest is not null)
+        {
+            return dungeonPlaytest.Objects();
+        }
         if (Eden.Gameplay.Exploration.VoidSpaceRules.IsSystem(systemId) && voidSpace is not null)
         {
             return voidSpace.Objects(systemId);

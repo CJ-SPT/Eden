@@ -45,8 +45,9 @@ Bound references and room selections belong to the current connection and end wh
 | Bound `GetCurrentlyEditedRoomID`, `Reset` | Read the current room ID or clear the editor selection. An empty selection reads as Python None. |
 
 Room navigation uses the cached room metadata shared with `DEGetRooms`. The owner receives `OnDungeonEdit(dungeonID, roomID, roomPos)`
-with the installed room origin after a successful selection. This record covers the editor cursor. Playtest spawning needs an
-isolated scene lifecycle, and AIR Operations presence and spawnpoint reads need their own assignment authority.
+with the installed room origin after a successful selection. The earlier cursor work preceded the
+[private navigation playtest](#keeper-private-navigation-playtest). AIR Operations presence and spawnpoint reads still need their
+own assignment authority.
 
 The original build 3662168 archive hash is
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. EVE.js 261130.2 corroborates a
@@ -71,6 +72,46 @@ permission and session boundaries, default and cross-dungeon selection, room sta
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+### Keeper private navigation playtest
+
+Enable `EDEN_QA_DUNGEON_PLAYTEST=1` on a resident host. The session needs both Programmer and Content roles. Use
+`/dplay 9060 0` or `/dplay 9222 0` while flying in known space, or pass one of those dungeons and `roomID` through the
+account-bound editor with `godmode=0`. Omit `coords` or pass Python None. The first installed room is used when `roomID`
+is absent. The mounted `client/dungeons` records define these two test sites under archetype 19. Each installed room
+selects the orientation of an original Eden navigation course.
+
+Approach the two named beacons in order. The world checks each crossing against the resident ship position. The second
+checkpoint returns the same ship to its saved system and coordinates. Editor `Reset` returns it early. The single sector
+is reserved for the occupying pilot for up to 15 minutes. A checkpoint stores the exercise, arrival, departure and first
+checkpoint. On expiry, host maintenance restores an offline ship. Online exercise processing restores the ship at expiry
+or during authenticated selection if an author role has since been revoked. Transit requires normal flight readiness and
+grants no travel task credit, loot, or other rewards.
+
+The pinned `svc_slash.pyj` constructs the `keeper` moniker with `session.userid`. `scenarioMgr.pyj` passes `dungeonID`,
+`roomID` and `godmode` and exposes editor `Reset`. The installed client recognizes hidden map sectors. Mounted system
+`36000001` (`GPMS-01`) has no gates, stations or celestials, and native beacon type `10124` supplies the bracket. Archive
+and source hashes appear in the preceding keeper record. EVE.js 261130.2 uses the same editor binding but has no hosted
+`PlayDungeon` implementation. Eden's exercise uses normal flight movement and its own beacon placements.
+[EVE University Deadspace](https://wiki.eveuniversity.org/Deadspace)
+
+**Automated validation.** `Test-Feature.ps1 -Filter` matched the two fully qualified methods below. Both passed after a 31.96-second
+build and a 29.91-second test run. They cover the native bind and first-call reply, room selection, denied coordinates and godmode,
+exclusive occupancy, navigation through the two checkpoints, persistence, Reset, role revocation, exact offline expiry and zero
+recorded stargate jumps.
+
+- `Eden.Protocol.Tests.Exploration.DungeonPlaytestTests.NativeKeeperExerciseIsExclusiveAndDurablyReturnsAfterTheObjectives`
+- `Eden.Protocol.Tests.Exploration.DungeonPlaytestTests.ResetAndDeadlineRestoreTheOriginalShip`
+
+The isolated dependency build took 66.66 seconds. All 21 tests passed in 29.54 seconds, covering these two methods,
+`DungeonEditorHandlerTests`, `DungeonEditorCatalogTests`, `VoidSpaceTests`, `WarzoneShipcasterTests`, the catalog destination and
+native role-gate cases in `TranslocationTests`, and the covert fleet portal and Rhea cyno cases in `CapitalTravelTests`.
+The pinned route classifier passed 21 Python cases. Catalog runtime policy, nine catalog setup cases, changed-file
+CSharpier and the repository line-width check passed.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Launch `/dplay 9222 0`, approach both beacons, and verify the original ship and coordinates on return.
 
 ## Completed catalog adoption and access guard, November 7, 2026
 

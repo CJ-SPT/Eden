@@ -4,15 +4,18 @@ using Eden.Gameplay.Market;
 
 namespace Eden.Gameplay.Agents;
 
-public sealed record WarpathSchedule(DateOnly? StartsOn, string? PresentationPath = null)
+public sealed record WarpathSchedule(DateOnly? StartsOn, string? PresentationPath = null, bool RequireEnrollment = false)
 {
+    // Hosted identity from EVE.js 261130.2 warpathMissionRuntime.js, preserved for existing Eden progress.
+    public const int SeasonId = 9012360;
+
     public long? Start => StartsOn?.ToDateTime(new TimeOnly(11, 0), DateTimeKind.Utc).ToFileTimeUtc();
     public long? End => Start + TimeSpan.FromDays(33).Ticks;
 
-    public static WarpathSchedule Read(string? value, string? presentationPath = null) =>
+    public static WarpathSchedule Read(string? value, string? presentationPath = null, bool requireEnrollment = false) =>
         string.IsNullOrWhiteSpace(value) ? new((DateOnly?)null)
         : DateOnly.TryParseExact(value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
-            ? new(date, string.IsNullOrWhiteSpace(presentationPath) ? null : Path.GetFullPath(presentationPath))
+            ? new(date, string.IsNullOrWhiteSpace(presentationPath) ? null : Path.GetFullPath(presentationPath), requireEnrollment)
         : throw new InvalidDataException("EDEN_WARPATH_START must be a date in yyyy-MM-dd format.");
 }
 
@@ -45,9 +48,15 @@ public sealed record WarpathProgress(
     WarpathChallenge? Challenge
 );
 
+public sealed record WarpathSeasonView(long Start, long End, WarpathProgress? Progress);
+
+public sealed record WarpathEnrollment(WarpathProgress Progress, bool Joined);
+
 public interface IWarpathChallenges
 {
     WarpathProgress? Read(long pilotId);
+    WarpathSeasonView? ReadSeason(long pilotId);
+    WarpathEnrollment? SelectSeason(long pilotId, long seasonId);
     bool ReloadPresentation();
     WarpathProgress? ClaimChallenge(long pilotId, long challengeId);
     bool ClaimGoal(long pilotId, int index);

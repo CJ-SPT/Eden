@@ -257,6 +257,51 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Legacy starbase silo storage
+
+With `EDEN_LEGACY_STARBASES=1`, the corporation's configuration role can launch a packaged standard Silo, type **14343**,
+near an online control tower. The silo anchors inside the tower's shield radius and clears its five-second deployment timer before
+the inventory opens. The native Access Storage menu opens `POSSilo`, which uses the normal inventory binding and storage flag.
+Pilots can use the silo within cargo transfer range or from inside the parent tower's shield radius. Viewing capacity or contents and
+moving material require the owning corporation's configuration role. Eden checks that role again for each bound inventory operation.
+Transfers use the selected ship's cargo hold.
+
+`posMgr.GetSiloCapacityByItemID(siloID)` returns effective capacity in cubic metres. Standard capacity is **20,000 m³** before
+the parent tower's catalog bonus. A large Amarr tower's 50% bonus yields **30,000 m³**. The inventory enforces that capacity
+against its committed stacks. It accepts one material type at a time within the mounted client's mineral, gas isotope, raw moon
+material, intermediate material and composite groups. In this hosted storage flow, the first deposit chooses the type and emptying
+the silo allows a new choice. Deposits move cargo to corporation custody. Cargo transfers, location and anchoring persist through
+a checkpoint. The configuration role can recover an empty silo after unanchoring completes.
+
+Build **3662168** `menusvc.pyj` opens `POSSilo`. `invControllers.pyj` defines its storage flag, `michelle.pyj` checks the parent
+tower's shield radius, and `invCache.pyj` requests the silo capacity as a scalar. Mounted type **14343** supplies capacity, volume,
+anchoring and unanchoring dogma. Tower attribute **757** supplies the silo bonus. EVE.js **261130.2**
+`starbaseProductionRuntime.js` corroborates the physical inventory checks and one-material rule.
+[EVE University POS structures](https://wiki.eveuniversity.org/POS_Structures)
+
+The pinned client's `ShowProduction` callback renders the moon composition list. The legacy type and link callbacks require UI
+state that this panel no longer initializes. Mounted data includes moon locations and Metenox deposits. Legacy raw material abundance,
+an operating harvester graph and its production callbacks remain outside this storage slice.
+[CCP Lifeblood production changes](https://www.eveonline.com/news/view/patch-notes-for-eve-online-lifeblood)
+
+### Automated validation
+
+`StarbaseTowerTests.NativeSiloStorageEnforcesTowerCapacityAndReturnsCargoAcrossCheckpoint` passed in **34.71 seconds** after a
+**49.26-second** build. It covers native binding, the exact anchor deadline, the tower-adjusted capacity, overfill and material
+rejections, configuration-role checks, peer updates, a same-tick range change, checkpoint custody and empty recovery.
+The report is `artifacts/starbase-silo-source/artifacts/feature-tests/results/e001323865284b16b412f6874ed9aec7/tests.trx`.
+The affected starbase and mobile disruptor filter passed 15 cases in **23.24 seconds** after a **2.04-second** incremental build.
+The related report is `artifacts/starbase-silo-source/artifacts/feature-tests/results/711f5065e53c4250a8e10b000ba0cdbe/tests.trx`.
+The route classifier passed 21 checks and catalog setup passed nine checks.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Native Upwell docking denials
 
 When a structure denies docking access or cannot accept docking in its current lifecycle state, the native client receives

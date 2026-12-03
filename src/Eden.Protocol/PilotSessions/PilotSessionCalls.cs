@@ -26,7 +26,8 @@ internal sealed class PilotSessionCalls(
     ICapsuleerPresentation? presentation = null,
     ExpertSystemHandler? expertSystems = null,
     SafeLogoffHandler? safeLogoff = null,
-    ShipSelfDestructHandler? selfDestruct = null
+    ShipSelfDestructHandler? selfDestruct = null,
+    Eden.Protocol.Exploration.DungeonEditorHandler? dungeonEditor = null
 )
 {
     private bool _initialStateSent;
@@ -128,7 +129,10 @@ internal sealed class PilotSessionCalls(
                 using var entryLatency = SessionLatency.Measure(SessionLatencyPhase.Entry);
                 using var entering = SessionPerformance.Begin("enter", diagnostics?.Trace ?? report);
                 expertSystems?.Enter(context);
-                updates.Enter(context);
+                if (dungeonEditor?.AdvancePlaytest(context) != true)
+                {
+                    updates.Enter(context);
+                }
             }
             using var currentLocation = context.Selected ? context.Flight.UseSystem() : null;
             using (SessionLatency.Measure(SessionLatencyPhase.Updates))

@@ -4,9 +4,8 @@ using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Agents;
 
-internal sealed record WarpathSeasonReply(WarpathProgress Progress) : BlueModel
+internal sealed record WarpathSeasonReply(long Start, long End) : BlueModel
 {
-    internal const int SeasonId = 9012360;
     private const int TitleId = 1042469;
     private const string Banner = "res:/UI/Texture/classes/Opportunities/CapDay2026_2_Air_Window_700x242.png";
 
@@ -15,8 +14,8 @@ internal sealed record WarpathSeasonReply(WarpathProgress Progress) : BlueModel
             "utillib.KeyVal",
             new Dictionary<string, object?>
             {
-                ["season_id"] = SeasonId,
-                ["template_id"] = SeasonId,
+                ["season_id"] = WarpathSchedule.SeasonId,
+                ["template_id"] = WarpathSchedule.SeasonId,
                 ["feature_tag_id"] = null,
                 ["title"] = TitleId,
                 ["news"] = TitleId,
@@ -26,8 +25,8 @@ internal sealed record WarpathSeasonReply(WarpathProgress Progress) : BlueModel
                 ["background_no_logo"] = Banner,
                 ["navigation_card_picture_path"] = Banner,
                 ["content_card_picture_path"] = Banner,
-                ["start_time"] = Progress.Start,
-                ["end_time"] = Progress.End,
+                ["start_time"] = Start,
+                ["end_time"] = End,
                 ["tracked_event_types"] = new List<object?>(),
                 ["multiple_season_running"] = false,
                 ["is_auto_claim_enabled"] = false,
@@ -43,7 +42,7 @@ internal sealed record WarpathProgressReply(WarpathProgress Progress) : BlueMode
             new Dictionary<string, object?>
             {
                 ["character_id"] = Progress.PilotId,
-                ["season_id"] = WarpathSeasonReply.SeasonId,
+                ["season_id"] = WarpathSchedule.SeasonId,
                 ["seasonal_points"] = Progress.Points,
                 ["max_seasonal_points"] = Progress.Goals[^1].Points,
                 ["seasonal_goals"] = new BlueMap<int, WarpathGoalReply>(
@@ -93,7 +92,7 @@ internal sealed record WarpathChallengeReply(long PilotId, WarpathChallenge Chal
                 ["challenge_type_id"] = Challenge.Task.TypeId,
                 ["character_id"] = PilotId,
                 ["event_type"] = "agentDungeonMissionCompleted",
-                ["season_id"] = WarpathSeasonReply.SeasonId,
+                ["season_id"] = WarpathSchedule.SeasonId,
                 ["name"] = Challenge.Task.NameId,
                 ["message_text"] = Challenge.Task.DescriptionId,
                 ["progress_text"] = Challenge.Task.ProgressId,
@@ -129,6 +128,12 @@ internal sealed record WarpathStarted(long PilotId) : PilotNotification("OnSeaso
     public override object?[] Arguments => [];
 }
 
+internal sealed record WarpathSelected(WarpathProgress Progress) : PilotNotification("OnSeasonSelected", Progress.PilotId)
+{
+    public override object?[] Arguments =>
+        [Progress.PilotId, new WarpathSeasonReply(Progress.Start, Progress.End), new WarpathProgressReply(Progress)];
+}
+
 internal sealed record WarpathEnded(long PilotId) : PilotNotification("OnSeasonEnded", PilotId)
 {
     public override object?[] Arguments => [];
@@ -152,7 +157,7 @@ internal sealed record WarpathTaskReady(long PilotId, long ChallengeId) : PilotN
 
 internal sealed record WarpathPointsUpdated(long PilotId, int Points) : PilotNotification("OnSeasonalPointsUpdated", PilotId)
 {
-    public override object?[] Arguments => [WarpathSeasonReply.SeasonId, Points];
+    public override object?[] Arguments => [WarpathSchedule.SeasonId, Points];
 }
 
 internal sealed record WarpathGoalCompleted(long PilotId, WarpathGoal Goal) : PilotNotification("OnSeasonalGoalCompleted", PilotId)

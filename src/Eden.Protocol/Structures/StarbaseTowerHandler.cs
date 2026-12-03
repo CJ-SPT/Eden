@@ -16,13 +16,15 @@ internal sealed class StarbaseTowerHandler(
     IStructureContacts contacts,
     StarbaseFuelBayMonitor fuelMonitor,
     IStarbaseShields shields,
-    IStarbaseSentries sentries
+    IStarbaseSentries sentries,
+    IStarbaseSilos silos
 ) : ISelectedPilotCallHandler
 {
     // Build 3662168 dogma/const.pyj. The menu invokes this two-argument effect for POS unanchoring.
     internal const long UnanchorEffect = 1023;
     internal const long OnlineEffect = 901;
     private const string FuelInventoryPrefix = "@starbase-fuel:";
+    private const string SiloInventoryPrefix = "@starbase-silo:";
 
     public PilotCallResult Call(
         PilotCallContext context,
@@ -39,6 +41,17 @@ internal sealed class StarbaseTowerHandler(
         if (service == "invbroker" && method == "GetInventoryFromId" && args is [long tower, ..] && tower > 0 && towers.OwnsId(tower))
         {
             return FuelInventory(context, tower, "Bind", args, keywords);
+        }
+        if (service == "invbroker" && method == "GetInventoryFromId" && args is [long silo, ..] && silo > 0 && silos.OwnsSilo(silo))
+        {
+            return SiloInventory(context, silo, "Bind", args, keywords);
+        }
+        if (
+            service.StartsWith(SiloInventoryPrefix, StringComparison.Ordinal)
+            && long.TryParse(service.AsSpan(SiloInventoryPrefix.Length), out long boundSilo)
+        )
+        {
+            return SiloInventory(context, boundSilo, method, args, keywords);
         }
         if (
             service.StartsWith(FuelInventoryPrefix, StringComparison.Ordinal)
@@ -62,6 +75,7 @@ internal sealed class StarbaseTowerHandler(
                     or "SetStarbasePermissions"
                     or "GetTowerSentrySettings"
                     or "SetTowerSentrySettings"
+                    or "GetSiloCapacityByItemID"
                 )
         )
         {
@@ -90,6 +104,9 @@ internal sealed class StarbaseTowerHandler(
                 case ("GetConsumptionFactor", [long id]) when id > 0:
                     Ready(context);
                     return towers.ConsumptionFactor(pilot.PilotId, pilot.ShipId, id);
+                case ("GetSiloCapacityByItemID", [long id]) when id > 0:
+                    Ready(context);
+                    return silos.SiloCapacity(pilot.PilotId, pilot.ShipId, id);
                 case ("GetTowerNotificationSettings", [long id]) when id > 0:
                     Ready(context);
                     return new StarbaseFuelAdvisoriesReply(towers.FuelAdvisories(pilot.PilotId, pilot.ShipId, id));
@@ -190,7 +207,7 @@ internal sealed class StarbaseTowerHandler(
         return new BlueMap<long, BlueList<long>>(new Dictionary<long, BlueList<long>> { [item] = new([launch.TowerId]) });
     }
 
-    internal bool OwnsId(long id) => towers.OwnsId(id) || towers.OwnsBattery(id);
+    internal bool OwnsId(long id) => towers.OwnsId(id, includeAttached: true);
 
     internal PilotCallResult SetOnline(PilotCallContext context, long id, bool online)
     {
@@ -207,17 +224,20 @@ internal sealed class StarbaseTowerHandler(
         }
     }
 
-    internal PilotCallResult MoveFuel(PilotCallContext context, long tower, long destination, InventoryMoveRequest request)
+    internal PilotCallResult MoveStock(PilotCallContext context, long container, long destination, InventoryMoveRequest request)
     {
         try
         {
             Ready(context);
-            var changes = towers.MoveFuel(context.Pilot.PilotId, context.Pilot.ShipId, tower, destination, request);
+            var pilot = context.Pilot;
+            var changes = silos.OwnsSilo(container)
+                ? silos.MoveSilo(pilot.PilotId, pilot.ShipId, container, destination, request)
+                : towers.MoveFuel(pilot.PilotId, pilot.ShipId, container, destination, request);
             foreach (var change in changes)
             {
                 InventoryChangesWire.NotifyItemChange(context, change);
             }
-            fuelMonitor.ApplyLocalChanges(tower, changes);
+            fuelMonitor.ApplyLocalChanges(container, changes);
             Refresh(context);
             return PilotCallResult.None;
         }
@@ -244,7 +264,7 @@ internal sealed class StarbaseTowerHandler(
             if (method is "Add" or "MultiAdd")
             {
                 return InventoryHandler.ReadMoveRequest(method, args, keywords, (int)InventoryFlag.None) is { } request
-                    ? MoveFuel(context, tower, tower, request)
+                    ? MoveStock(context, tower, tower, request)
                     : new PilotCallResult.Failure("Choose fuel stacks from your active ship's cargo.");
             }
             if (method is not ("Bind" or "List" or "GetSelfInvItem" or "GetCapacity"))
@@ -287,6 +307,59 @@ internal sealed class StarbaseTowerHandler(
                     bay.Contents.Where(item => item.FlagId == bayFlag).Sum(item => item.Volume * item.Quantity)
                 )
                 : new PilotCallResult.Failure("Invalid control tower inventory request.");
+        }
+        catch (InvalidDataException error)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult SiloInventory(
+        PilotCallContext context,
+        long silo,
+        string method,
+        object?[] args,
+        Dictionary<string, object?>? keywords
+    )
+    {
+        try
+        {
+            if (method is "Add" or "MultiAdd")
+            {
+                return InventoryHandler.ReadMoveRequest(method, args, keywords, (int)InventoryFlag.None) is { } request
+                    ? MoveStock(context, silo, silo, request)
+                    : new PilotCallResult.Failure("Choose material stacks from your active ship's cargo.");
+            }
+            if (method is not ("Bind" or "List" or "GetSelfInvItem" or "GetCapacity"))
+            {
+                return PilotCallResult.Unsupported;
+            }
+            Ready(context);
+            if (method == "Bind")
+            {
+                return args is [long] or [long, bool or 0L or 1L] && keywords is not { Count: > 0 }
+                    ? fuelMonitor.Bind(context, silo, SiloInventoryPrefix + silo.ToString(CultureInfo.InvariantCulture), silo: true)
+                    : new PilotCallResult.Failure("Choose a deployed silo.");
+            }
+            var bay = silos.SiloBay(context.Pilot.PilotId, context.Pilot.ShipId, silo);
+            if (method == "GetSelfInvItem" && args is [] && keywords is not { Count: > 0 })
+            {
+                return InventoryRow.From(bay.Silo);
+            }
+            if (
+                args.Length > 1
+                || keywords?.Keys.Any(key => key != "flag") == true
+                || (args.Length == 1 ? args[0] : keywords?.GetValueOrDefault("flag")) is not (null or (long)InventoryFlag.None)
+            )
+            {
+                return new PilotCallResult.Failure("Choose the standard silo storage flag.");
+            }
+            return method switch
+            {
+                "List" => new BlueList<InventoryRow>(bay.Contents.Select(InventoryRow.From).ToArray()),
+                "GetCapacity" => new CargoContainerCapacity(bay.Capacity, bay.Contents.Sum(item => item.Volume * item.Quantity)),
+                _ => new PilotCallResult.Failure("Invalid silo inventory request."),
+            };
         }
         catch (InvalidDataException error)
         {

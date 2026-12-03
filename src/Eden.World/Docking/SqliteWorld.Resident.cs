@@ -69,7 +69,8 @@ public sealed partial class SqliteWorld
         long shipId,
         SpacePosition? position,
         int? systemId,
-        long now
+        long now,
+        bool recordTravelTasks = true
     )
     {
         var saved = world.Positions.Find(shipId);
@@ -143,7 +144,7 @@ public sealed partial class SqliteWorld
         {
             crimewatch.SystemId = currentSystem;
         }
-        if (pilot is not null && position is not null)
+        if (recordTravelTasks && pilot is not null && position is not null)
         {
             if (saved is null)
             {

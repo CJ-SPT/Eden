@@ -286,6 +286,14 @@ internal sealed class PilotCallRouter(
     )
     {
         keywords = ServiceKeywords(keywords);
+        if (
+            context.Selected
+            && context.Pilot.SystemId == DungeonPlaytestRules.SystemId
+            && !DungeonEditorHandler.AllowsPlaytestCall(service, method, arguments as object?[] ?? [])
+        )
+        {
+            return new PilotCallResult.Failure("Finish or reset the private navigation exercise before using that action.");
+        }
         foreach (var handler in accountHandlers)
         {
             PilotCallResult result = handler.Call(context, service, method, arguments, keywords);

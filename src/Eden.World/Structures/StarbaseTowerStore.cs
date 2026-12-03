@@ -56,8 +56,15 @@ internal sealed partial class StarbaseTowerStore(
 
     public bool Enabled => options.Enabled && LiveWorld.Find(database.Path) is not null;
 
-    public bool OwnsId(long id) =>
-        Enabled && WorldActionScope.Inspect(database, world => world.Set<SavedStarbaseTower>().Find(id) is not null);
+    public bool OwnsId(long id, bool includeAttached = false) =>
+        Enabled
+        && WorldActionScope.Inspect(
+            database,
+            world =>
+                world.Set<SavedStarbaseTower>().Find(id) is not null
+                || includeAttached
+                    && (world.Set<SavedStarbaseBattery>().Find(id) is not null || world.Set<SavedStarbaseSilo>().Find(id) is not null)
+        );
 
     public IReadOnlyList<StarbaseTowerLocation> ReadCorporation(long pilotId) =>
         Enabled
@@ -94,13 +101,14 @@ internal sealed partial class StarbaseTowerStore(
             || item.OwnerId != pilotId
             || item.LocationId != shipId
             || catalog.FittingType(item.TypeId) is not { CategoryId: (int)InventoryCategory.Starbase, GroupId: var group }
-            || group != StarbaseTowerRules.TowerGroup && (group != StarbaseBatteryRules.Group || item.TypeId != StarbaseBatteryRules.Type)
+            || group != StarbaseTowerRules.TowerGroup
+                && (group, item.TypeId)
+                    is not ((StarbaseBatteryRules.Group, StarbaseBatteryRules.Type) or (StarbaseSiloRules.Group, StarbaseSiloRules.Type))
         )
         {
             return null;
         }
         var pilot = Active(world, catalog, pilotId, shipId);
-        bool battery = group == StarbaseBatteryRules.Group;
         if (
             corporation != pilot.Pilot.CorporationId
             || item is not { Quantity: > 0, Online: false }
@@ -115,9 +123,15 @@ internal sealed partial class StarbaseTowerStore(
         PilotSkillReader.CheckRequirements(world, catalog, pilotId, item.TypeId);
         long now = Now;
         RequireDeploymentShip(world, catalog, pilot, now);
-        if (battery)
+        if (group == StarbaseBatteryRules.Group)
         {
             var deployed = LaunchBattery(world, catalog, pilot, item, heading, now);
+            action.Commit();
+            return deployed;
+        }
+        if (group == StarbaseSiloRules.Group)
+        {
+            var deployed = LaunchSilo(world, catalog, pilot, item, heading, now);
             action.Commit();
             return deployed;
         }
@@ -179,6 +193,12 @@ internal sealed partial class StarbaseTowerStore(
             action.Commit();
             return;
         }
+        if (world.Set<SavedStarbaseSilo>().Find(towerId) is { } silo)
+        {
+            SetSiloAnchoring(world, catalog, pilot, silo, anchor, requestedPosition, now);
+            action.Commit();
+            return;
+        }
         var tower = NearbyTower(world, catalog, pilot, towerId, StarbaseTowerRules.InteractionRange, requireCorporation: false);
         var permissions = AccessPolicy(world, tower.Id);
         RequireTowerOperation(world, pilot, tower, anchor ? permissions.Anchor : permissions.Unanchor);
@@ -202,6 +222,10 @@ internal sealed partial class StarbaseTowerStore(
         if (!anchor && world.Filter<SavedStarbaseBattery>(row => row.TowerId == towerId).Any())
         {
             throw new InvalidDataException("Recover the control tower's batteries before unanchoring it.");
+        }
+        if (!anchor && world.Filter<SavedStarbaseSilo>(row => row.TowerId == towerId).Any())
+        {
+            throw new InvalidDataException("Recover the control tower's silos before unanchoring it.");
         }
         if (PilotSkillReader.OperationalLevel(world, catalog, pilotId, CargoContainerAnchorRules.AnchoringSkill) < 1)
         {
@@ -235,6 +259,12 @@ internal sealed partial class StarbaseTowerStore(
         if (world.Set<SavedStarbaseBattery>().Find(towerId) is { } battery)
         {
             var cargo = ScoopBattery(world, catalog, pilot, battery, now);
+            action.Commit();
+            return [cargo];
+        }
+        if (world.Set<SavedStarbaseSilo>().Find(towerId) is { } silo)
+        {
+            var cargo = ScoopSilo(world, catalog, pilot, silo, now);
             action.Commit();
             return [cargo];
         }
@@ -335,6 +365,7 @@ internal sealed partial class StarbaseTowerStore(
         }
         long next = rows.Select(tower => tower.EndsAt).OfType<long>().Where(end => end > now).DefaultIfEmpty(long.MaxValue).Min();
         AddBatteryContacts(world, catalog, system, now, contacts, ref next);
+        AddSiloContacts(world, catalog, system, now, contacts, ref next);
         return (contacts.ToArray(), next);
     }
 

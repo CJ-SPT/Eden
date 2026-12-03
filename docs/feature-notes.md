@@ -434,6 +434,9 @@ battery to the configured sentry policy. [Battery deployment](protocol/structure
 [Tower sentry settings](protocol/structures.md#legacy-control-tower-sentry-settings) ·
 [Manual battery control](protocol/structures.md#manual-energy-neutralizing-battery-control)
 
+An anchored legacy Silo stores one eligible material type at a time. The native inventory window shows the tower-adjusted
+capacity. The owning corporation's starbase configuration role controls item custody. [Legacy silo storage](protocol/structures.md#legacy-starbase-silo-storage)
+
 Structure managers can create, duplicate and assign Access List profiles in Structure Browser. Profiles set docking,
 defense, navigation and moon-drill access, and prices for market, industry, reprocessing, clone and office services.
 Corporation directors can transfer eligible structures to consenting corporations. The receiving corporation's default

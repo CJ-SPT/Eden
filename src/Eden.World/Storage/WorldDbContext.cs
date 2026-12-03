@@ -150,6 +150,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Structures.StructureSchema.Configure(model);
         Eden.World.Structures.StarbaseTowerSchema.Configure(model);
         Eden.World.Structures.StarbaseBatterySchema.Configure(model);
+        Eden.World.Structures.StarbaseSiloSchema.Configure(model);
         Eden.World.Structures.StructureReinforcementDefaultsSchema.Configure(model);
         Eden.World.Structures.StructureAccessProfileSchema.Configure(model);
         Eden.World.Structures.StructureCloneFeeSchema.Configure(model);
@@ -175,6 +176,7 @@ public sealed partial class WorldDbContext(string path) : DbContext
         Eden.World.Inventory.DeployedCargoContainerSchema.Configure(model);
         Eden.World.Exploration.AbyssalSchema.Configure(model);
         Eden.World.Exploration.VoidSpaceSchema.Configure(model);
+        Eden.World.Exploration.DungeonPlaytestSchema.Configure(model);
         Eden.World.Exploration.ProvingSchema.Configure(model);
         ModuleConditionSchema.Configure(model);
         SpatialNavigationSchema.Configure(model);

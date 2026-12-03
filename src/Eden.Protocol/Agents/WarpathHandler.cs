@@ -21,6 +21,7 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
             || method
                 is not (
                     "get_season_data_for_character"
+                    or "select_season"
                     or "get_character_progress_by_character_id"
                     or "get_max_active_challenges"
                     or "get_season_end_time"
@@ -45,13 +46,12 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
         {
             return (method, args) switch
             {
-                ("get_season_data_for_character", []) => seasons.Read(pilot) is { } progress
-                    ? new WarpathSeasonReply(progress)
-                    : PilotCallResult.None,
+                ("get_season_data_for_character", []) => Season(context, pilot),
+                ("select_season", [long id]) => SelectSeason(context, pilot, id),
                 ("get_character_progress_by_character_id", []) => Progress(context),
                 ("get_character_progress_by_character_id", [long owner]) when owner == pilot => Progress(context),
                 ("get_max_active_challenges", []) => seasons.Read(pilot) is null ? 0 : 1,
-                ("get_season_end_time", []) => seasons.Read(pilot) is { } progress ? progress.End : PilotCallResult.None,
+                ("get_season_end_time", []) => seasons.ReadSeason(pilot) is { } season ? season.End : PilotCallResult.None,
                 ("fill_up_and_return_challenges_for_character", []) => new WarpathChallengesReply(pilot, seasons.Read(pilot)?.Challenge),
                 ("get_challenge", [var id]) => Find(pilot, BlueRead.PositiveInteger(id)) is { } challenge
                     ? new WarpathChallengeReply(pilot, challenge)
@@ -68,6 +68,35 @@ internal sealed class WarpathHandler(IWarpathChallenges seasons, WarpathMonitor 
         {
             return new PilotCallResult.Failure(error.Message);
         }
+    }
+
+    private PilotCallResult Season(PilotCallContext context, long pilot)
+    {
+        if (seasons.ReadSeason(pilot) is not { } season)
+        {
+            return PilotCallResult.None;
+        }
+        var card = new WarpathSeasonReply(season.Start, season.End);
+        if (season.Progress is not null)
+        {
+            return card;
+        }
+        monitor.Observe(context, null, enrollmentOffered: true);
+        return new BlueList<WarpathSeasonReply>([card]);
+    }
+
+    private PilotCallResult SelectSeason(PilotCallContext context, long pilot, long id)
+    {
+        if (seasons.SelectSeason(pilot, id) is not { } enrollment)
+        {
+            return false;
+        }
+        if (enrollment.Joined)
+        {
+            context.Notifications.Add(new WarpathSelected(enrollment.Progress));
+        }
+        monitor.Observe(context, enrollment.Progress, receivedPresentation: enrollment.Joined);
+        return PilotCallResult.None;
     }
 
     private PilotCallResult Reload(PilotCallContext context)
@@ -127,8 +156,14 @@ internal sealed class WarpathMonitor(IWarpathChallenges seasons, WarpathSchedule
     private long _pilot;
     private long _next;
     private WarpathProgress? _current;
+    private bool _enrollmentOffered;
 
-    internal void Observe(PilotCallContext context, WarpathProgress? progress, bool receivedPresentation = false)
+    internal void Observe(
+        PilotCallContext context,
+        WarpathProgress? progress,
+        bool receivedPresentation = false,
+        bool? enrollmentOffered = null
+    )
     {
         long pilot = context.Pilot.PilotId;
         if (
@@ -142,6 +177,7 @@ internal sealed class WarpathMonitor(IWarpathChallenges seasons, WarpathSchedule
         {
             context.Notifications.Add(new WarpathTrackChanged(pilot));
         }
+        _enrollmentOffered = enrollmentOffered ?? (_pilot == pilot && progress is null && _enrollmentOffered);
         _pilot = pilot;
         _current = progress;
     }
@@ -155,12 +191,21 @@ internal sealed class WarpathMonitor(IWarpathChallenges seasons, WarpathSchedule
         }
         _next = now + TimeSpan.TicksPerSecond;
         long pilot = context.Pilot.PilotId;
-        var progress = seasons.Read(pilot);
+        var season = seasons.ReadSeason(pilot);
+        var progress = season?.Progress;
+        bool enrollmentOffered = season is { Progress: null };
         if (_pilot == pilot)
         {
-            Publish(context, _current, progress);
+            if (_current is null && progress is null && enrollmentOffered != _enrollmentOffered)
+            {
+                context.Notifications.Add(enrollmentOffered ? new WarpathStarted(pilot) : new WarpathEnded(pilot));
+            }
+            else
+            {
+                Publish(context, _current, progress);
+            }
         }
-        Observe(context, progress);
+        Observe(context, progress, enrollmentOffered: enrollmentOffered);
     }
 
     internal void Publish(PilotCallContext context, WarpathProgress? before, WarpathProgress? after)

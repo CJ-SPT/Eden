@@ -48,19 +48,9 @@ internal sealed partial class StarbaseTowerStore
     {
         var profile = catalog.Definition(s_battery, item.TypeId);
         var position = SpaceBoardingRules.LaunchPosition(pilot.Position, pilot.ShipRadius + profile.Radius, heading);
-        var nearest = world
-            .Filter<SavedStarbaseTower>(row => row.SystemId == pilot.System && row.CorporationId == pilot.Pilot.CorporationId)
-            .AsEnumerable()
-            .Where(row => TowerEnergized(row, now))
-            .Select(row => (Tower: row, Distance: Position(row).DistanceTo(position)))
-            .Where(match => match.Distance <= MaximumBatteryRange(catalog, match.Tower))
-            .OrderBy(match => match.Distance)
-            .ThenBy(match => match.Tower.Id)
-            .FirstOrDefault();
-        if (nearest.Tower is null)
-        {
-            throw new InvalidDataException("Launch this battery within attachment range of your corporation's online control tower.");
-        }
+        var tower =
+            FindAttachmentTower(world, catalog, pilot, position, now)
+            ?? throw new InvalidDataException("Launch this battery within attachment range of your corporation's online control tower.");
         if (item.Singleton)
         {
             throw new InvalidDataException("Use a packaged energy battery from your active cargo.");
@@ -68,9 +58,9 @@ internal sealed partial class StarbaseTowerStore
         var battery = new SavedStarbaseBattery
         {
             Id = world.NextItemId(),
-            TowerId = nearest.Tower.Id,
+            TowerId = tower.Id,
             TypeId = item.TypeId,
-            CorporationId = nearest.Tower.CorporationId,
+            CorporationId = tower.CorporationId,
             SystemId = pilot.System,
             X = position.X,
             Y = position.Y,
@@ -81,6 +71,24 @@ internal sealed partial class StarbaseTowerStore
         var cargo = PilotCapitalTravelStore.SpendFuel(world, catalog, [item], 1).Single();
         return new(battery.Id, cargo);
     }
+
+    private static SavedStarbaseTower? FindAttachmentTower(
+        WorldAction world,
+        CatalogDbContext catalog,
+        ActivePilot pilot,
+        SpacePosition position,
+        long now
+    ) =>
+        world
+            .Filter<SavedStarbaseTower>(row => row.SystemId == pilot.System && row.CorporationId == pilot.Pilot.CorporationId)
+            .AsEnumerable()
+            .Where(row => TowerEnergized(row, now))
+            .Select(row => (Tower: row, Distance: Position(row).DistanceTo(position)))
+            .Where(match => match.Distance <= MaximumBatteryRange(catalog, match.Tower))
+            .OrderBy(match => match.Distance)
+            .ThenBy(match => match.Tower.Id)
+            .Select(match => match.Tower)
+            .FirstOrDefault();
 
     private static void SetBatteryAnchoring(
         WorldAction world,
@@ -146,21 +154,34 @@ internal sealed partial class StarbaseTowerStore
             throw new InvalidDataException("Place the battery outside the force field and within the control tower's attachment range.");
         }
         if (
-            world
-                .Filter<SavedStarbaseBattery>(row => row.SystemId == battery.SystemId)
-                .Any(row =>
-                    row.Id != battery.Id
-                    && (row.State != StarbasePositionState.Unanchored || row.EndsAt > now)
-                    && Position(row).DistanceTo(point) < catalog.Definition(s_battery, row.TypeId).Radius + profile.Radius
-                )
+            OverlapsBattery(world, catalog, battery.SystemId, battery.Id, point, profile.Radius, now)
+            || OverlapsSilo(world, catalog, battery.SystemId, battery.Id, point, profile.Radius, now)
         )
         {
-            throw new InvalidDataException("Choose a position clear of other anchored batteries.");
+            throw new InvalidDataException("Choose a position clear of other attached starbase structures.");
         }
         battery.X = point.X;
         battery.Y = point.Y;
         battery.Z = point.Z;
     }
+
+    private static bool OverlapsBattery(
+        WorldAction world,
+        CatalogDbContext catalog,
+        int system,
+        long except,
+        SpacePosition point,
+        double radius,
+        long now
+    ) =>
+        world
+            .Filter<SavedStarbaseBattery>(row => row.SystemId == system)
+            .AsEnumerable()
+            .Any(row =>
+                row.Id != except
+                && (row.State != StarbasePositionState.Unanchored || row.EndsAt > now)
+                && Position(row).DistanceTo(point) < catalog.Definition(s_battery, row.TypeId).Radius + radius
+            );
 
     private static void SetBatteryOnline(
         WorldAction world,

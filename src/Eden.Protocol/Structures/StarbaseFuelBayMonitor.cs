@@ -8,7 +8,7 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Structures;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class StarbaseFuelBayMonitor(IStarbaseTowers towers) : IDisposable
+internal sealed class StarbaseFuelBayMonitor(IStarbaseTowers towers, IStarbaseSilos silos) : IDisposable
 {
     private const int MaximumWatches = 32;
     private readonly List<ObservedBay> _bays = [];
@@ -20,20 +20,21 @@ internal sealed class StarbaseFuelBayMonitor(IStarbaseTowers towers) : IDisposab
         string Service,
         BlueObjectReference Binding,
         IStarbaseFuelBayWatch Watch,
+        bool Silo,
         long Revision,
         Dictionary<long, InventoryItem> Items
     );
 
-    internal BlueObjectReference Bind(PilotCallContext context, long towerId, string service)
+    internal BlueObjectReference Bind(PilotCallContext context, long towerId, string service, bool silo = false)
     {
         var watch = towers.WatchFuelBay(towerId);
         try
         {
             var pilot = context.Pilot;
             long revision = watch.Revision;
-            var bay = towers.FuelBay(pilot.PilotId, pilot.ShipId, towerId);
+            var contents = Contents(pilot.PilotId, pilot.ShipId, towerId, silo);
             var reference = context.Reference(service, PilotBindingLifetime.Location);
-            var items = bay.Contents.ToDictionary(item => item.Id);
+            var items = contents.ToDictionary(item => item.Id);
             int existing = _bays.FindIndex(entry => entry.TowerId == towerId);
             if (existing >= 0)
             {
@@ -43,7 +44,7 @@ internal sealed class StarbaseFuelBayMonitor(IStarbaseTowers towers) : IDisposab
             {
                 RemoveAt(0);
             }
-            _bays.Add(new(towerId, pilot.PilotId, pilot.ShipId, service, reference, watch, revision, items));
+            _bays.Add(new(towerId, pilot.PilotId, pilot.ShipId, service, reference, watch, silo, revision, items));
             return reference;
         }
         catch
@@ -97,7 +98,7 @@ internal sealed class StarbaseFuelBayMonitor(IStarbaseTowers towers) : IDisposab
             try
             {
                 StarbaseTowerHandler.Ready(context);
-                var current = towers.FuelBay(pilot.PilotId, pilot.ShipId, bay.TowerId).Contents.ToDictionary(item => item.Id);
+                var current = Contents(pilot.PilotId, pilot.ShipId, bay.TowerId, bay.Silo).ToDictionary(item => item.Id);
                 foreach (var previous in bay.Items.Values.Where(item => !current.ContainsKey(item.Id)))
                 {
                     InventoryChangesWire.NotifyItemChange(context, new(previous with { Quantity = 0 }, previous));
@@ -119,6 +120,9 @@ internal sealed class StarbaseFuelBayMonitor(IStarbaseTowers towers) : IDisposab
             }
         }
     }
+
+    private IReadOnlyList<InventoryItem> Contents(long pilot, long ship, long bay, bool silo) =>
+        silo ? silos.SiloBay(pilot, ship, bay).Contents : towers.FuelBay(pilot, ship, bay).Contents;
 
     internal void Release(PilotCallContext context, IReadOnlyDictionary<string, object?> references)
     {

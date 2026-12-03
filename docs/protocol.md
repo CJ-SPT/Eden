@@ -350,6 +350,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Catalog and provenance
 
 - [Dungeon editor catalog reads](protocol/catalog.md#dungeon-editor-catalog-reads)
+- [Keeper private navigation playtest](protocol/catalog.md#keeper-private-navigation-playtest)
 - [Keeper editor binding and room navigation](protocol/catalog.md#keeper-editor-binding-and-room-navigation)
 - [Completed catalog adoption and access guard, November 7, 2026](protocol/catalog.md#completed-catalog-adoption-and-access-guard-november-7-2026)
 - [Local Blazor catalog and configuration editor, November 7, 2026](protocol/catalog.md#local-blazor-catalog-and-configuration-editor-november-7-2026)
@@ -587,6 +588,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Cluster admissions, QA Void Space and opt-in diagnostics](protocol/compatibility.md#cluster-admissions-qa-void-space-and-opt-in-diagnostics)
 - [Grouped login, QA presentation and tower sentries](protocol/compatibility.md#grouped-login-qa-presentation-and-tower-sentries)
 - [Battery control, customs recovery and host diagnostics](protocol/compatibility.md#battery-control-customs-recovery-and-host-diagnostics)
+- [Warpath enrollment, silo storage and dungeon playtests](protocol/compatibility.md#warpath-enrollment-silo-storage-and-dungeon-playtests)
 - [Hosted inspection, scanning and cosmetics routes](protocol/compatibility.md#hosted-inspection-scanning-and-cosmetics-routes)
 - [Hosted challenge, encounter and administration routes](protocol/compatibility.md#hosted-challenge-encounter-and-administration-routes)
 - [Hosted player bounties, trade, fitting and Skyhook cleanup](protocol/compatibility.md#hosted-player-bounties-trade-fitting-and-skyhook-cleanup)
@@ -1208,6 +1210,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Legacy Energy Neutralizing Battery deployment](protocol/structures.md#legacy-energy-neutralizing-battery-deployment)
 - [Legacy control tower sentry settings](protocol/structures.md#legacy-control-tower-sentry-settings)
 - [Manual Energy Neutralizing Battery control](protocol/structures.md#manual-energy-neutralizing-battery-control)
+- [Legacy starbase silo storage](protocol/structures.md#legacy-starbase-silo-storage)
 - [Native structure access profiles](protocol/structures.md#native-structure-access-profiles)
 - [Corporation ownership transfer](protocol/structures.md#corporation-ownership-transfer)
 - [Reinforcement schedule changes](protocol/structures.md#reinforcement-schedule-changes)
@@ -1458,6 +1461,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Encounter Surveillance System reserve bank](protocol/agency.md#encounter-surveillance-system-reserve-bank)
 - [Warpath security mission season](protocol/agency.md#warpath-security-mission-season)
 - [Warpath presentation reload](protocol/agency.md#warpath-presentation-reload)
+- [Warpath enrollment](protocol/agency.md#warpath-enrollment)
 - [Private operation site evidence](protocol/operations.md#private-operation-site-evidence)
 - [Dynamic bounty payouts and map output](protocol/agency.md#dynamic-bounty-payouts-and-map-output)
 - [Hosted public activities](protocol/agency.md#hosted-public-activities)

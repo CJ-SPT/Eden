@@ -465,8 +465,19 @@ internal sealed partial class PilotCapitalTravelStore(
     {
         RequireReady(world, catalog, pilot, now);
         CrimewatchPersistence.CheckTravel(world, catalog, pilot, CrimewatchTravel.Jump, now, system);
-        LanceDisruption.RequireTravel(world, pilot.ActiveShipId, now);
+        RequireFreeOfWarpDisruption(world, catalog, pilot, origin, now);
+        var previous = world.Set<SavedJumpTimers>().Find(pilot.Id);
+        if (previous?.ActivationUntil > now)
+        {
+            throw new InvalidDataException("Wait for the jump activation cooldown to finish.");
+        }
+        return previous;
+    }
+
+    internal static void RequireFreeOfWarpDisruption(WorldAction world, CatalogDbContext catalog, Pilot pilot, int origin, long now)
+    {
         long shipId = pilot.ActiveShipId;
+        LanceDisruption.RequireTravel(world, shipId, now);
         var position = pilot.ActiveShip.Position!;
         if (
             world
@@ -484,12 +495,6 @@ internal sealed partial class PilotCapitalTravelStore(
         {
             throw new InvalidDataException("Warp disruption prevents this jump.");
         }
-        var previous = world.Set<SavedJumpTimers>().Find(pilot.Id);
-        if (previous?.ActivationUntil > now)
-        {
-            throw new InvalidDataException("Wait for the jump activation cooldown to finish.");
-        }
-        return previous;
     }
 
     private static double DriveDistance(

@@ -1,4 +1,5 @@
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Flight;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
@@ -6,7 +7,12 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Exploration;
 
 [Injectable]
-internal sealed class DungeonEditorHandler(IDungeonEditorCatalog catalog) : ISelectedPilotCallHandler
+internal sealed partial class DungeonEditorHandler(
+    IDungeonEditorCatalog catalog,
+    IDungeonPlaytest? playtest = null,
+    ISystemObjects? systems = null,
+    PilotUpdateCoordinator? updates = null
+) : ISelectedPilotCallHandler
 {
     internal const string BoundService = "@keeper";
 
@@ -89,6 +95,10 @@ internal sealed class DungeonEditorHandler(IDungeonEditorCatalog catalog) : ISel
         {
             return GoTo(context, args, keywords);
         }
+        if (method == "PlayDungeon")
+        {
+            return PlayDungeon(context, args, keywords);
+        }
         switch (method)
         {
             case "Bind":
@@ -99,6 +109,7 @@ internal sealed class DungeonEditorHandler(IDungeonEditorCatalog catalog) : ISel
                 return context.DungeonEditor is { } selection ? (PilotCallResult)selection.Room.Id : PilotCallResult.None;
             case "Reset":
                 RequireNoArguments(args, keywords);
+                AdvancePlaytest(context, reset: true);
                 context.DungeonEditor = null;
                 return PilotCallResult.None;
             default:

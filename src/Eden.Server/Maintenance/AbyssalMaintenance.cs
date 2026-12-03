@@ -11,7 +11,8 @@ internal sealed class AbyssalMaintenance(
     TimeProvider clock,
     IPilotOperationScope? operations = null,
     IProvingGrounds? proving = null,
-    IVoidSpace? voidSpace = null
+    IVoidSpace? voidSpace = null,
+    IDungeonPlaytest? dungeonPlaytest = null
 ) : IDisposable
 {
     private Task _loop = Task.CompletedTask;
@@ -25,6 +26,7 @@ internal sealed class AbyssalMaintenance(
             abyss.Advance();
             proving?.Advance();
             voidSpace?.Advance();
+            dungeonPlaytest?.ExpireOffline();
             _timer = new PeriodicTimer(TimeSpan.FromSeconds(1), clock);
             _loop = Run(_timer);
         }
@@ -40,6 +42,7 @@ internal sealed class AbyssalMaintenance(
                 abyss.Advance();
                 proving?.Advance();
                 voidSpace?.Advance();
+                dungeonPlaytest?.ExpireOffline();
             }
             catch (Exception error)
             {

@@ -35,10 +35,13 @@ internal sealed partial class FlightSession
         });
     }
 
+    internal bool CanStartSystemTravel =>
+        CanUseSelfModules && !InWarp && !PreparingWarp && !MicroJumpSpooling && !CapitalModuleActive && !EntosisActive && !Cloaked;
+
     private void StartShipcaster(Func<GateDestination> prepare)
     {
         Checkpoint();
-        if (!CanUseSelfModules || InWarp || PreparingWarp || MicroJumpSpooling || CapitalModuleActive || EntosisActive || Cloaked)
+        if (!CanStartSystemTravel)
         {
             throw new InvalidDataException("Wait until your active ship can use the shipcaster.");
         }

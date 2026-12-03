@@ -2,6 +2,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Docking;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
@@ -60,6 +61,10 @@ internal sealed partial class PilotTranslocationStore(
 
     private TranslocationTarget ResolveTarget(long targetId)
     {
+        if (targetId == DungeonPlaytestRules.SystemId)
+        {
+            throw new InvalidDataException("The dungeon playtest system requires its private admission command.");
+        }
         using CatalogDbContext catalog = new(database.CatalogPath);
         if (targetId is > 0 and <= int.MaxValue && ResolveCatalog(catalog, (int)targetId) is { } known)
         {
@@ -108,6 +113,10 @@ internal sealed partial class PilotTranslocationStore(
 
     private PilotTranslocation MoveOwned(long pilotId, long expectedShipId, TranslocationTarget target)
     {
+        if (target.System.Id == DungeonPlaytestRules.SystemId)
+        {
+            throw new InvalidDataException("The dungeon playtest system requires its private admission command.");
+        }
         // Take the resident owner before the shared movement gate. Bot execution
         // already owns the world when it requests these same views.
         using var ownership = LiveWorld.Find(database.Path)?.Enter();
@@ -129,6 +138,10 @@ internal sealed partial class PilotTranslocationStore(
                 throw new InvalidDataException("Translocate only your current active ship.");
             }
             var ship = pilot.ActiveShip;
+            if (ship.Position?.SystemId == DungeonPlaytestRules.SystemId)
+            {
+                throw new InvalidDataException("Finish or reset your dungeon playtest before using translocation.");
+            }
             var previous = PilotFleetStore.Read(catalog, ship);
             if (target.Docked)
             {

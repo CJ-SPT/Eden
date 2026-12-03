@@ -99,7 +99,9 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
     private (long Start, long End)? Active(long now) =>
         schedule is { Start: long start, End: long end } && now >= start && now < end ? (start, end) : null;
 
-    public WarpathProgress? Read(long pilotId)
+    public WarpathProgress? Read(long pilotId) => ReadSeason(pilotId)?.Progress;
+
+    public WarpathSeasonView? ReadSeason(long pilotId)
     {
         long now = Now;
         if (
@@ -110,10 +112,46 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
         {
             return null;
         }
-        return live.Economy.Inspect(
-            world => world.PilotExists(pilotId) ? Snapshot(ReadState(world, pilotId, season.Start), season.End, definitions, now) : null,
+        return live.Economy.Inspect<WarpathSeasonView?>(
+            world =>
+            {
+                if (!world.PilotExists(pilotId))
+                {
+                    return null;
+                }
+                var state = AvailableState(world, pilotId, season.Start);
+                return new(season.Start, season.End, state is null ? null : Snapshot(state, season.End, definitions, now));
+            },
             new(pilots: [pilotId])
         );
+    }
+
+    public WarpathEnrollment? SelectSeason(long pilotId, long seasonId)
+    {
+        if (
+            !schedule.RequireEnrollment
+            || seasonId != WarpathSchedule.SeasonId
+            || Active(Now) is null
+            || LiveWorld.Find(database.Path) is not { } live
+            || Definitions() is not { Tasks.Length: > 0 } definitions
+        )
+        {
+            return null;
+        }
+        using var world = live.Economy.Begin(new(pilots: [pilotId]));
+        long now = Now;
+        if (Active(now) is not { } season || !world.PilotExists(pilotId))
+        {
+            return null;
+        }
+        if (world.Set<SavedWarpathProgress>().Find(pilotId, season.Start) is { } enrolled)
+        {
+            return new(Snapshot(enrolled, season.End, definitions, now), false);
+        }
+        var state = world.Add(InitialState(pilotId, season.Start, now)).Entity;
+        var progress = Snapshot(state, season.End, definitions, now);
+        world.Commit();
+        return new(progress, true);
     }
 
     internal void CountMission(WorldAction world, CatalogAgent agent, SavedMission mission, MissionProfile profile, long now)
@@ -127,11 +165,11 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
             || mission.Storyline
             || profile is not { Kind: MissionKind.Combat, DungeonId: > 0 }
             || _baseline.Value is not { Length: > 0 } tasks
+            || AvailableState(world, mission.PilotId, season.Start) is not { } state
         )
         {
             return;
         }
-        var state = ReadState(world, mission.PilotId, season.Start);
         var task = Task(state, tasks);
         if (state.Points < PointCap(season.Start, now) && state.ReadyAt is null && task.FactionIds.Contains(faction))
         {
@@ -261,13 +299,15 @@ internal sealed class WarpathChallengesStore(WorldDatabase database, TimeProvide
         return [.. tasks];
     }
 
-    private static SavedWarpathProgress ReadState(WorldAction world, long pilotId, long start) =>
-        world.Set<SavedWarpathProgress>().Find(pilotId, start)
-        ?? new()
+    private SavedWarpathProgress? AvailableState(WorldAction world, long pilotId, long start) =>
+        world.Set<SavedWarpathProgress>().Find(pilotId, start) ?? (schedule.RequireEnrollment ? null : InitialState(pilotId, start, start));
+
+    private static SavedWarpathProgress InitialState(long pilotId, long start, long receivedAt) =>
+        new()
         {
             PilotId = pilotId,
             SeasonStart = start,
-            StartedAt = start,
+            StartedAt = receivedAt,
         };
 
     private static SavedWarpathProgress SaveState(WorldAction world, SavedWarpathProgress state) =>

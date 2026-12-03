@@ -63,7 +63,8 @@ internal static class ServerServices
         Eden.Gameplay.Characters.PopulationRelocationOptions? populationRelocation = null,
         Eden.Gameplay.Exploration.VoidSpaceOptions? voidSpace = null,
         Eden.Gameplay.Characters.CharacterQaCohortOptions? characterQaCohorts = null,
-        AnalysisBeaconOptions? analysisBeacons = null
+        AnalysisBeaconOptions? analysisBeacons = null,
+        Eden.Gameplay.Exploration.DungeonPlaytestOptions? dungeonPlaytest = null
     )
     {
         if (loadConfiguration)
@@ -84,11 +85,18 @@ internal static class ServerServices
             warpath
                 ?? WarpathSchedule.Read(
                     Environment.GetEnvironmentVariable("EDEN_WARPATH_START"),
-                    Environment.GetEnvironmentVariable("EDEN_WARPATH_PRESENTATION")
+                    Environment.GetEnvironmentVariable("EDEN_WARPATH_PRESENTATION"),
+                    Environment.GetEnvironmentVariable("EDEN_WARPATH_REQUIRE_ENROLLMENT") == "1"
                 )
         );
         services.AddSingleton(
             voidSpace ?? new Eden.Gameplay.Exploration.VoidSpaceOptions(Environment.GetEnvironmentVariable("EDEN_QA_VOID_SPACE") == "1")
+        );
+        services.AddSingleton(
+            dungeonPlaytest
+                ?? new Eden.Gameplay.Exploration.DungeonPlaytestOptions(
+                    Environment.GetEnvironmentVariable("EDEN_QA_DUNGEON_PLAYTEST") == "1"
+                )
         );
         services.AddSingleton(
             liveWorld

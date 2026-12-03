@@ -47,7 +47,8 @@ internal sealed class PilotServices(
     Eden.Gameplay.Structures.StarbaseOptions? starbases = null,
     TournamentHostOptions? tournament = null,
     MissionDialogStyleSession? missionDialogStyle = null,
-    Eden.Protocol.Exploration.VoidSpaceHandler? voidSpace = null
+    Eden.Protocol.Exploration.VoidSpaceHandler? voidSpace = null,
+    Eden.Protocol.Exploration.DungeonEditorHandler? dungeonEditor = null
 ) : IPilotSession
 {
     public async Task RunAsync(
@@ -98,7 +99,8 @@ internal sealed class PilotServices(
             presentation,
             expertSystems,
             safeLogoff,
-            selfDestruct
+            selfDestruct,
+            dungeonEditor
         );
         PilotSessionTick tick = new(
             clock,
@@ -121,7 +123,8 @@ internal sealed class PilotServices(
             pilots: pilots,
             selfDestruct: selfDestruct,
             proving: proving,
-            voidSpace: voidSpace
+            voidSpace: voidSpace,
+            dungeonEditor: dungeonEditor
         );
         long? CountdownDeadline() => context.SafeLogoff?.Deadline ?? context.ActiveFlight?.SelfDestructTime;
 
@@ -207,6 +210,7 @@ internal sealed class PilotServices(
                                 flight.Moving
                                 || flight.InBallpark
                                 || flight.SelfDestructTime is not null
+                                || flight.Pilot.SystemId == Eden.Gameplay.Exploration.DungeonPlaytestRules.SystemId
                                 || context.SafeLogoff is not null
                                 || context.NextSkillCompletion.HasValue
                                 || updates.IsMonitoring

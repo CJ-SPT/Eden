@@ -21,6 +21,82 @@ public sealed class WarpathChallengeTests
     private const int MissionId = 921;
 
     [Fact]
+    public async Task NativeSeasonSelectionEnrollsInHostedWarpathAndPreservesEarnedProgress()
+    {
+        WarpathSchedule schedule = new(new DateOnly(2026, 11, 9), RequireEnrollment: true);
+        using MissionFixture fixture = new(division: MissionRules.SecurityDivision, live: true, configure: SeedCatalog, warpath: schedule);
+        long pilot = MissionFixture.PilotId;
+        var seasons = fixture.Services.GetRequiredService<IWarpathChallenges>();
+        var monitor = fixture.Handler<WarpathMonitor>();
+        Assert.Same(PilotCallResult.None, Call("get_season_data_for_character"));
+        Assert.Equal(false, MissionFixture.Reply(Call("select_season", (long)WarpathSchedule.SeasonId)));
+        monitor.Advance(fixture.Context);
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromHours(11));
+        monitor.Advance(fixture.Context);
+        Assert.Single(fixture.Context.Notifications.OfType<WarpathStarted>());
+        var offers = Assert.IsType<List<object?>>(MissionFixture.Reply(Call("get_season_data_for_character")));
+        var card = Fields(Assert.Single(offers));
+        Assert.Equal((long)WarpathSchedule.SeasonId, card["season_id"]);
+        Assert.Equal(schedule.End, MissionFixture.Reply(Call("get_season_end_time")));
+        Assert.Same(PilotCallResult.None, Call("get_character_progress_by_character_id"));
+        Assert.Equal(false, MissionFixture.Reply(Call("select_season", 1L)));
+
+        var live = LiveWorld.Find(fixture.Db.Path)!;
+        CompleteMission();
+        Assert.Null(seasons.Read(pilot));
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromMinutes(1));
+        Assert.Same(PilotCallResult.None, Call("select_season", (long)WarpathSchedule.SeasonId));
+        var notice = Assert.Single(fixture.Context.Notifications.OfType<WarpathSelected>());
+        Assert.Equal("OnSeasonSelected", notice.Name);
+        Assert.Equal(pilot, notice.BroadcastCharacterId);
+        var noticeArgs = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(notice.Arguments)), 3);
+        Assert.Equal(pilot, noticeArgs[0]);
+        Assert.Equal(card["season_id"], Fields(noticeArgs[1])["season_id"]);
+        Assert.Equal(pilot, Fields(noticeArgs[2])["character_id"]);
+        Assert.Equal(0, seasons.Read(pilot)!.Challenge!.Progress);
+        Assert.Equal(fixture.Clock.Now, seasons.Read(pilot)!.Challenge!.StartedAt);
+        Assert.Equal(card["season_id"], Fields(MissionFixture.Reply(Call("get_season_data_for_character")))["season_id"]);
+
+        CompleteMission();
+        var earned = seasons.Read(pilot)!.Challenge!;
+        Assert.Equal(1, earned.Progress);
+        Assert.Same(PilotCallResult.None, Call("select_season", (long)WarpathSchedule.SeasonId));
+        Assert.Single(fixture.Context.Notifications.OfType<WarpathSelected>());
+        monitor.Advance(fixture.Context);
+        Assert.Single(fixture.Context.Notifications.OfType<WarpathStarted>());
+        await live.FlushAsync();
+        fixture.StopResident();
+
+        using var reopened = ServerServices.Build(new(fixture.Db.Path), fixture.Clock, liveWorld: true, warpath: schedule);
+        var restored = reopened.GetRequiredService<IWarpathChallenges>();
+        var restoredChallenge = restored.Read(pilot)!.Challenge!;
+        Assert.Equal(
+            (earned.Id, earned.Progress, earned.StartedAt),
+            (restoredChallenge.Id, restoredChallenge.Progress, restoredChallenge.StartedAt)
+        );
+        Assert.False(restored.SelectSeason(pilot, WarpathSchedule.SeasonId)!.Joined);
+        fixture.Clock.UtcNow = DateTimeOffset.FromFileTime(schedule.End!.Value);
+        Assert.Null(restored.ReadSeason(pilot));
+        Assert.Null(restored.SelectSeason(pilot, WarpathSchedule.SeasonId));
+
+        PilotCallResult Call(string method, params object?[] args) => fixture.Call("seasonManager", method, args);
+
+        void CompleteMission()
+        {
+            var mission = fixture.Accept(fixture.Request());
+            Assert.Equal(MissionId, mission.MissionId);
+            using (var action = live.Economy.Begin(new(pilots: [pilot])))
+            {
+                action.Set<SavedMission>().Find(mission.Id)!.ObjectiveComplete = true;
+                action.Commit();
+            }
+            fixture.Missions.Act(pilot, mission.Agent.Id, MissionAction.Complete, mission.Id);
+        }
+
+        static Dictionary<string, object?> Fields(object? wire) => BlueRead.Fields(Assert.IsType<BlueInstance>(wire).State);
+    }
+
+    [Fact]
     public async Task ProgrammerReloadsOnlyHostedWarpathPresentationAndPreservesProgressAcrossCheckpoint()
     {
         string path = Path.GetTempFileName();

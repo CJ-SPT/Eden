@@ -58,7 +58,7 @@ internal sealed class InventoryTransfers(
         {
             if (destination == context.Pilot.ShipId && starbases?.OwnsId(source) == true)
             {
-                return starbases.MoveFuel(context, source, destination, request);
+                return starbases.MoveStock(context, source, destination, request);
             }
             if (
                 context.Pilot.Position is null

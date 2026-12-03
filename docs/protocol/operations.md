@@ -86,6 +86,24 @@ fleet arrivals and ship and pod loss. None of the published site definitions bel
 The recommendation resume call continues to serve the active task. Private site spawning and completion remain outside this slice.
 [EVE University AIR New Player Experience](https://wiki.eveuniversity.org/AIR_New_Player_Experience)
 
+### AIR startup and skip dependencies
+
+Build `3662168` `storylines/common/airnpeconstants.pyj` identifies server master node graph **49**, client master graph
+**716**, ten authored stages, and active, completed and skipped states **1–3**. The mounted graph data contains the
+masters and operation graph **30**. The startup category **2122** expects the wreckage and boarding introduction, a fleet
+follow and repair sequence, then the encounter at site **2064** and station handoff. `airnpe.pyj` listens for
+`OnAirNpeStateChanged(characterID, state)`. The active experience also reads graph 716's `mission_focused` blackboard value.
+The skip button invokes `skip_air_npe()` after confirmation. A hosted skip requires the same resident lifecycle to
+release the current instance, restore the pilot's location and controls, and advance the selected character's state.
+
+EVE.js 261130.2 `airNpeRuntime.js` and `airTutorialDefinition.js` corroborate the ten-step sequence, the server's graph
+launch notification, linked room and character state, and world checks on objective events. Eden's current world does not
+execute the server graph, companion orders, the staged ship and capsule loss, or the tutorial-to-station handoff. The
+mounted recommendations in **2126** have no `clientSkipConditions` tasks. The native `skip_task` trigger therefore has no
+applicable hosted task. The opt-in [keeper navigation exercise](catalog.md#keeper-private-navigation-playtest) uses its own
+QA lifecycle and provides no AIR progression.
+[EVE University AIR New Player Experience](https://wiki.eveuniversity.org/AIR_New_Player_Experience)
+
 ## Automated validation
 
 The `Test-Feature.ps1` filter matched four tests by fully qualified method name. All four passed in 30.88 seconds.

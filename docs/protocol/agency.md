@@ -578,8 +578,7 @@ EVE.js 261130.2 `seasonManagerService.js` (`9544e76a2615`) has the same method n
 `client/seasonselection` root supplies screen labels and art. Eden hosts a single season. The only mounted crate row
 for a Warpath goal, `client/crates` 1266 for the expired type 93781, has no fixed contents. The pinned
 `monolith_task_tracker/client/eventHandler.pyj` emits client interaction events, while this Warpath track consumes
-committed security mission completion. Those boundaries leave selection, seasonal loot preview, and client-driven
-challenge events outside this implementation.
+committed security mission completion. [Warpath enrollment](#warpath-enrollment) records the follow-up selection support.
 
 **Automated validation.** The exact filter
 `FullyQualifiedName=Eden.Protocol.Tests.Agents.WarpathChallengeTests.ProgrammerReloadsOnlyHostedWarpathPresentationAndPreservesProgressAcrossCheckpoint`
@@ -594,3 +593,29 @@ filter passed 19 cases (1.26-second build and 42.68-second test invocation). Cat
 
 **Optional maintainer checks.** With the host option enabled, reload a changed label as Programmer and reopen the active
 Warpath card to verify the localization.
+
+### Warpath enrollment
+
+Set `EDEN_WARPATH_REQUIRE_ENROLLMENT=1` alongside `EDEN_WARPATH_START` to let each pilot choose when to join the hosted Warpath
+track. During an active season, a pilot without a saved enrollment receives one Warpath card in the native selection list.
+Confirming the card calls `seasonManager.select_season(seasonID)` and opens the ordinary Warpath progress page. Eligible security
+mission completions count from that choice onward. Saved progress from the same scheduled track also establishes enrollment.
+The operation returns Python None and publishes `OnSeasonSelected(characterID, seasonData, characterProgress)` when enrollment
+commits. Repeating the choice preserves the pilot's current challenge and earned rewards. The offer closes at the season deadline.
+
+Build **3662168** `seasons/client/seasonservice.pyj` (`917dff725344`) uses the reply type to distinguish a selection list from
+an active season. `contentPageSeasons.pyj` (`960f7143b879`) constructs one card per returned entry and sends the chosen ID when
+confirmed. EVE.js **261130.2** `seasonManagerService.js` (`9544e76a2615`) corroborates the native arguments and notification on
+its Campaign Trail selection. Eden uses its existing Warpath security mission schedule and the same resident progress records.
+[CCP Warpath event overview](https://www.eveonline.com/news/view/capsuleer-day-xxiii-intensifies)
+
+**Automated validation.** `WarpathChallengeTests.NativeSeasonSelectionEnrollsInHostedWarpathAndPreservesEarnedProgress`
+passed in **17.25 seconds** after a **20.05-second** build. It verifies the selection screen shape, the native notification, mission
+progress before and after enrollment, replay, checkpoint recovery, and the closing boundary. The related `WarpathChallengeTests`,
+`MissionBonusTests`, `LocalizationTextTests`, and `RedemptionServiceTests` filter passed **20/20** in **37.49 seconds** after a
+**6.58-second** build. The related report is
+`artifacts/warpath-enrollment-source-p19/source/artifacts/feature-tests/results/6a0dc1b9b2994c0886f5d7bc592360e0/tests.trx`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.

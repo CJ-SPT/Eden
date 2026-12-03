@@ -21,6 +21,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Hosted inspection, scanning and cosmetics routes](#hosted-inspection-scanning-and-cosmetics-routes)
 - [Grouped login, QA presentation and tower sentries](#grouped-login-qa-presentation-and-tower-sentries)
 - [Battery control, customs recovery and host diagnostics](#battery-control-customs-recovery-and-host-diagnostics)
+- [Warpath enrollment, silo storage and dungeon playtests](#warpath-enrollment-silo-storage-and-dungeon-playtests)
 - [Legacy directory, sovereignty and account reads](#legacy-directory-sovereignty-and-account-reads)
 - [Fleet, facility and QA state reads](#fleet-facility-and-qa-state-reads)
 - [Routes backed by existing Eden operations](#routes-backed-by-existing-eden-operations)
@@ -1159,6 +1160,51 @@ Tool and solution restore took **2.38 seconds**. The final integrated build pass
 errors. The final focused filter passed **129/129** in **53.87 seconds** with no skips, covering the new routes and their
 connection admission, capacitor, planetary, corporation, capital travel, safe logoff, loot and migration dependencies.
 The report is `artifacts/machonet-eighteenth-solution/results/milestone-final.trx`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
+## Warpath enrollment, silo storage and dungeon playtests
+
+| Hosted operation | Added ordinary pairs |
+| --- | ---: |
+| [Warpath enrollment](agency.md#warpath-enrollment) | 1 |
+| [Legacy starbase silo storage](structures.md#legacy-starbase-silo-storage) | 1 |
+| [Keeper private navigation playtest](catalog.md#keeper-private-navigation-playtest) | 1 |
+
+World version **316** retains attached silo contents and the QA playtest's original ship location across checkpoints. The
+Warpath offer uses the existing season progress record. The silo capacity call operates on the native anchored inventory.
+The scoped QA dungeon call runs an Eden-authored exercise and returns its pilot to the saved location after the last checkpoint,
+reset, or timeout.
+
+The build **3662168** archive scan over `556ef38c` took **151.56 seconds** with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. It found **1,265 of 1,364 ordinary pairs (92.7%)**,
+with **94 unmatched**, **5 compatibility-only** and **30 unresolved selectors** outside the pair count. It decoded all 12,789
+modules and 171,678 code objects without failures. All 1,929 caller sites, the route registry and the unresolved CSV matched the
+previous snapshot. The final source classifications matched the scan for every pair.
+
+### Automated validation
+
+The [Warpath](agency.md#warpath-enrollment) exact case passed in **17.25 seconds** after a **20.05-second** build. The related
+filter passed **20/20** in **37.49 seconds**. The [silo](structures.md#legacy-starbase-silo-storage) exact passed in
+**34.71 seconds** after a **49.26-second** build. The related filter passed **15/15** in **23.24 seconds**.
+Both [Keeper](catalog.md#keeper-private-navigation-playtest) exact cases passed in **29.91 seconds** after a **31.96-second**
+build. They exercise native travel to the checkpoints, exclusive use, recovery after restart, role revocation, reset, expiry,
+and regular travel task accounting.
+The pinned route classifier passed 21 cases. Catalog and formatting policy each passed nine. The runtime catalog policy also
+passed, and the combined policy run took **6.62 seconds**. Formatting passed on **4,196 files** in **128.93 seconds**.
+
+Tool and solution restore took **1.16 seconds**. The integrated build passed in **35.82 seconds** with zero warnings and errors.
+The focused run passed **101/101** in **95.54 seconds** with no skips. It covers all three new routes with the affected season,
+silo, dungeon editor, pilot session, safe logoff, travel, task tracking and migration behavior. The report is
+`artifacts/machonet-nineteenth-solution/results/milestone-final.trx`.
+The final Keeper and pilot-session verification passed **13/13** in **13.48 seconds** after a **1.39-second** incremental
+build. The report is `artifacts/machonet-nineteenth-solution/results/keeper-presence-final.trx`.
 
 ### Live acceptance
 

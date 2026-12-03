@@ -48,6 +48,11 @@ renewable source. CCP activated Gallente LP distribution for Pluto in the later 
 
 The feature audit records the pinned export and the focused test runs. [Validation](../feature-audit-3662168.md#published-drone-inventory-closure)
 
+The pinned drone menu gates `entity.CmdUnanchor(droneIDs, targetID)` on group **470**. The mounted Unanchoring Drone,
+type **17565**, is unpublished in both `client/types` and `sde/types`. Its targeted Dogma effect **1129** forces structure
+unanchoring. The normal published-drone launch policy has no eligible hull for that command. EVE.js **261130.2** identifies
+the command as unavailable in `evejsWebGatewayRuntime.js`. [Pinned route inventory](../client-routes/README.md)
+
 ## Salvage targets and repair drone safety
 
 An automatic salvage drone keeps its assigned wreck while that wreck remains available and within control range. A replacement
