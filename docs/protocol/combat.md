@@ -2434,3 +2434,53 @@ lock rejection, paid native activation, observer-visible impact, full safety, an
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Fit either launcher, load a firework, and fire at a locked wingmate under full ship safety.
+
+## Integrated Drifter weapons
+
+Build **3662168** assigns these four weapon types through each NPC hull's `gfxTurretID` dogma attribute (245).
+The integrated weapon type supplies the turret graphic and combat message identity. The host's effect 10 and dogma
+attributes supply range, tracking, cycle and damage. The weapon rows have empty `dogmaEffects` and cannot activate
+as fitted capsuleer weapons.
+
+| Integrated weapon | Eden host | Graphic ID |
+| --- | --- | ---: |
+| Lux Kontos (34580) | Abyssal Drifter Foothold Battleship (47953) and Sleeper-site Drifter Response Battleship (37473) | 21058 |
+| Lux Xiphos (47446) | Abyssal Drifter Entanglement Cruiser (47958) | 22052 |
+| Lux Ballistra (88348) | Strategos Dreadnought (88154) | 28134 |
+| Lux Kopis (88349) | Kobalos Frigate (88258) | 28249 |
+
+The scanner exposes an Eden-authored encounter in Azdaja Redoubt (31000006) with one Kobalos and one Strategos.
+Pinned dungeon 13008 supplies scanner metadata. Eden places both NPCs in a single grid and advances the encounter
+on arrival under the resident owner. Defeating the frigate creates its catalog wreck and causes the dreadnought to
+withdraw. The site follows the normal replacement deadline. Nexus Point vulnerabilities, the dreadnought superweapon
+and the original Drifter Crisis progression are outside this encounter.
+
+The Kobalos profile uses the build's default 1.0 multiplier from `client/dogmaattributes` attribute 64. Both new
+hosts omit the legacy attack range and delay. Eden uses optimal plus falloff for range and allows the initial
+reaction on acquisition. The existing NPC combat, damage history and Destiny adapters carry the bound weapon
+ID through shots. The audit checks the deployed roster, native turret effect, weapon graphic and usable hull dogma.
+
+Static inspection of stock `code.ccp` (SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`) found
+`eve/client/script/environment/spaceObject/entityShip.pyj` reading `godmaType.gfxTurretID` in `LoadModel` at
+line 41 and passing the resolved turret type to `TurretSet.FitTurret` in `FitHardpoints` at line 105.
+`eve/client/script/environment/model/turretSet.pyj` resolves that item's graphic with `evetypes.GetGraphicID`
+at line 349.
+
+CCP places Strategos in the Azdaja Redoubt Nexus Point. UniWiki distinguishes the integrated Lux Kontos from
+the Drifters' superweapon. The local EVE.js 261108.1 comparison used
+`server/src/space/npc/trigDrifter/trigDrifterNpcCatalog.js` (SHA-256 prefix `CFA3803EA070A573`) for the Strategos SDE entity profile.
+[CCP Drifter campaign report](https://universe.eveonline.com/new-eden-news/drifter-battles-turn-around-as-deathless-threaten-warden-connections) ·
+[UniWiki Drifters](https://wiki.eveuniversity.org/Drifters)
+
+**Automated validation.** `HostedDriftersFireTheirPinnedLuxWeaponsAndTheEscortKillEndsTheEncounter` passed in
+8.00 seconds after a 7.74-second build. It verifies all four audit bindings, a rejected wrong binding, both newer weapons'
+damage and combat messages, the shot deadline, wreck settlement, withdrawal, and replacement after checkpoint reopen.
+The five-case `PinnedAbyssalWeaponsAggressAndDamageTheResidentPilot` filter passed in 12.17 seconds. The Kontos and
+Xiphos cases verify applied damage and both weapon IDs in the typed shots and combat messages. The affected filter
+covering integrated weapons, Agency activities, energy turrets, Abyssal rooms and Sleeper escalations passed
+90 cases in 56.38 seconds before adding the two Abyssal Lux cases.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Scan the Azdaja Redoubt encounter and inspect the two Lux weapon names in incoming combat messages.

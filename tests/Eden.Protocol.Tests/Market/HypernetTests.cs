@@ -112,6 +112,36 @@ public sealed class HypernetTests
     }
 
     [Fact]
+    public void RetiredMiningForemanLinksAreRejectedBeforeAnOfferSpendsCoresOrTakesCustody()
+    {
+        const int link = 22553;
+        TestClock clock = new();
+        using TestWorld fixture = new(clock: clock);
+        var db = ConfigureCatalog(fixture);
+        using (CatalogDbContext catalog = new(db.CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR IGNORE INTO ItemCategory(Id,Name) VALUES (7,'Module');
+                INSERT OR IGNORE INTO ItemGroup(Id,Name,CategoryId) VALUES (316,'Gang Coordinator',7);
+                INSERT OR IGNORE INTO ItemType(Id,Name,GroupId) VALUES (22553,'Retired Mining Foreman Link',316);
+                INSERT OR REPLACE INTO SourceRecord(Dataset,Key,Data) VALUES
+                    ('client/types','22553',json_object('published',1,'volume',60));
+                """
+            );
+        }
+        using LiveWorld live = new(db, clock, combatObjects: false, simulationObjects: false);
+        var (item, core) = Seed(db, link);
+        HypernetStore store = new(db, new(), clock);
+        HypernetDraft draft = new(Seller, item, link, Station, core, Station, 8, TicketIsk, false);
+        Assert.Equal("ItemTypeError", Assert.Throws<HypernetRejected>(() => store.Create(Seller, draft)).Message);
+        Assert.Empty(store.Browse(Buyer, new()));
+        var inventory = fixture.Services.GetRequiredService<IPilotInventory>().List(Seller, Station);
+        Assert.Equal(2, Assert.Single(inventory, entry => entry.Id == core).Quantity);
+        Assert.Single(inventory, entry => entry.Id == item && entry.FlagId == (int)InventoryFlag.Hangar);
+    }
+
+    [Fact]
     public async Task PrivateLinkedOfferRefundsAtExactDeadlineOnceAndReturnsOriginalItem()
     {
         TestClock clock = new();

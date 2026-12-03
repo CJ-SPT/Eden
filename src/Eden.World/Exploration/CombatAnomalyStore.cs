@@ -234,7 +234,7 @@ internal sealed partial class CombatAnomalyStore(
                     && s.Slot != DedComplexRules.EscalationSlot
                     && s.IncursionTaleId == null
                     && s.Slot != SleeperRules.GuardedSiteSlot
-                    && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.Triglavian)
+                    && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.DrifterHive)
                 )
                 .Select(s => new SiteSlotIdentity(s.Id, s.Slot))
                 .AsEnumerable()
@@ -544,7 +544,7 @@ internal sealed partial class CombatAnomalyStore(
                         .Filter<WorldCombatAnomaly>(s =>
                             s.IncursionTaleId == null
                             && s.Slot != SleeperRules.GuardedSiteSlot
-                            && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.Triglavian)
+                            && (s.Slot < (int)AgencyActivitySlot.Homefront || s.Slot > (int)AgencyActivitySlot.DrifterHive)
                         )
                         .Select(s => s.SystemId)
                         .Distinct()

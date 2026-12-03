@@ -62,11 +62,17 @@ public sealed class NpcProfileCatalog(bool cache = true)
             || effects.Contains(DogmaEffect.EntityChainLightning);
         var type = catalog.RequireItem(typeId);
         bool abyssal = type.GroupId is AbyssalEncounters.AbyssalShipGroup or AbyssalEncounters.AbyssalDroneGroup;
-        bool nativeRange = abyssal && turret && !attributes.ContainsKey(DogmaAttributeId.EntityAttackRange);
-        bool nativeReaction = abyssal && !attributes.ContainsKey(DogmaAttributeId.EntityAttackDelayMinimum);
+        bool hiveTurret = turret && NpcIntegratedWeaponCatalog.IsDrifterHiveHost(typeId);
+        bool modernTurret = abyssal || hiveTurret;
+        bool nativeRange = modernTurret && turret && !attributes.ContainsKey(DogmaAttributeId.EntityAttackRange);
+        bool nativeReaction = modernTurret && !attributes.ContainsKey(DogmaAttributeId.EntityAttackDelayMinimum);
+        double? nativeMultiplier =
+            hiveTurret && !attributes.ContainsKey(DogmaAttributeId.DamageMultiplier)
+                ? catalog.Read(CatalogData.Client.Dogmaattributes, (long)DogmaAttributeId.DamageMultiplier)?.DefaultValue
+                : null;
         bool removeMissiles = !missile && attributes.GetValueOrDefault(DogmaAttributeId.EntityMissileType) > 0;
         bool removeTurret = !turret && attributes.GetValueOrDefault(DogmaAttributeId.WeaponCycleTime) > 0;
-        if (!nativeRange && !nativeReaction && !removeMissiles && !removeTurret)
+        if (!nativeRange && !nativeReaction && nativeMultiplier is null && !removeMissiles && !removeTurret)
         {
             return attributes;
         }
@@ -91,6 +97,10 @@ public sealed class NpcProfileCatalog(bool cache = true)
         if (nativeReaction)
         {
             normalized[DogmaAttributeId.EntityAttackDelayMinimum] = 0;
+        }
+        if (nativeMultiplier is double multiplier)
+        {
+            normalized[DogmaAttributeId.DamageMultiplier] = multiplier;
         }
         return normalized.ToImmutable();
     }

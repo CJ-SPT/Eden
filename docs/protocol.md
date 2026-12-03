@@ -474,6 +474,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Combat and NPC populations
 
+- [Integrated Drifter weapons](protocol/combat.md#integrated-drifter-weapons)
 - [Native duel challenges](protocol/combat.md#native-duel-challenges)
 - [CONCORD squad reuse and pulling](protocol/combat.md#concord-squad-reuse-and-pulling)
 - [Target cancellation, assistance and encounter damage accounting](protocol/combat.md#target-cancellation-assistance-and-encounter-damage-accounting)
@@ -695,6 +696,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Published hull completion](protocol/fitting.md#published-hull-completion)
 - [Module consumer coverage](protocol/fitting.md#module-consumer-coverage)
 - [Published module eligibility](protocol/fitting.md#published-module-eligibility)
+- [Mining Foreman Link conversion](protocol/fitting.md#mining-foreman-link-conversion)
 - [Neutralizers and NPC local repair](protocol/fitting.md#neutralizers-and-npc-local-repair)
 - [Tactical ship modes](protocol/fitting.md#tactical-ship-modes)
 - [Strategic cruiser subsystems](protocol/fitting.md#strategic-cruiser-subsystems)
@@ -883,6 +885,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 ### Mining, industry and markets
 
 - [Corporation jobs, facility pricing and production inputs](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs)
+- [Retired Mining Foreman production](protocol/industry.md#retired-mining-foreman-production)
 - [Resting corporation market orders](protocol/corporation-market.md#resting-corporation-orders)
 - [Upwell order books and profile fees](protocol/upwell-markets.md#orders-and-access)
 - [Loyalty store offer coverage](protocol/loyalty-market.md)

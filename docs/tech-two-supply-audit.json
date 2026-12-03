@@ -28,8 +28,8 @@
   "currentReachableReactionFormulas": 119,
   "remainingReactionFormulas": [],
   "reachableSystems": 5228,
-  "techTwoProducts": 1188,
-  "techTwoDirectMorphite": 730,
+  "techTwoProducts": 1185,
+  "techTwoDirectMorphite": 727,
   "closedTechTwoPathsByMilestone": {
     "1": 400,
     "2": 400,
@@ -248,18 +248,6 @@
     {
       "typeId": 21088,
       "name": "Talocan Stasis Deflector"
-    },
-    {
-      "typeId": 22554,
-      "name": "Mining Foreman Link - Harvester Capacitor Efficiency I Blueprint"
-    },
-    {
-      "typeId": 22556,
-      "name": "Mining Foreman Link - Mining Laser Field Enhancement I Blueprint"
-    },
-    {
-      "typeId": 22558,
-      "name": "Mining Foreman Link - Laser Optimization I Blueprint"
     },
     {
       "typeId": 32789,
@@ -503,27 +491,6 @@
       "name": "Vangel",
       "blockers": [
         3519
-      ]
-    },
-    {
-      "typeId": 4274,
-      "name": "Mining Foreman Link - Harvester Capacitor Efficiency II",
-      "blockers": [
-        22554
-      ]
-    },
-    {
-      "typeId": 4276,
-      "name": "Mining Foreman Link - Laser Optimization II",
-      "blockers": [
-        22558
-      ]
-    },
-    {
-      "typeId": 4278,
-      "name": "Mining Foreman Link - Mining Laser Field Enhancement II",
-      "blockers": [
-        22556
       ]
     },
     {
@@ -2042,12 +2009,6 @@
     {"typeId": 4259, "name": "Core Probe Launcher II Blueprint", "paths": [{"source": "invention", "reference": 17939, "inputs": [11449, 11451, 17939, 20420, 20423, 21790], "milestone": 1}]},
     {"typeId": 4260, "name": "Expanded Probe Launcher II", "paths": [{"source": "manufacturing", "reference": 4261, "inputs": [3380, 4261, 9834, 11399, 11449, 11451, 11483, 11540, 18639], "milestone": 1}]},
     {"typeId": 4261, "name": "Expanded Probe Launcher II Blueprint", "paths": [{"source": "invention", "reference": 18640, "inputs": [11449, 11451, 18640, 20420, 20423, 21790], "milestone": 1}]},
-    {"typeId": 4274, "name": "Mining Foreman Link - Harvester Capacitor Efficiency II", "paths": [{"source": "manufacturing", "reference": 4275, "inputs": [3380, 4275, 9840, 11399, 11451, 11483, 11529, 11541, 16681, 16682, 22553], "milestone": 1}]},
-    {"typeId": 4275, "name": "Mining Foreman Link - Harvester Capacitor Efficiency II Blueprint", "paths": [{"source": "invention", "reference": 22554, "inputs": [11451, 11529, 20415, 20423, 22554, 23121], "milestone": 1}]},
-    {"typeId": 4276, "name": "Mining Foreman Link - Laser Optimization II", "paths": [{"source": "manufacturing", "reference": 4277, "inputs": [3380, 4277, 9840, 11399, 11451, 11483, 11529, 11541, 16681, 16682, 22557], "milestone": 1}]},
-    {"typeId": 4277, "name": "Mining Foreman Link - Laser Optimization II Blueprint", "paths": [{"source": "invention", "reference": 22558, "inputs": [11451, 11529, 20415, 20423, 22558, 23121], "milestone": 1}]},
-    {"typeId": 4278, "name": "Mining Foreman Link - Mining Laser Field Enhancement II", "paths": [{"source": "manufacturing", "reference": 4279, "inputs": [3380, 4279, 9840, 11399, 11451, 11483, 11529, 11541, 16681, 16682, 22555], "milestone": 1}]},
-    {"typeId": 4279, "name": "Mining Foreman Link - Mining Laser Field Enhancement II Blueprint", "paths": [{"source": "invention", "reference": 22556, "inputs": [11451, 11529, 20415, 20423, 22556, 23121], "milestone": 1}]},
     {"typeId": 4292, "name": "Siege Module II", "paths": [{"source": "manufacturing", "reference": 4293, "inputs": [3380, 4293, 9842, 11399, 11446, 11455, 11483, 11540, 20280], "milestone": 1}]},
     {"typeId": 4293, "name": "Siege Module II Blueprint", "paths": [{"source": "invention", "reference": 20281, "inputs": [11446, 11455, 20281, 20414, 20419, 21790], "milestone": 1}]},
     {"typeId": 4294, "name": "Triage Module II", "paths": [{"source": "manufacturing", "reference": 4295, "inputs": [3380, 4295, 9842, 11399, 11446, 11455, 11483, 11540, 27951], "milestone": 1}]},
@@ -2921,12 +2882,6 @@
     {"typeId": 22547, "name": "Skiff Blueprint", "paths": [{"source": "invention", "reference": 17481, "inputs": [11447, 11450, 17481, 20410, 20413, 23121], "milestone": 1}]},
     {"typeId": 22548, "name": "Mackinaw", "paths": [{"source": "manufacturing", "reference": 22549, "inputs": [3380, 3828, 11399, 11447, 11450, 11478, 11531, 11535, 11541, 11545, 11547, 11553, 11556, 17478, 22549], "milestone": 1}]},
     {"typeId": 22549, "name": "Mackinaw Blueprint", "paths": [{"source": "invention", "reference": 17479, "inputs": [11447, 11450, 17479, 20410, 20413, 23121], "milestone": 1}]},
-    {"typeId": 22553, "name": "Mining Foreman Link - Harvester Capacitor Efficiency I", "paths": [{"source": "manufacturing", "reference": 22554, "inputs": [34, 37, 38, 40, 2346, 3380, 22554], "milestone": 1}]},
-    {"typeId": 22554, "name": "Mining Foreman Link - Harvester Capacitor Efficiency I Blueprint", "paths": []},
-    {"typeId": 22555, "name": "Mining Foreman Link - Mining Laser Field Enhancement I", "paths": [{"source": "manufacturing", "reference": 22556, "inputs": [34, 37, 38, 40, 2346, 3380, 22556], "milestone": 1}]},
-    {"typeId": 22556, "name": "Mining Foreman Link - Mining Laser Field Enhancement I Blueprint", "paths": []},
-    {"typeId": 22557, "name": "Mining Foreman Link - Laser Optimization I", "paths": [{"source": "manufacturing", "reference": 22558, "inputs": [34, 37, 38, 40, 2346, 3380, 22558], "milestone": 1}]},
-    {"typeId": 22558, "name": "Mining Foreman Link - Laser Optimization I Blueprint", "paths": []},
     {"typeId": 22576, "name": "Ice Harvester Upgrade I", "paths": [{"source": "manufacturing", "reference": 22577, "inputs": [34, 36, 37, 39, 40, 3380, 22577], "milestone": 1}]},
     {"typeId": 22577, "name": "Ice Harvester Upgrade I Blueprint", "paths": [{"source": "institutional sell offer", "reference": 60000004, "inputs": [], "milestone": 1}, {"source": "catalog NPC supplier", "reference": 60000004, "inputs": [], "milestone": 6}]},
     {"typeId": 22765, "name": "Heavy Shield Maintenance Bot I", "paths": [{"source": "manufacturing", "reference": 22766, "inputs": [34, 35, 36, 37, 38, 3380, 22766], "milestone": 1}]},

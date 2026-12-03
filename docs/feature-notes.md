@@ -845,10 +845,10 @@ target's ship and combat state intact. [Festival and Display Launchers](protocol
 
 The [ship content inventory](ship-content-coverage.json) records the generated snapshot of hull assembly and fitting
 admission, capsule recovery and operational role checks for build 3662168. All 426 published ship types pass those checks.
-All 3,974 published modules with playable definitions pass the module checks. The full published module inventory also
-includes six retired Mining Foreman Links and four Lux NPC weapon records that lack playable definitions.
+All 3,984 published module types pass the checks for their role. That includes 3,974 capsuleer-fitted modules, six retired
+Mining Foreman Links that convert to same-tier bursts in saved worlds, and four Lux weapons fired by their Drifter hosts.
 [Published module eligibility](protocol/fitting.md#published-module-eligibility) ·
-[Module validation](feature-audit-3662168.md#modules-marked-complete-update-december-2-2026)
+[Module validation](feature-audit-3662168.md#published-module-inventory-closure)
 
 Obtainable production chains are tracked separately. The [Tech I inventory](tech-one-hulls.json) records the earlier
 expansion cohorts. [Published hull completion](protocol/fitting.md#published-hull-completion)

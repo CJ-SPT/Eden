@@ -36,7 +36,7 @@ Subsequent updates revise the scores for
 [Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026),
 [Upwell structures](#upwell-structures-update-december-2-2026),
 [published ships](#ships-marked-complete-update-december-2-2026), and
-[published modules](#modules-marked-complete-update-december-2-2026). The other measured inventories and scores refer to
+[published modules](#published-module-inventory-closure). The other measured inventories and scores refer to
 the original audit revision.
 
 ## Pilot, ship, and combat
@@ -99,20 +99,20 @@ the original audit revision.
 | --- | ---: | ---: |
 | Ships admitted by assembly or capsule recovery | 426 / 426 | **100%** |
 | Ships marked complete | 426 / 426 | **100%** |
-| Modules marked complete | 3,974 / 3,984 | **99.75%** |
+| Modules marked complete | 3,984 / 3,984 | **100%** |
 | Playable published modules marked complete | 3,974 / 3,974 | **100%** |
 | Charges marked complete | 958 / 1,017 | **94.2%** |
 | Drones marked complete | 142 / 154 | **92.2%** |
 | Mission definitions admitted | 996 / 2,892 | **34.4%** |
-| Published manufacturing definitions admitted | 4,049 / 4,078 | **99.3%** |
-| T2 products reachable in the milestone 5 supply model | 1,011 / 1,188 | **85.1%** |
+| Published manufacturing definitions admitted | 4,043 / 4,078 | **99.1%** |
+| T2 products reachable in the current supply model | 1,100 / 1,185 | **92.8%** |
 | MachoNet pairs with ordinary handler candidates | 912 / 1,364 | **66.9%** |
 | Statically referenced gateway request types with candidates | 73 / 234 | **31.2%** |
 | All packaged gateway request types with candidates | 77 / 295 | **26.1%** |
 
 The December 2 ship export covers 424 hulls through assembly and both capsule profiles through their native recovery lifecycle.
 The original November 30 export admitted 415 and marked 252 complete. Production admission counts recipe definitions.
-The T2 supply graph measures reachability under its modeled inputs.
+The current T2 supply graph excludes the three retired Tech II Mining Foreman Links and measures reachability under its modeled inputs.
 [Ship coverage export](ship-content-coverage.json) · [Production definitions](production-catalog.json) ·
 [T2 supply model](tech-two-supply-audit.json)
 
@@ -1251,12 +1251,10 @@ Not performed; agent client testing is disabled.
 
 ## Modules marked complete update, December 2, 2026
 
-The current exporter marks **3,974 of 3,984** published module entries complete. It marks **all 3,974 playable
-definitions complete**, up from 3,816 complete entries in the previous export. The original November 30 audit recorded
-3,733 complete entries. Ten entries remain in the published denominator. Six retired Mining Foreman Links have no active
-effect and their gameplay is available through Mining Foreman Bursts. Four Lux NPC weapon records lack fitting and firing
-effects. [Published module eligibility](protocol/fitting.md#published-module-eligibility) ·
-[Generated inventory](ship-content-coverage.json) · [CCP Mining Foreman Revolution](https://www.eveonline.com/fr/news/view/mining-foreman-revolution)
+This milestone marked **3,974 of 3,984** published module entries complete, covering all 3,974 modules with direct
+capsuleer fitting. The previous export recorded 3,816 complete entries and the original November 30 audit recorded
+3,733. The [inventory closure](#published-module-inventory-closure) records the later verification of the six retired
+Mining Foreman Links and four integrated Lux weapons from the same published inventory.
 
 Newly verified operation includes paid NPC neutralization and repair suppression, paid scanner and mining rig modifiers,
 both survey launchers, all six Entosis Links, fighter equipment and capital tractors. Eden now operates all five Emergency
@@ -1312,3 +1310,51 @@ Not performed; agent client testing is disabled.
 
 - Activate an Emergency Hull Energizer and verify the immediate burnout indicator and the paid structure resistance cycle.
 - Reclone into a fleet supercarrier and verify the fleet entry, replacement capsule animation and temporary protection.
+
+## Published module inventory closure
+
+All **3,984 of 3,984** published build 3662168 module entries now pass their operational checks. The inventory contains
+**3,974** capsuleer-fitted modules, **six** retired Mining Foreman Links with supported save conversion, and **four**
+integrated NPC weapons that fire from their pinned Drifter hosts. [Generated inventory](ship-content-coverage.json) ·
+[Published module eligibility](protocol/fitting.md#published-module-eligibility)
+
+- **Mining Foreman Links.** Saved Tech I and Tech II assets, blueprints and active jobs convert to the corresponding tier of
+  Mining Foreman Burst. The startup transaction settles affected open listings before converting custody and preserves paid
+  claims and pending account rewards. Normal production and new listings use the successor types.
+  [Conversion and settlement](protocol/fitting.md#mining-foreman-link-conversion) ·
+  [Production admission](protocol/industry.md#retired-mining-foreman-production)
+- **Lux weapons.** NPC targeting and damage use the pinned host profiles and report the integrated weapon type. Kontos
+  and Xiphos fire from existing Abyssal Drifter hosts. Ballistra and Kopis fire from the Strategos Dreadnought and Kobalos
+  Frigate in Eden's Azdaja Redoubt encounter. Destroying the escort ends the encounter and the dreadnought withdraws.
+  [Pinned weapon bindings and encounter scope](protocol/combat.md#integrated-drifter-weapons)
+
+### Automated validation
+
+The final solution built in **24.01 seconds** with zero warnings and errors. Pinned exports took **6.10** and **5.83 seconds**
+and matched byte for byte.
+A read-only SQL query matched the exact **3,984** published module IDs to the export. Each has a passing operational check.
+Only the ten entries above changed among the **6,079** published records. The Windows export SHA-256 is
+`516EEA3161EE52B8D7C4EEE7D8C3CB0EE8BC76E72C1BFC11FB1000875AAF904D`. The Git blob SHA-256 with LF line endings is
+`5E8AA2382C8192CE617315E2CC991459687E6842BE5A287CDE51D56A62FF5859`.
+
+| Area | Results | Combined selectors using `FullyQualifiedName~` |
+| --- | --- | --- |
+| Coverage, firing, sites and production | **185 passed** in **93.76 s** | `ShipContentCoverageTests`, `EnergyTierTests`, `NpcIntegratedWeaponTests`, `NpcCatalogSharingTests`, `NpcCombatTests`, `AgencyTests`, `AbyssalRoomContentTests`, `CombatAnomalyFrameTests`, `SleeperEscalationTests`, `CommandBurstTests`, `ProductionCatalogTests` |
+| Saved worlds and escrow | **118 passed** in **58 s** | `RetiredMiningForemanLinkMigrationTests`, `WorldMigrationTests`, `HypernetTests`, `ContractTests` |
+
+Three exact cases covering migration and normal redemption retry and reversal passed in **7 seconds**. The wider migration
+and redemption selection passed **32 of 33** cases. The `ShipSkin` case in
+`SpecialActivationRewardsCannotBeIssuedAsOrdinaryInventory` failed with the same result on preserved baseline `7c5dc17b`.
+
+Both Python policy suites passed nine cases each in **2.74 seconds** combined. The generated production and Tech II supply
+inventories reproduced. `tools/Format.ps1 -Check` passed in a separate checkout in **61.96 seconds**. Documentation anchors
+and Git whitespace checks passed. The full .NET suite and sustained load tests were outside this validation.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+- Open a pre-282 save containing a fitted Mining Foreman Link and check the successor module in the same slot.
+- Scan the Azdaja Redoubt encounter and check Ballistra and Kopis in incoming damage messages.

@@ -20,7 +20,7 @@ namespace Eden.Protocol.Tests.Persistence;
 public sealed class ShipContentCoverageTests
 {
     [Fact]
-    public void PublishedInventoryRetainsUnknownExternalDeferredAndNonfunctionalEntries()
+    public void PublishedInventoryRetainsUnknownExternalAndDeferredEntriesAndRequiresAnNpcHost()
     {
         using CatalogFixture fixture = new();
         fixture.Add(900001, 900101, InventoryCategory.Module);
@@ -44,7 +44,10 @@ public sealed class ShipContentCoverageTests
         Assert.Contains(Entry(900006).Checks, check => check.Milestone == ShipContentMilestone.TechThree && !check.Implemented);
         Assert.Contains(Entry(900007).Checks, check => check.Operation == ContentOperation.Assembly && !check.Implemented);
         Assert.Equal(ContentSupportState.DeferredSpecial, Entry(900008).State);
-        Assert.Equal(ContentSupportState.Nonfunctional, Entry(34580).State);
+        var integratedWeapon = Entry(34580);
+        Assert.False(integratedWeapon.Admitted);
+        Assert.Equal(ContentSupportState.EvidenceBlocked, integratedWeapon.State);
+        Assert.Contains(integratedWeapon.Issues, issue => issue.Reason.Contains("verified NPC firing host", StringComparison.Ordinal));
         Assert.All(
             report.Entries,
             entry =>
@@ -70,6 +73,37 @@ public sealed class ShipContentCoverageTests
         Assert.True(probe.Admitted);
         Assert.Equal(ContentSupportState.Complete, probe.State);
         Assert.Contains(probe.Checks, check => check.Operation == ContentOperation.ChargeLoading && check.Implemented);
+    }
+
+    [Theory]
+    [InlineData(4274, 2, 43551)]
+    [InlineData(4276, 2, 43551)]
+    [InlineData(4278, 2, 43551)]
+    [InlineData(22553, 1, 42528)]
+    [InlineData(22555, 1, 42528)]
+    [InlineData(22557, 1, 42528)]
+    public void RetiredMiningForemanLinkCoverageRequiresTheWorkingSameTierReplacement(int type, int tier, int replacement)
+    {
+        const int retiredGroup = 316;
+        using CatalogFixture fixture = new();
+        fixture.Add(type, retiredGroup, InventoryCategory.Module, tech: tier);
+        using (CatalogDbContext catalog = new(fixture.Path))
+        {
+            var unresolved = Assert.Single(ShipContentAudit.Read(catalog).Entries, entry => entry.TypeId == type);
+            Assert.False(unresolved.Admitted);
+            Assert.Equal(ContentSupportState.Planned, unresolved.State);
+        }
+
+        PassiveCatalogFixture.LoadCommandBursts(fixture.Path);
+        using CatalogDbContext loaded = new(fixture.Path);
+        var entries = ShipContentAudit.Read(loaded).Entries;
+        var converted = Assert.Single(entries, entry => entry.TypeId == type);
+        Assert.False(converted.Admitted);
+        Assert.Equal(ContentSupportState.Complete, converted.State);
+        var check = Assert.Single(converted.Checks);
+        Assert.Equal(ContentOperation.Operation, check.Operation);
+        Assert.Contains(replacement.ToString(), check.Evidence, StringComparison.Ordinal);
+        Assert.True(Assert.Single(entries, entry => entry.TypeId == replacement).Admitted);
     }
 
     [Fact]

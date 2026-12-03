@@ -889,4 +889,22 @@ internal sealed partial class PilotMarketStore
         world.SaveChanges();
         return orders.Length;
     }
+
+    internal static void CancelRetiredOrders(WorldAction world, CatalogDbContext catalog, int[] typeIds, long now)
+    {
+        foreach (
+            var order in world
+                .Filter<SavedPersonalOrder>(o => o.Status == PersonalOrderStatus.Open && typeIds.Contains(o.TypeId))
+                .OrderBy(o => o.Id)
+                .ToArray()
+        )
+        {
+            Close(world, catalog, order, PersonalOrderStatus.Cancelled, now, notifyInventory: false);
+        }
+        foreach (var order in world.Filter<NpcMarketOrder>(o => typeIds.Contains(o.TypeId) && o.Remaining > 0).ToArray())
+        {
+            order.Remaining = 0;
+            order.Issued = 0;
+        }
+    }
 }

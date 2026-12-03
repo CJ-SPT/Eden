@@ -1,6 +1,7 @@
 using System.Collections.Frozen;
 using System.Collections.Immutable;
 using Eden.Data.Catalog;
+using Eden.Gameplay.Fleets;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.World.Catalog;
@@ -59,6 +60,8 @@ internal static class ManufacturingCatalog
                 blueprint.BlueprintTypeID is not > 0 or > int.MaxValue
                 || recipe?.Products is not [var product]
                 || product.TypeID is not > 0 or > int.MaxValue
+                || RetiredMiningForemanLinks.IsRetired((int)blueprint.BlueprintTypeID.Value)
+                || RetiredMiningForemanLinks.IsRetired((int)product.TypeID.Value)
                 || product.Quantity is not > 0 or > int.MaxValue
                 || recipe.Time is not > 0
                 || (

@@ -6,6 +6,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
 using Eden.World.Catalog;
+using Eden.World.Combat.Npcs;
 
 namespace Eden.World.Exploration;
 
@@ -15,6 +16,7 @@ internal enum AgencyActivitySlot
     PirateRaid,
     PirateIceHeist,
     Triglavian,
+    DrifterHive,
 }
 
 internal sealed record AgencyActivityProfile(
@@ -38,6 +40,8 @@ internal sealed record AgencyActivityCatalog(
     internal const int AngelIceHeist = 10496;
     internal const int GuristasIceHeist = 10497;
     internal const int DroneSwarm = 9007;
+    internal const int DrifterHive = 13008;
+    internal const int AzdajaRedoubt = 31000006;
 
     private const int GuristasHauler = 13717;
     private const int GistiiAmbusher = 16874;
@@ -50,6 +54,8 @@ internal sealed record AgencyActivityCatalog(
 
     // Dungeon archetypes in build 3662168.
     private const int TriglavianArchetype = 65;
+    private const int DrifterHiveArchetype = 24;
+    private const int VigilantTyrannos = 1000274;
     private const int HomefrontArchetype = 70;
     private const int IceHeistArchetype = 74;
     private const int OpenOutpostArchetype = 78;
@@ -117,6 +123,14 @@ internal sealed record AgencyActivityCatalog(
             1000001,
             [(3, SplinterAlvi), (2, SilverfishAlvi)]
         ),
+        new(
+            DrifterHive,
+            AgencyActivitySlot.DrifterHive,
+            DrifterHiveArchetype,
+            NpcPirateFaction.Drifters,
+            VigilantTyrannos,
+            [(1, NpcIntegratedWeaponCatalog.KobalosFrigate), (1, NpcIntegratedWeaponCatalog.StrategosDreadnought)]
+        ),
     ];
 
     private static readonly (int SystemId, int DungeonId)[] s_seeds =
@@ -131,13 +145,14 @@ internal sealed record AgencyActivityCatalog(
         (30004979, GuristasIceHeist), // Heydieles
         (30001445, DroneSwarm), // Nalvula
         (30002702, DroneSwarm), // Archee
+        (AzdajaRedoubt, DrifterHive),
     ];
 
     private static readonly CatalogDefinition<AgencyActivityCatalog> s_catalog = new("agency-activities", Load);
 
     internal static AgencyActivityCatalog Read(CatalogDbContext catalog) => catalog.GlobalDefinition(s_catalog);
 
-    internal static bool Manages(int slot) => slot is >= (int)AgencyActivitySlot.Homefront and <= (int)AgencyActivitySlot.Triglavian;
+    internal static bool Manages(int slot) => slot is >= (int)AgencyActivitySlot.Homefront and <= (int)AgencyActivitySlot.DrifterHive;
 
     private static AgencyActivityCatalog Load(CatalogDbContext catalog, int unused)
     {
@@ -149,6 +164,13 @@ internal sealed record AgencyActivityCatalog(
                 dungeon is not { DungeonNameID: > 0, FactionID: > 0, EntryTypeID: CombatAnomalyRules.AnomalyTypeId }
                 || dungeon.ArchetypeID != design.Archetype
                 || design.Groups.Any(group => !HasDefender(catalog, group.TypeId))
+                || (
+                    design.Slot == AgencyActivitySlot.DrifterHive
+                    && (
+                        dungeon.FactionID != (int)NpcPirateFaction.Drifters
+                        || design.Groups.Any(group => !NpcIntegratedWeaponCatalog.HasHiveWeapon(catalog, group.TypeId))
+                    )
+                )
                 || (design.IceType != 0 && catalog.FittingType(design.IceType)?.GroupId != MiningDefinitions.IceGroup)
             )
             {
