@@ -2,6 +2,7 @@ using System.Diagnostics;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Fittings;
 using Eden.Data.World.Repair;
+using Eden.Data.World.Skills;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Flight;
@@ -96,6 +97,60 @@ public sealed class CapsuleerDefensePerformanceTests(ITestOutputHelper output)
         Assert.Equal(0, metrics.Commands);
         Assert.Equal(0, metrics.Connections);
         Assert.Equal(0, metrics.FittingCalculations);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ResidentFitChangeKeepsPendingCapsuleerRepairInCheckpoint(bool readBeforeCheckpoint)
+    {
+        const int smallArmorRepairer = ArmorRepairDefinitions.SmallTechOne;
+        using var f = CapsuleerDefenseModuleTests.Prepare(smallArmorRepairer, DogmaEffect.ArmorRepair);
+        long moduleId = f.Fit(smallArmorRepairer);
+        CapsuleerDefenseModuleTests.Space(f, DogmaEffect.ArmorRepair);
+        int system;
+        CapsuleerDefenseEquipment module;
+        using (WorldDbContext world = new(f.Db.Path))
+        using (CatalogDbContext catalog = new(f.CatalogPath))
+        {
+            system = world.Positions.Find(f.ShipId)!.SystemId!.Value;
+            module = CapsuleerDefenseProfile.Read(world, catalog, f.PilotId).Modules.Single(value => value.Item.Id == moduleId);
+        }
+
+        CapsuleerModuleCycle paid;
+        using (var live = new LiveWorld(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            var runtime = live.CombatForSystem(system)!;
+            string revision;
+            using (var action = live.Economy.Begin(new(pilots: [f.PilotId])))
+            {
+                // This paid cycle is newer than the combat imported when the action began.
+                revision = live.Economy.FitRevision(f.PilotId, f.Clock.Now);
+                paid = Assert.IsType<CapsuleerModuleCycle>(runtime.DefenseRepair(f.PilotId, module, f.Clock.Now));
+                const int type = ArmorRepairDefinitions.RepairSystemsSkill;
+                var skill =
+                    action.Set<PilotSkill>().Find(f.PilotId, type)
+                    ?? action.Add(new PilotSkill { PilotId = f.PilotId, TypeId = type }).Entity;
+                skill.Points++;
+                action.Commit();
+            }
+            Assert.NotEqual(revision, live.Economy.FitRevision(f.PilotId, f.Clock.Now));
+
+            if (readBeforeCheckpoint)
+            {
+                using var metrics = SessionPerformance.Begin("combat fit refresh", output.WriteLine, force: true)!;
+                Assert.NotNull(runtime.Health(f.PilotId, f.Clock.Now));
+                Assert.Equal(1, metrics.FittingCalculations);
+                Assert.Equal(paid.ReadyAt, Assert.Single(runtime.CurrentShip(f.PilotId).Repairs).CompletesAt);
+            }
+            await live.FlushAsync();
+        }
+
+        using WorldDbContext saved = new(f.Db.Path);
+        var repair = saved.Set<PendingLocalRepair>().Single(value => value.ModuleId == moduleId);
+        Assert.Equal(paid.StartedAt, repair.StartedAt);
+        Assert.Equal(paid.ReadyAt, repair.CompletesAt);
+        Assert.Equal(paid.ReadyAt, saved.Set<ModuleCooldown>().Find(moduleId)!.ReadyAt);
     }
 
     [Fact]

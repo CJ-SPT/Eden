@@ -33,14 +33,12 @@ internal sealed partial class LiveCombatRuntime
         {
             return;
         }
-        PublishResident(CaptureOwnCheckpoint(new(systems: systems)));
         var pilots = _ships.Values.Where(s => systems.Contains(s.SystemId)).Select(s => s.PilotId).ToHashSet();
+        PublishResident(CaptureOwnCheckpoint(new(systems: systems)));
         var ships = _shipPilots.Where(p => pilots.Contains(p.Value)).Select(p => p.Key).ToHashSet();
         foreach (long pilot in pilots)
         {
-            _ships.Remove(pilot);
-            _savedShips.Remove(pilot);
-            _staleShips.Remove(pilot);
+            EvictShip(pilot);
             _acquisitionShips.Remove(pilot);
             _dronePilots.Remove(pilot);
             _dronePilotSystems.Remove(pilot);

@@ -26,9 +26,7 @@ internal sealed partial class LiveCombatRuntime
             if (!belongs && !_dirtyShips.Contains(pilot))
             {
                 // The next visit must load damage and fittings from the current world.
-                _ships.Remove(pilot);
-                _savedShips.Remove(pilot);
-                _staleShips.Remove(pilot);
+                EvictShip(pilot);
             }
             else
             {
@@ -68,9 +66,7 @@ internal sealed partial class LiveCombatRuntime
         _dirtyPositions.Remove(id);
         if (_shipPilots.Remove(id, out long pilot) && _ships.GetValueOrDefault(pilot)?.ShipId == id)
         {
-            _ships.Remove(pilot);
-            _savedShips.Remove(pilot);
-            _staleShips.Remove(pilot);
+            EvictShip(pilot);
             _dirtyShips.Remove(pilot);
             _acquisitionShips.Clear();
             _acquisitions.Clear();

@@ -43,6 +43,7 @@ internal sealed partial class LiveCombatRuntime(
     private readonly ResidentSet<long> _dirtyShips = [];
     private readonly ResidentSet<long> _dirtyNpcs = [];
     private readonly ResidentSet<long> _staleShips = [];
+    private readonly ResidentSet<long> _staleShipFits = [];
     private readonly ResidentSet<long> _staleNpcs = [];
     private readonly ResidentMap<long, long> _itemPilots = [];
     private readonly ResidentMap<long, long> _shipPilots = [];
@@ -415,7 +416,7 @@ internal sealed partial class LiveCombatRuntime(
     // changes at exact clock precision; a paid repair invalidates at its saved deadline.
     internal long HealthValidUntil(long pilotId, long now)
     {
-        if (!_ships.TryGetValue(pilotId, out var ship) || _staleShips.Contains(pilotId))
+        if (!_ships.TryGetValue(pilotId, out var ship) || _staleShips.Contains(pilotId) || _staleShipFits.Contains(pilotId))
         {
             return now;
         }
@@ -464,6 +465,12 @@ internal sealed partial class LiveCombatRuntime(
         {
             ship = Loading(() => LoadShip(pilotId, now));
         }
+        else if (_staleShipFits.Contains(pilotId))
+        {
+            // The resident read imports this pilot's pending combat before rebuilding the fitted graph.
+            refresh = !owner.Economy.HasActiveAction;
+            ship = refresh ? Loading(() => LoadShip(pilotId, now)) : cached;
+        }
         else if (_staleShips.Contains(pilotId))
         {
             ship = Loading(() => ReloadShip(cached, now));
@@ -482,6 +489,7 @@ internal sealed partial class LiveCombatRuntime(
         {
             _savedShips[pilotId] = ship;
             _staleShips.Remove(pilotId);
+            _staleShipFits.Remove(pilotId);
         }
         double multiplier = positioned.Position is null
             ? 1
@@ -698,9 +706,7 @@ internal sealed partial class LiveCombatRuntime(
     {
         foreach (var change in checkpoint.Ships)
         {
-            long id = change.After.PilotId;
-            _savedShips[id] = change.After;
-            _dirtyShips.Remove(id);
+            AcceptShipProjection(change.After);
         }
         foreach (var change in checkpoint.Npcs)
         {
@@ -774,8 +780,7 @@ internal sealed partial class LiveCombatRuntime(
                     Clear();
                     break;
                 case "WorldFitRevision":
-                    _ships.Remove(change.Id);
-                    _savedShips.Remove(change.Id);
+                    InvalidateShipFit(change.Id);
                     break;
                 case "AbyssalEnvironment":
                     if (owner.Economy.Peek<Eden.Data.World.Exploration.SavedAbyssalRun>(change.Id) is { } run)
@@ -846,20 +851,15 @@ internal sealed partial class LiveCombatRuntime(
                 case "WorldItem":
                     // INSERT OR REPLACE can omit SQLite's old-row delete callback.
                     // Invalidate the previous mapped owner's profile on the new row too.
-                    if (_itemPilots.TryGetValue(change.Id, out long previousPilot))
+                    if (!change.Resident && _itemPilots.TryGetValue(change.Id, out long previousPilot))
                     {
-                        if (!change.Resident)
-                        {
-                            _ships.Remove(previousPilot);
-                            _savedShips.Remove(previousPilot);
-                        }
+                        InvalidateShipFit(previousPilot);
                     }
                     break;
                 case "WorldWeaponLink":
                     if (_itemPilots.TryGetValue(change.Id, out long groupedPilot))
                     {
-                        _ships.Remove(groupedPilot);
-                        _savedShips.Remove(groupedPilot);
+                        InvalidateShipFit(groupedPilot);
                     }
                     break;
                 case "WorldNpcEncounter":
@@ -979,6 +979,39 @@ internal sealed partial class LiveCombatRuntime(
         }
     }
 
+    private void InvalidateShipFit(long pilot)
+    {
+        if (_dirtyShips.Contains(pilot))
+        {
+            // Checkpoint and participant imports need both snapshots until the delta commits.
+            _staleShipFits.Add(pilot);
+            return;
+        }
+        EvictShip(pilot);
+    }
+
+    private void EvictShip(long pilot)
+    {
+        _ships.Remove(pilot);
+        _savedShips.Remove(pilot);
+        _staleShips.Remove(pilot);
+        _staleShipFits.Remove(pilot);
+    }
+
+    private void AcceptShipProjection(LiveCombatShip ship)
+    {
+        long pilot = ship.PilotId;
+        _dirtyShips.Remove(pilot);
+        if (_staleShipFits.Contains(pilot))
+        {
+            EvictShip(pilot);
+        }
+        else
+        {
+            _savedShips[pilot] = ship;
+        }
+    }
+
     internal void Clear(bool retainPositions = false)
     {
         if (systemId is null && owner.CurrentSystem is null)
@@ -1028,6 +1061,7 @@ internal sealed partial class LiveCombatRuntime(
         _npcs.Clear();
         _savedNpcs.Clear();
         _staleShips.Clear();
+        _staleShipFits.Clear();
         _staleNpcs.Clear();
         _itemPilots.Clear();
         _shipPilots.Clear();

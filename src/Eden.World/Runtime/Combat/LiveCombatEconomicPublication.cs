@@ -11,8 +11,7 @@ internal sealed partial class LiveCombatRuntime
             long pilot = change.After.PilotId;
             if (_ships.GetValueOrDefault(pilot) == change.After)
             {
-                _savedShips[pilot] = change.After;
-                _dirtyShips.Remove(pilot);
+                AcceptShipProjection(change.After);
             }
         }
         foreach (var change in checkpoint.Npcs)
