@@ -120,6 +120,7 @@ internal static class ConfigurationDisplay
         ["capsuleers.globalProvisioning"] = "Legacy global provisioning preference",
         ["progression.grantStartingSkills"] = "Starting skills for new pilots",
         ["simulation.checkpointSeconds"] = "Checkpoint interval (seconds)",
+        ["simulation.diskBackedWorld"] = "Disk-backed world",
         ["simulation.marketPollMilliseconds"] = "Market polling (milliseconds)",
         ["simulation.resourceCheckSeconds"] = "Resource checks (seconds)",
         ["navigation.autopilotGateLandingMeters"] = "Autopilot gate landing distance (metres)",
@@ -234,6 +235,10 @@ internal static class ConfigurationDisplay
     {
         Dictionary<string, string> values = [];
         Add(JsonSerializer.SerializeToElement(settings, JsonSerializerOptions.Web), "");
+        if (settings.Simulation.DiskBackedWorld is null)
+        {
+            values["simulation.diskBackedWorld"] = "Use server default";
+        }
         values["capsuleers.activePilotCap"] = settings.Capsuleers.ActivePilotCap == 0 ? "Unlimited" : values["capsuleers.activePilotCap"];
         values["capsuleers.defaultRegionAccess"] = CapsuleerPopulationRules.Describe(settings.Capsuleers.DefaultRegionAccess);
         values["capsuleers.regionAccess"] = DescribeAccess(settings.Capsuleers.RegionAccess);

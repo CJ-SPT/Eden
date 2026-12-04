@@ -124,11 +124,11 @@ revision, retry, shutdown and checkpoint guarantees.
 
 Normal server startup loads the saved world into an authoritative SQLite image in RAM. Existing gameplay transactions, constraints and revision triggers operate on that image. A background worker captures committed state every 15 seconds and writes a complete checkpoint after releasing the world owner. Graceful shutdown flushes remaining changes. Credentials, remembered authentication sessions, refresh rotation and revocation request a durable checkpoint before returning. Short-lived launch tickets are bound to the current host and use normal checkpoints without delaying login; restored tickets cannot authenticate after a restart.
 
-Set `"DiskBackedWorld": true` in `server.json` to keep the live SQLite image and checkpoint captures in scratch files
-beside `world.sqlite`. The live scratch file needs free space roughly equal to the saved world, alongside the space
-required for checkpoint capture. On restart Eden rebuilds the live image from the durable checkpoint. When the setting
-is omitted, Eden uses the existing `EDEN_LIVE_SQLITE_FILE` and `EDEN_CHECKPOINT_CAPTURE_FILE` environment switches.
-An explicit `false` selects in-memory backing for both.
+Enable **Disk-backed world** under **Settings → Advanced → Server maintenance** to keep the live SQLite image and
+checkpoint captures in scratch files beside `world.sqlite`. The live scratch file needs free space roughly equal to the
+saved world, alongside the space required for checkpoint capture. On restart Eden rebuilds the live image from the
+durable checkpoint. The active world revision selects the backing. **Use server default** falls back to `DiskBackedWorld`
+in `server.json`, then the `EDEN_LIVE_SQLITE_FILE` and `EDEN_CHECKPOINT_CAPTURE_FILE` environment switches.
 [Disk backing for the live SQLite image](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
 
 Live systems have stable, independent ownership leases. Resident work enters its system directly; SQLite operations

@@ -52,9 +52,9 @@ The November 27 frozen Standard-market replay maintained 6,000 scheduled capsule
 4.92 GiB of process working set. Its last full collection reported 2.89 GiB of surviving managed memory. The run
 already used file-backed checkpoint capture. The 800 MiB saved world was also copied into live SQLite native memory.
 
-`"DiskBackedWorld": true` in `server.json` puts the live SQLite image and checkpoint captures in private scratch files
-beside the saved world. If the setting is omitted, `EDEN_LIVE_SQLITE_FILE=1` and `EDEN_CHECKPOINT_CAPTURE_FILE=1`
-continue to enable their respective modes. The shared SQLite page cache targets 32 MiB with memory mapping disabled.
+The active world revision can enable **Disk-backed world** to put the live SQLite image and checkpoint captures in private
+scratch files beside the saved world. **Use server default** follows `DiskBackedWorld` in `server.json`, then the legacy
+environment switches. The shared SQLite page cache targets 32 MiB with memory mapping disabled.
 Resident gameplay continues through the same owners, and compatibility SQL uses the same transactions and rollback
 journal. Eden skips scratch-file syncs because the durable checkpoint provides restart recovery. Shutdown closes and
 removes the scratch image. Startup reclaims abandoned images under the existing world ownership lease before rebuilding
@@ -100,6 +100,21 @@ in 7.35 s with both legacy environment switches enabled. It loads `server.json` 
 and checkpoint capture with explicit `true`, explicit `false`, and an omitted setting. The combined
 `ServerServicesTests`, `ServerDataPathsTests` and `IncrementalCheckpointTests` selection passed 20 cases in 8.29 s.
 The solution built with zero warnings or errors, and both Python policy suites passed all 18 checks.
+
+The administration follow-up passed four cases in 9.69 s. `SettingsSaveUpdatesStatusAndKeepsControlsInteractiveAcrossRepeatedSaves`
+exercised the three choices through Blazor events and saved them as pending revisions. `ActivatedWorldBackingOverridesServerConfigAfterRestart`
+verified that the active choice controls both scratch paths after restart, even with the opposite server config value.
+The focused selection passed 72 cases in 18.24 s. The solution built with zero warnings or errors and both Python
+policy suites passed all 18 checks. Changed C# files passed formatting and the line-width check.
+
+```text
+FullyQualifiedName~WorldSettingsPageTests
+|FullyQualifiedName~AdministrationComponentTests
+|FullyQualifiedName~WorldConfigurationTests
+|FullyQualifiedName~ServerServicesTests
+|FullyQualifiedName~IncrementalCheckpointTests
+|FullyQualifiedName=Eden.Protocol.Tests.Administration.AdministrationTests.SettingsSaveUpdatesStatusAndKeepsControlsInteractiveAcrossRepeatedSaves
+```
 
 ### Live acceptance
 

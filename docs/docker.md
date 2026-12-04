@@ -25,8 +25,8 @@ docker compose logs -f eden
 
 Once Eden logs that its listeners are ready, use `https://eden.example.com:26002` in the launcher with the host name from your certificate. For a private CA, configure launcher trust using the [remote hosting guide](launcher.md#remote-hosting). Set `EDEN_REVISION` to the Git commit SHA before building to include it in the startup banner.
 
-Set `"DiskBackedWorld": true` in `deploy/server.json` and restart Eden to use file-backed SQLite and checkpoint captures on the mounted data volume.
-[Disk backing for the live SQLite image](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
+Enable **Disk-backed world** in the admin settings to use file-backed SQLite and checkpoint captures on the mounted data
+volume. Use `"DiskBackedWorld": true` in `deploy/server.json` to set the server default. [Disk-backed world settings](world-configuration.md#disk-backed-world)
 
 To offer CA downloads, place the public CA certificate at `deploy/ca.cer` and add `"CertificateAuthorityPath": "/config/ca.cer"`
 to `deploy/server.json`. After restarting Eden, use `docker compose logs eden` to get the CA fingerprint to share with players.

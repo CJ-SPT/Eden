@@ -55,8 +55,8 @@ Pass `--config C:\Eden\server.json` to the server, optionally alongside `--world
 }
 ```
 
-Set `"DiskBackedWorld": true` and restart Eden to reduce server RAM by keeping the live SQLite image and checkpoint captures on disk.
-[Disk backing for the live SQLite image](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
+Set `"DiskBackedWorld": true` and restart Eden to make file-backed SQLite and checkpoint captures the server default.
+[Disk-backed world settings](world-configuration.md#disk-backed-world)
 
 Supply a PFX password through `EDEN_CERTIFICATE_PASSWORD` if needed. Certificate subject alternative names must match the advertised API/gateway host. Allow the game, gateway, launcher API and native chat ports through the host firewall. Enter `https://eden.example.com:26002` in the launcher.
 

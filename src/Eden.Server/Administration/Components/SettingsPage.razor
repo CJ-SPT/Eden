@@ -472,6 +472,17 @@ else
                                         <InputNumber id="@field.Input" @bind-Value="Form.CheckpointSeconds" min="1" max="300" aria-describedby="@field.Help" />
                                     </Control>
                                 </SettingField>
+                                <SettingField Label="Disk-backed world"
+                                              Help="Keep the live SQLite database and checkpoint captures on disk to reduce RAM. Requires free space beside the world save.">
+                                    <Control Context="field">
+                                        <InputSelect id="@field.Input" name="disk-backed-world" @bind-Value="Form.DiskBackedWorld"
+                                                     aria-describedby="@field.Help">
+                                            <option value="">Use server default</option>
+                                            <option value="true">On</option>
+                                            <option value="false">Off</option>
+                                        </InputSelect>
+                                    </Control>
+                                </SettingField>
                                 <SettingField Label="Market polling interval (milliseconds)"
                                               Help="How often market maintenance checks for due work, including expiring orders.">
                                     <Control Context="field">

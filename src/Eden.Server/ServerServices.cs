@@ -176,7 +176,7 @@ internal static class ServerServices
         );
         if (liveWorld)
         {
-            bool? diskBackedWorld = options?.DiskBackedWorld;
+            bool? diskBackedWorld = database.Settings.Simulation.DiskBackedWorld ?? options?.DiskBackedWorld;
             services.AddSingleton<LiveWorld>(provider =>
                 new(
                     database,
