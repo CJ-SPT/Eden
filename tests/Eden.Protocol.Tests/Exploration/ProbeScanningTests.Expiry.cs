@@ -113,7 +113,8 @@ public sealed partial class ProbeScanningTests
             }
             Assert.Equal(ship, change.Item.LocationId);
             Assert.Equal((int)InventoryFlag.Cargo, change.Item.FlagId);
-            Assert.Equal(stock, change.Previous[InventoryColumn.Quantity]);
+            Assert.False(change.Previous.ContainsKey(InventoryColumn.Quantity));
+            Assert.Equal(stock, change.Previous[InventoryColumn.StackSize]);
             Assert.Equal(stock + quantityRecovered, change.Item.Quantity);
             Assert.Equal(change.Item.Id, Assert.Single(RecoveryCargo(live, f.PilotId, ship)).Id);
         }

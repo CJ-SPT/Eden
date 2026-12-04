@@ -44,7 +44,8 @@ public sealed class ItemSpawningTests
         long id = f.Create($"/createitem {MinerType} 3");
         Assert.Equal(before.Id, id);
         var change = Assert.IsType<ItemChanged>(Assert.Single(f.Context.Notifications));
-        Assert.Equal(1, change.Previous[InventoryColumn.Quantity]);
+        Assert.False(change.Previous.ContainsKey(InventoryColumn.Quantity));
+        Assert.Equal(1, change.Previous[InventoryColumn.StackSize]);
         var stack = Assert.Single(f.Inventory.List(PilotId, f.Context.Pilot.StationId), i => i.Id == id);
         Assert.Equal(4, stack.Quantity);
         Assert.Equal(PilotId, stack.OwnerId);

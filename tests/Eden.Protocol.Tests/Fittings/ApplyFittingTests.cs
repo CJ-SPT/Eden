@@ -210,7 +210,7 @@ public sealed class ApplyFittingTests
         Assert.Equal(moduleStock, Assert.Single(changes, change => change.Item.Id == miner.Id).Previous[InventoryColumn.StackSize]);
         if (moduleStock > 2)
         {
-            Assert.Equal(moduleStock, Assert.Single(changes, change => change.Item.Id == miner.Id).Previous[InventoryColumn.Quantity]);
+            Assert.False(Assert.Single(changes, change => change.Item.Id == miner.Id).Previous.ContainsKey(InventoryColumn.Quantity));
         }
         Assert.All(
             modules,

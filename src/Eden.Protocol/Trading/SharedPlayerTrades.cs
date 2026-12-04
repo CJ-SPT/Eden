@@ -370,7 +370,7 @@ internal sealed class SharedPlayerTrades
         trade.Notify(
             new ItemChanged(
                 row,
-                new Dictionary<InventoryColumn, long> { [InventoryColumn.Quantity] = previous, [InventoryColumn.StackSize] = previous }
+                new Dictionary<InventoryColumn, long> { [InventoryColumn.StackSize] = previous }
             )
         );
 

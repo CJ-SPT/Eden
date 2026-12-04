@@ -235,9 +235,9 @@ public sealed partial class PlayerTradeTests
         Assert.Equal(13, offered.Quantity);
         Assert.Null(updated.State.Initiator);
         Assert.Equal(
-            4,
+                4,
             Assert.Single(second.Context.Notifications.OfType<ItemChanged>(), notice => notice.Item == offered).Previous[
-                InventoryColumn.Quantity
+                InventoryColumn.StackSize
             ]
         );
         var original = first.Inventory.List(Pilot, Station).ToDictionary(item => item.Id);

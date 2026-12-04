@@ -66,7 +66,7 @@ public sealed partial class PlayerTradeTests
         var removed = Assert.Single(changes, notice => notice.Item.Id == removedId);
         Assert.Equal((int)InventoryLocation.Graveyard, removed.Item.LocationId);
         Assert.Equal(before.ContainerId, removed.Previous[InventoryColumn.Location]);
-        Assert.Equal(4, Assert.Single(changes, notice => notice.Item == combined).Previous[InventoryColumn.Quantity]);
+        Assert.Equal(4, Assert.Single(changes, notice => notice.Item == combined).Previous[InventoryColumn.StackSize]);
         Assert.Equal(capacity, Capacity(first.CallBound("GetCapacity", [], new() { ["flag"] = (long)InventoryFlag.Hangar })));
         Assert.Equal(20, Assert.Single(first.Inventory.List(Pilot, Station), item => item.Id == primary).Quantity);
         Assert.Equal(6, Assert.Single(first.Inventory.List(Pilot, Station), item => item.Id == staged).Quantity);
