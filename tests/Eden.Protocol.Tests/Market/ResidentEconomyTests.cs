@@ -31,6 +31,29 @@ public sealed class ResidentEconomyTests
     }
 
     [Fact]
+    public void PackedMarketExecutionsPreserveNullableZeroFieldsAndExactIdentities()
+    {
+        var rows = EconomyMarketExecutionRows.Create();
+        EconomyMarketExecution buy = new(1, Human, 2, Station, 3, Ammunition, true, 4, 5, 6, 7, 8, 0, null, 0);
+        var sale = buy with
+        {
+            Id = long.MinValue + 1,
+            IsBuy = false,
+            WalletAmountCents = null,
+            CorporationId = 0,
+            WalletDivisionKey = null,
+        };
+        rows.Set(new(buy.Id), buy);
+        rows.Set(new(sale.Id), sale);
+
+        Assert.Equal(buy, rows.Read(new(buy.Id)));
+        Assert.Equal(sale, rows.Read(new(sale.Id)));
+        rows.Set(new(buy.Id), null);
+        Assert.Null(rows.Read(new(buy.Id)));
+        Assert.Equal(sale, rows.Read(new(sale.Id)));
+    }
+
+    [Fact]
     public void WarmWalletReadsFollowCommittedResidentAndSqlWrites()
     {
         using TestWorld fixture = new(liveWorld: true);

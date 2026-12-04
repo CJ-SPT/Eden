@@ -2677,7 +2677,8 @@ internal sealed partial class ResidentEconomy
                     new("SystemId", row => row.SystemId, member: EconomyIndexMember.RowId),
                 ],
                 primaryColumn: "Id",
-                rowIdIsKey: true
+                rowIdIsKey: true,
+                groupedRows: EconomyWorldAsteroid.CreateRows()
             )
         );
         Register(

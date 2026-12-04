@@ -1392,7 +1392,8 @@ internal sealed partial class ResidentEconomy
                     new("LocationId", row => row.LocationId, member: EconomyIndexMember.RowId),
                 ],
                 primaryColumn: "Id",
-                rowIdIsKey: true
+                rowIdIsKey: true,
+                groupedRows: EconomyInventoryRows.Create()
             )
         );
         Register(
@@ -1506,7 +1507,8 @@ internal sealed partial class ResidentEconomy
                     new NpcMarketAssortmentIndex(),
                 ],
                 primaryColumn: "Id",
-                rowIdIsKey: true
+                rowIdIsKey: true,
+                groupedRows: EconomyNpcOrderRows.Create()
             )
         );
         Register(
@@ -1720,7 +1722,8 @@ internal sealed partial class ResidentEconomy
                     ),
                 ],
                 primaryColumn: "Id",
-                rowIdIsKey: true
+                rowIdIsKey: true,
+                groupedRows: EconomyMarketExecutionRows.Create()
             )
         );
         Register(

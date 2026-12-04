@@ -6,6 +6,66 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Packed resident inventory, market, and asteroid rows
+
+The resident economy stores committed items, NPC market orders, executions, and asteroids in pages of value records.
+Inventory pages pack occupied slots because item IDs are spread across a wider range. Dense ranges in the other
+tables use direct slots. Isolated IDs use sparse storage. A bounded cache reuses immutable decoded rows in hot reads.
+Transactions, legacy SQLite updates, and detached checkpoints continue to use the existing row values and projections.
+
+Numeric secondary indexes use 32-bit offsets where each ID can be reconstructed exactly. A bucket widens to full IDs
+when needed. Composite keys still carry all of their parts. Item selection and market priority use the existing
+owner and location indexes, order fields, and explicit sorting.
+
+### Automated validation
+
+Matched Release startup probes used private copies of the same frozen Standard-market save, file-backed SQLite,
+server GC, and four logical processors. After resident economy and catalog preparation and a forced full collection,
+managed memory fell from 2,335.33 MiB on `20600371` to 1,949.06 MiB with packed storage. The control contained
+1,522,111 items, 1,584,174 NPC orders, 672,309 executions, and 1,003,499 asteroids.
+
+An isolated Release probe reconstructed 14,077,152 index memberships from twelve table-index shapes in the same save.
+The packed indexes held 82.4 MiB less across three runs per build, with identical order-sensitive enumeration digests.
+The probe used synthetic IDs with the saved bucket counts and spans.
+
+The Release solution build passed in 15.98 seconds with zero warnings or errors. The exact
+`TrafficPreparationTests.ResidentGeometryReadsIndexedSnapshotsAndSeesPrivateDepletionAndRenewal` filter passed in
+7.42 seconds. The integrated Release filter passed all 134 tests in 62 seconds, covering private inventory and order
+changes, signed and sparse keys, index widening, nullable execution values, market reads, compatibility SQL,
+and durable checkpoint retry. Both Python policy suites passed 18 checks. Changed C# formatting and diff checks passed.
+
+```text
+FullyQualifiedName~.Persistence.ResidentIndexMembershipTests.|FullyQualifiedName~.Persistence.ResidentPagedEconomyTests.
+|FullyQualifiedName~.Persistence.ResidentSkillStorageTests.|FullyQualifiedName~.Market.ResidentEconomyTests.
+|FullyQualifiedName~.Market.ResidentMarketHistoryTests.|FullyQualifiedName~.Market.MarketSummaryPerformanceTests.
+|FullyQualifiedName~.Market.StandardMarketTests.|FullyQualifiedName~.Mining.NpcMiningTests.
+```
+
+The exact `ReplaySustainedBotThroughput` filter repeated the offscreen movement control's 90-second workload on
+the same frozen Standard-market save. Each build advanced all 6,000 scheduled bots, recorded zero scheduler
+failures, and wrote one checkpoint. The candidate command took 157.74 seconds including setup and save.
+
+| Measurement | `20600371` | Packed rows and indexes |
+| --- | ---: | ---: |
+| Peak process working set | 3.90 GiB | 3.27 GiB |
+| Managed heap after last full collection | 2,489 MiB | 2,351 MiB |
+| Completed bot actions | 173,924 | 175,872 |
+| Paid mining collections | 7,742 | 7,790 |
+| Final 30-second oldest-job age p95 | 80.10 ms | 81.93 ms |
+| Process CPU time | 73.31 s | 68.38 s |
+| Allocated memory | 30,283 MiB | 30,974 MiB |
+
+Each build ran once. The short window used one automated observer and the saved 300-second checkpoint interval.
+Evidence is under ignored `artifacts/bot-capacity-review-20261204/packed-resident/`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Measure retained and container memory through multiple native saves on the larger Standard-market roster.
+
 ## Offscreen miner travel deadlines
 
 Unobserved high-security miners can schedule stable subwarp approaches through several movement steps at a time.

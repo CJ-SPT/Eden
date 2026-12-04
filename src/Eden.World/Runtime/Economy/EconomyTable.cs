@@ -83,6 +83,7 @@ internal interface IEconomyRows<TState>
     string LoadOrder { get; }
     IEnumerable<EconomyKey> Keys { get; }
     TState? Read(EconomyKey key);
+    bool Contains(EconomyKey key) => Read(key) is not null;
     IReadOnlyCollection<EconomyKey>? Candidates(string column, object? value);
     void Set(EconomyKey key, TState? row);
     void CompleteWrites();
@@ -236,7 +237,7 @@ internal sealed partial class EconomyTable<TRow, TState>(
 
     public TRow? Peek(EconomyKey id) => Read(id);
 
-    public bool Contains(EconomyKey id) => Snapshot(id) is not null;
+    public bool Contains(EconomyKey id) => groupedRows?.Contains(id) ?? (Snapshot(id) is not null);
 
     internal TState? Snapshot(EconomyKey id)
     {

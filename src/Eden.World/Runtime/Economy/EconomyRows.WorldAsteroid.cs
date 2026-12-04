@@ -14,7 +14,28 @@ internal sealed record EconomyWorldAsteroid(
     double X,
     double Y,
     double Z
-);
+)
+{
+    internal static IEconomyRows<EconomyWorldAsteroid> CreateRows() =>
+        new EconomyPagedSnapshotRows<EconomyWorldAsteroid, PackedAsteroid>(
+            static row => row.Id,
+            static row => new(row.Quantity, row.X, row.Y, row.Z, row.BeltId, row.SystemId, row.TypeId, row.Radius),
+            static (id, value) =>
+                new(id, value.BeltId, value.Quantity, value.Radius, value.SystemId, value.TypeId, value.X, value.Y, value.Z),
+            pageShift: 6
+        );
+
+    private readonly record struct PackedAsteroid(
+        long Quantity,
+        double X,
+        double Y,
+        double Z,
+        int BeltId,
+        int SystemId,
+        int TypeId,
+        float Radius
+    );
+}
 
 internal sealed partial class ResidentEconomy
 {

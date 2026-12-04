@@ -41,8 +41,8 @@ internal class EconomyIndex<T>(
                 key,
                 member switch
                 {
-                    EconomyIndexMember.RowId => new Bucket<long, RowId>(id),
-                    _ => new Bucket<EconomyKey, FullKey>(id),
+                    EconomyIndexMember.RowId => new RowIdBucket(id.Id),
+                    _ => new FullKeyBucket(id),
                 }
             );
             return;
@@ -77,43 +77,22 @@ internal class EconomyIndex<T>(
         bool Remove(EconomyKey id);
     }
 
-    private interface IMember<TMember>
-    {
-        static abstract TMember Pack(EconomyKey key);
-        static abstract EconomyKey Unpack(EconomyKey first, TMember member);
-    }
-
-    private readonly struct FullKey : IMember<EconomyKey>
-    {
-        public static EconomyKey Pack(EconomyKey key) => key;
-
-        public static EconomyKey Unpack(EconomyKey first, EconomyKey member) => member;
-    }
-
-    private readonly struct RowId : IMember<long>
-    {
-        public static long Pack(EconomyKey key) => key.Id;
-
-        public static EconomyKey Unpack(EconomyKey first, long member) => new(member);
-    }
-
     // Allocate a set only when more than one row shares a membership value.
-    private sealed class Bucket<TMember, TFormat>(EconomyKey first) : IBucket
-        where TFormat : struct, IMember<TMember>
+    private sealed class FullKeyBucket(EconomyKey first) : IBucket
     {
         private EconomyKey _first = first;
-        private HashSet<TMember>? _many;
+        private HashSet<EconomyKey>? _many;
         public int Count => _many?.Count ?? 1;
 
         public void Add(EconomyKey id)
         {
             if (_many is not null)
             {
-                _many.Add(TFormat.Pack(id));
+                _many.Add(id);
             }
             else if (id != _first)
             {
-                _many = [TFormat.Pack(_first), TFormat.Pack(id)];
+                _many = [_first, id];
             }
         }
 
@@ -123,10 +102,10 @@ internal class EconomyIndex<T>(
             {
                 return _first == id;
             }
-            _many.Remove(TFormat.Pack(id));
+            _many.Remove(id);
             if (_many.Count == 1)
             {
-                _first = TFormat.Unpack(_first, _many.Single());
+                _first = _many.Single();
                 _many = null;
             }
             return false;
@@ -138,12 +117,114 @@ internal class EconomyIndex<T>(
             {
                 foreach (var id in _many)
                 {
-                    yield return TFormat.Unpack(_first, id);
+                    yield return id;
                 }
             }
             else
             {
                 yield return _first;
+            }
+        }
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    // Store nearby IDs as offsets to reduce the size of large index memberships.
+    // Once widened, a bucket stays wide until it returns to a single member.
+    private sealed class RowIdBucket(long first) : IBucket
+    {
+        private long _first = first;
+        private object? _many;
+
+        public int Count =>
+            _many switch
+            {
+                HashSet<int> offsets => offsets.Count,
+                HashSet<long> ids => ids.Count,
+                _ => 1,
+            };
+
+        public void Add(EconomyKey id)
+        {
+            long row = id.Id;
+            if (_many is HashSet<int> offsets)
+            {
+                if (TryOffset(row, out int offset))
+                {
+                    offsets.Add(offset);
+                    return;
+                }
+                HashSet<long> expanded = new(offsets.Count + 1);
+                foreach (int value in offsets)
+                {
+                    expanded.Add(Expand(value));
+                }
+                expanded.Add(row);
+                _many = expanded;
+                return;
+            }
+            if (_many is HashSet<long> ids)
+            {
+                ids.Add(row);
+                return;
+            }
+            if (row != _first)
+            {
+                _many = TryOffset(row, out int offset) ? new HashSet<int> { 0, offset } : new HashSet<long> { _first, row };
+            }
+        }
+
+        public bool Remove(EconomyKey id)
+        {
+            if (_many is HashSet<int> offsets)
+            {
+                if (TryOffset(id.Id, out int offset) && offsets.Remove(offset) && offsets.Count == 1)
+                {
+                    _first = Expand(offsets.Single());
+                    _many = null;
+                }
+                return false;
+            }
+            if (_many is HashSet<long> ids)
+            {
+                if (ids.Remove(id.Id) && ids.Count == 1)
+                {
+                    _first = ids.Single();
+                    _many = null;
+                }
+                return false;
+            }
+            return _first == id.Id;
+        }
+
+        private bool TryOffset(long id, out int offset)
+        {
+            // Reconstruct the original ID before accepting an offset, including across signed overflow.
+            offset = unchecked((int)(id - _first));
+            return Expand(offset) == id;
+        }
+
+        private long Expand(int offset) => unchecked(_first + offset);
+
+        public IEnumerator<EconomyKey> GetEnumerator()
+        {
+            if (_many is HashSet<int> offsets)
+            {
+                foreach (int offset in offsets)
+                {
+                    yield return new(Expand(offset));
+                }
+            }
+            else if (_many is HashSet<long> ids)
+            {
+                foreach (long id in ids)
+                {
+                    yield return new(id);
+                }
+            }
+            else
+            {
+                yield return new(_first);
             }
         }
 
