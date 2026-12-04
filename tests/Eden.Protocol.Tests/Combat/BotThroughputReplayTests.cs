@@ -335,6 +335,8 @@ public sealed partial class ServerPerformanceReplayTests
             }
             long completedAtStart = diagnostics.Read().CompletedActions;
             long paidAtStart = scheduler.PaidCollections;
+            long parallelBatchesAtStart = scheduler.ParallelSubwarpBatches;
+            long parallelSamplesAtStart = scheduler.ParallelSubwarpSamples;
             int generation2AtStart = GC.CollectionCount(2);
             using var process = Process.GetCurrentProcess();
             TimeSpan startedCpu = process.TotalProcessorTime;
@@ -544,6 +546,8 @@ public sealed partial class ServerPerformanceReplayTests
                         scheduler.PreparedArrivals,
                         scheduler.EarlyMiningChecks,
                         scheduler.QuietMiningChecks,
+                        ParallelSubwarpBatches = scheduler.ParallelSubwarpBatches - parallelBatchesAtStart,
+                        ParallelSubwarpSamples = scheduler.ParallelSubwarpSamples - parallelSamplesAtStart,
                         scheduler.PaidCollections,
                         ReportedTrades = live.TrafficActions.ReportedTrades,
                         Samples = samples,

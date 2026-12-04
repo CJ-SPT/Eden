@@ -6,6 +6,69 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Concurrent subwarp sampling across systems
+
+The maintenance scheduler can calculate one-second miner subwarp samples for up to four distinct offscreen systems
+outside the shared world owner. A batch uses consecutive due safety checks before the next action or retry. With
+fewer than two eligible systems, the scheduler uses ordinary sampling.
+
+The scheduler publishes through its existing deadline queue. It checks the current job, system, and worker, then
+holds the system owner while checking danger, geometry, fit, and live position. Changed inputs run through the
+existing safety check and wake rules. The detached calculation uses the same navigation and collision integration
+as ordinary sampling. Checkpoints, paid cycles, and inventory changes use their existing owners.
+
+### Automated validation
+
+The exact `CapsuleerSubwarpPreparationTests.DetachedSamplesPublishInDeadlineOrderAndDiscardStaleGeometryOrCancellation`
+filter passed three cases in 15.99 seconds after a 13.40-second Debug build. Two real miners in different systems
+retained their original jobs and positions throughout detached computation. The tests compared published pose and
+navigation with ordinary one-second movement, moved an asteroid before publication, and canceled a completed batch
+before it could publish. The exact queue test `SafetyPreparationStopsAtTheFirstDueActionOrRetry` passed.
+
+The Release solution build took 16.48 seconds with zero warnings or errors. The final focused Release selection
+passed 60 tests in 30 seconds. Both Python policy suites passed 18 checks. Changed C# formatting and diff checks passed.
+The shared-coordination case of `PausedSystemCannotBlockAnotherSystemsCompleteWarmFrame` timed out at the same frame
+await on the candidate and on unchanged `18d14595`. The remote-system-only case passed on both builds.
+
+```text
+(FullyQualifiedName~.Capsuleers.CapsuleerSubwarpPreparationTests.|FullyQualifiedName~.Capsuleers.CapsuleerSchedulingTests.
+|FullyQualifiedName~.Capsuleers.CapsuleerMinerTests.|FullyQualifiedName~.Persistence.OwnershipTimingTests.
+|FullyQualifiedName~.Persistence.SystemRuntimeIsolationTests.
+|FullyQualifiedName=Eden.Protocol.Tests.Capsuleers.TrafficPreparationTests.ResidentGeometryReadsIndexedSnapshotsAndSeesPrivateDepletionAndRenewal)
+&FullyQualifiedName!~PausedSystemCannotBlockAnotherSystemsCompleteWarmFrame
+```
+
+The matched `ReplaySustainedBotThroughput` runs used the same frozen Standard-market save with 955 communities,
+one observer, four logical processors, and a 3.85 GiB managed heap limit. Both ran for about 91 timed seconds.
+All 6,000 scheduled bots advanced with zero scheduler failures, and each run wrote one checkpoint. The commands
+took 173.57 seconds for the control and 156.17 seconds for the candidate, including setup and the final save.
+
+| Measurement | `18d14595` | Concurrent sampling |
+| --- | ---: | ---: |
+| Completed bot actions | 178,606 | 175,119 |
+| Paid mining collections | 7,775 | 7,761 |
+| Final 30-second oldest-job age p95 | 85.91 ms | 95.29 ms |
+| Process CPU time | 80.97 s | 67.84 s |
+| Allocated memory | 22,994 MiB | 20,745 MiB |
+| Peak process working set | 3.23 GiB | 3.31 GiB |
+| Checkpoint capture | 78.34 ms | 73.94 ms |
+| Checkpoint projection | 1.74 s | 1.78 s |
+
+The candidate prepared 11 batches during the measured window and published 15 detached samples. Each build ran
+once, and the small number of parallel samples leaves the throughput effect undetermined. Evidence is under ignored
+`artifacts/bot-capacity-review-20261204/parallel-control/` and `parallel-candidate/`.
+
+A private replay targeting 10,000 bots on `18d14595` ended during admission with 7,313 bots scheduled and 4,881 jobs
+due. The 180-second admission budget expired before the timed portion could start.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Repeat a longer Standard-market replay across several native checkpoints at the intended deployment population.
+
 ## Fitting reuse during miner preparation
 
 Miner preparation reads the installed laser using the active fit and retains its derived reach for that fitting

@@ -56,6 +56,19 @@ public sealed class CapsuleerJobQueue
     public CapsuleerJob? NextJob => _queue.Min?.Job;
     public bool NextIsSafetyCheck => _queue.Min?.CheckAt is not null;
 
+    // These checks can be prepared together before the next authoritative action or retry.
+    public IEnumerable<(CapsuleerJob Job, long At)> DueSafetyChecks(long throughTicks)
+    {
+        foreach (var scheduled in _queue)
+        {
+            if (scheduled.DueTicks > throughTicks || scheduled.CheckAt is not long at || scheduled.Retry is not null)
+            {
+                yield break;
+            }
+            yield return (scheduled.Job, at);
+        }
+    }
+
     public void Restore(IEnumerable<CapsuleerJob> jobs)
     {
         var restored = jobs.ToArray();

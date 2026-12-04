@@ -52,6 +52,27 @@ public sealed class CapsuleerSchedulingTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void SafetyPreparationStopsAtTheFirstDueActionOrRetry()
+    {
+        long second = TimeSpan.TicksPerSecond;
+        CapsuleerJobQueue queue = new();
+        CapsuleerJob first = new(1, 1, 1, 20 * second, CapsuleerAction.Arrival);
+        CapsuleerJob secondCheck = new(2, 1, 1, 20 * second, CapsuleerAction.Arrival);
+        CapsuleerJob trade = new(3, 1, 1, 5 * second, CapsuleerAction.Trade);
+        CapsuleerJob later = new(4, 1, 1, 20 * second, CapsuleerAction.Arrival);
+        queue.Restore([later, trade, secondCheck, first]);
+        queue.ScheduleCheck(later, 5 * second);
+        queue.ScheduleCheck(secondCheck, 5 * second);
+        queue.ScheduleCheck(first, 4 * second);
+
+        Assert.Empty(queue.DueSafetyChecks(3 * second));
+        Assert.Equal([(first, 4 * second), (secondCheck, 5 * second)], queue.DueSafetyChecks(5 * second));
+        Assert.True(queue.Defer(first, 4 * second));
+        Assert.Empty(queue.DueSafetyChecks(5 * second));
+        Assert.Equal(first, queue.NextJob);
+    }
+
+    [Fact]
     public void BoundedBackgroundSliceLeavesTheFirstUnpreparedDeadlineAtTheHead()
     {
         CapsuleerJobQueue queue = new();

@@ -322,47 +322,60 @@ internal sealed partial class CapsuleerScheduler
             return RunCore(destinyStamp, maximumActions, PrepareMembership());
         }
         long started = clock.GetTimestamp();
-        PreparationInput? input;
+        PreparationInput? input = null;
+        SubwarpBatch? subwarp = null;
         using (synchronization.Enter("traffic maintenance"))
         {
             var activity = PrepareMembership();
             if (_queue.NextIsSafetyCheck && _queue.NextDueTicks <= activity.ElapsedTicks)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                // A check may expose a different or cold action. Re-enter preparation before settling it.
-                return RunCore(destinyStamp, maximumActions, activity, turnStarted: started, mayExecute: static _ => false);
-            }
-            input = CapturePreparation(activity, true, cancellationToken);
-            if (input is null)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                if (
-                    backgroundActions > 1
-                    && Live is { } backgroundLive
-                    && _queue.NextJob is { } head
-                    && CanRunInBackgroundSlice(backgroundLive, head, activity)
-                )
+                subwarp = backgroundActions > 1 ? CaptureSubwarpBatch(activity, backgroundActions) : null;
+                if (subwarp is null)
                 {
-                    // Keep each deadline and resource commit. Release ownership before
-                    // a cold, observed or cross-system job needs its normal preparation.
-                    return RunCore(destinyStamp, backgroundActions, activity, turnStarted: started, mayExecute: CanContinue);
-
-                    bool CanContinue(CapsuleerJob job)
-                    {
-                        if (cancellationToken.IsCancellationRequested || !CanRunInBackgroundSlice(backgroundLive, job, activity))
-                        {
-                            return false;
-                        }
-                        if (job != head && job.Action == CapsuleerAction.Arrival)
-                        {
-                            RoutineArrivals++;
-                        }
-                        return true;
-                    }
+                    // A check may expose a different or cold action. Re-enter preparation before settling it.
+                    return RunCore(destinyStamp, maximumActions, activity, turnStarted: started, mayExecute: static _ => false);
                 }
-                return RunCore(destinyStamp, maximumActions, activity, turnStarted: started);
+            }
+            else
+            {
+                input = CapturePreparation(activity, true, cancellationToken);
+                if (input is null)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (
+                        backgroundActions > 1
+                        && Live is { } backgroundLive
+                        && _queue.NextJob is { } head
+                        && CanRunInBackgroundSlice(backgroundLive, head, activity)
+                    )
+                    {
+                        // Keep each deadline and resource commit. Release ownership before
+                        // a cold, observed or cross-system job needs its normal preparation.
+                        return RunCore(destinyStamp, backgroundActions, activity, turnStarted: started, mayExecute: CanContinue);
+
+                        bool CanContinue(CapsuleerJob job)
+                        {
+                            if (cancellationToken.IsCancellationRequested || !CanRunInBackgroundSlice(backgroundLive, job, activity))
+                            {
+                                return false;
+                            }
+                            if (job != head && job.Action == CapsuleerAction.Arrival)
+                            {
+                                RoutineArrivals++;
+                            }
+                            return true;
+                        }
+                    }
+                    return RunCore(destinyStamp, maximumActions, activity, turnStarted: started);
+                }
             }
         }
+        if (subwarp is not null)
+        {
+            return RunPreparedSubwarp(subwarp, destinyStamp, maximumActions, started, cancellationToken);
+        }
+        ArgumentNullException.ThrowIfNull(input);
         cancellationToken.ThrowIfCancellationRequested();
         TimeSpan? ownerWait = null;
         using var measurement = Live?.TrafficActions.Measure(

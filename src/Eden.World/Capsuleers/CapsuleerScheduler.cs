@@ -502,7 +502,8 @@ internal sealed partial class CapsuleerScheduler(
         CapsuleerHauler.PreparedJourney? preparedJourney = null,
         bool measured = false,
         long? turnStarted = null,
-        Predicate<CapsuleerJob>? mayExecute = null
+        Predicate<CapsuleerJob>? mayExecute = null,
+        SubwarpBatch? preparedSubwarp = null
     )
     {
         long started = turnStarted ?? clock.GetTimestamp();
@@ -658,7 +659,7 @@ internal sealed partial class CapsuleerScheduler(
                 check: (job, at) =>
                 {
                     executing = job;
-                    CheckMinerSafety(job, at, activity);
+                    CheckMinerSafety(job, at, activity, preparedSubwarp);
                 },
                 firstCheck: job => FirstMinerSafetyCheck(job, activity),
                 mayExecute: mayExecute
@@ -723,7 +724,7 @@ internal sealed partial class CapsuleerScheduler(
         return at < job.DueTicks ? at : null;
     }
 
-    private void CheckMinerSafety(CapsuleerJob job, long at, HumanActivitySnapshot activity)
+    private void CheckMinerSafety(CapsuleerJob job, long at, HumanActivitySnapshot activity, SubwarpBatch? preparedSubwarp)
     {
         int system = _locations[job.PilotId];
         using var context = Live?.UseSystem(system);
@@ -735,7 +736,11 @@ internal sealed partial class CapsuleerScheduler(
         if (
             !activity.ActiveSystems.Contains(system)
             && _miners.TryGetValue(job.PilotId, out var miner)
-            && (paidCycle ? miner.BeltIsQuiet(at) : miner.SubwarpIsQuiet(at) && miner.Sample(at))
+            && (
+                paidCycle
+                    ? miner.BeltIsQuiet(at)
+                    : ApplyPreparedSubwarp(preparedSubwarp, job, at, system, miner) ?? (miner.SubwarpIsQuiet(at) && miner.Sample(at))
+            )
         )
         {
             if (paidCycle)

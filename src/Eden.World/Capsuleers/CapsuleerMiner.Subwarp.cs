@@ -10,7 +10,20 @@ internal sealed partial class CapsuleerMiner
 {
     private const int MaximumSubwarpSlice = 8;
 
-    private readonly record struct SubwarpPlan(long UntilTicks, long Catalog, long Geometry, long Hostility, string Fit, double Speed);
+    internal readonly record struct SubwarpPlan(long UntilTicks, long Catalog, long Geometry, long Hostility, string Fit, double Speed);
+
+    internal readonly record struct SubwarpInput(
+        long At,
+        DockedPilot Pilot,
+        MinerProgress Work,
+        SpacePosition Position,
+        StaticSpaceObject Target,
+        IReadOnlyList<StaticSpaceObject> Obstacles,
+        SubwarpPlan Plan,
+        long HullRevision
+    );
+
+    internal readonly record struct SubwarpResult(SpacePosition Position, int Stamp, NavigationFrame Frame, NavigationState Navigation);
 
     private SubwarpPlan? _subwarp;
 
@@ -173,35 +186,132 @@ internal sealed partial class CapsuleerMiner
         && plan.Catalog == database.Catalog.Identity.Generation
         && plan.Fit == live.Economy.FitRevision(pilotId, now);
 
+    internal SubwarpInput? CaptureSubwarp(long at)
+    {
+        if (
+            !_loaded
+            || Live is not { } live
+            || _subwarp is not { } plan
+            || _work is not { SubwarpUntilTicks: > 0 } work
+            || plan.UntilTicks != work.SubwarpUntilTicks
+            || _pilot is not { Position: { } position } pilot
+            || _target is not { } target
+            || work.ActiveTicks != at - TimeSpan.TicksPerSecond
+            || at >= work.SubwarpUntilTicks
+            || !ReferenceEquals(live.MinerCheckpoints.GetValueOrDefault(pilotId)?.Work, work)
+        )
+        {
+            return null;
+        }
+
+        // RefreshObjects publishes a new obstacle list instead of editing a captured scene.
+        return new(at, pilot, work, position, target, _obstacles, plan, _hullRevision);
+    }
+
+    internal static SubwarpResult CalculateSubwarp(in SubwarpInput input)
+    {
+        var navigation = NavigationState.Restore(input.Work.Navigation, input.Pilot.Flight);
+        int stamp = checked(input.Work.Stamp + 1);
+        var position = AdvanceSubwarp(
+            navigation,
+            input.Pilot,
+            input.Position,
+            input.Target,
+            input.Obstacles,
+            stamp,
+            ContinueFollowing(input.Work, input.At)
+        );
+        return new(position, stamp, navigation.Capture(), navigation);
+    }
+
+    // The scheduler owns the system and has rechecked SubwarpIsQuiet. A replaced input uses ordinary sampling.
+    internal bool? ApplySubwarp(in SubwarpInput input, in SubwarpResult result)
+    {
+        if (
+            Live is not { } live
+            || !_loaded
+            || !ReferenceEquals(_pilot, input.Pilot)
+            || !ReferenceEquals(_work, input.Work)
+            || !ReferenceEquals(_target, input.Target)
+            || !ReferenceEquals(_obstacles, input.Obstacles)
+            || !ReferenceEquals(live.MinerCheckpoints.GetValueOrDefault(pilotId)?.Work, input.Work)
+            || _subwarp != input.Plan
+            || _hullRevision != input.HullRevision
+            || input.HullRevision != live.CapsuleerHullRevisions.GetValueOrDefault(pilotId)
+            || input.Plan.Geometry != live.TrafficGeometry.RevisionFor(input.Pilot.SystemId)
+            || input.Plan.Hostility != live.HostilityRevision
+            || input.Plan.Catalog != database.Catalog.Identity.Generation
+            || Volatile.Read(ref _threatenedShip) != 0
+            || _navigation.Capture() != input.Work.Navigation
+        )
+        {
+            return null;
+        }
+
+        if (
+            live.CombatForSystem(input.Pilot.SystemId)?.InformationPosition(input.Pilot.ShipId) is { } position
+            && position != input.Position
+        )
+        {
+            // The live pose diverged while the owner was released. Wake the authoritative movement job.
+            return false;
+        }
+        // The worker has completed and transfers its private navigation state with the result.
+        _navigation = result.Navigation;
+        PublishSubwarp(live, input.At, result.Stamp, result.Position, result.Frame);
+        return true;
+    }
+
     private bool SampleSubwarp(long at)
     {
         if (
             Live is not { } live
             || _work is not { SubwarpUntilTicks: > 0 } work
-            || _pilot?.Position is not { } position
+            || _pilot is not { Position: { } position } pilot
             || _target is not { } target
+            || at != checked(work.ActiveTicks + TimeSpan.TicksPerSecond)
+            || at >= work.SubwarpUntilTicks
         )
         {
             return false;
         }
-        if (at != checked(work.ActiveTicks + TimeSpan.TicksPerSecond) || at >= work.SubwarpUntilTicks)
-        {
-            return false;
-        }
+
         int stamp = checked(work.Stamp + 1);
+        position = AdvanceSubwarp(_navigation, pilot, position, target, _obstacles, stamp, ContinueFollowing(work, at));
+        PublishSubwarp(live, at, stamp, position, _navigation.Capture());
+        return true;
+    }
+
+    private static bool ContinueFollowing(MinerProgress work, long at) =>
+        work.Activity != MinerActivity.ApproachingOre && at >= work.WarpReadyAt;
+
+    private static SpacePosition AdvanceSubwarp(
+        NavigationState navigation,
+        DockedPilot pilot,
+        SpacePosition position,
+        StaticSpaceObject target,
+        IReadOnlyList<StaticSpaceObject> obstacles,
+        int stamp,
+        bool continueFollowing
+    )
+    {
         // Preserve one-second thrust, homing taper and obstacle handling on the validated tick.
-        position = _navigation
-            .Advance(Pilot.ShipId, stamp, Pilot.Flight, position, id => id == target.Id ? target : null, _obstacles)
+        position = navigation
+            .Advance(pilot.ShipId, stamp, pilot.Flight, position, id => id == target.Id ? target : null, obstacles)
             .Position;
-        if (work.Activity != MinerActivity.ApproachingOre && at >= work.WarpReadyAt)
+        if (continueFollowing)
         {
-            _navigation.Follow(Pilot.ShipId, stamp, position, Pilot.Flight.ShipRadius, target, ApproachRange, false, true);
+            navigation.Follow(pilot.ShipId, stamp, position, pilot.Flight.ShipRadius, target, ApproachRange, false, true);
         }
+        return position;
+    }
+
+    private void PublishSubwarp(LiveWorld live, long at, int stamp, SpacePosition position, NavigationFrame frame)
+    {
         _pilot = Pilot with { Position = position };
-        _work = work with { ActiveTicks = at, Stamp = stamp, LastMotionStamp = stamp, Navigation = _navigation.Capture() };
+        _work = Work with { ActiveTicks = at, Stamp = stamp, LastMotionStamp = stamp, Navigation = frame };
         live.CombatForSystem(Pilot.SystemId)?.PublishPilotPosition(Pilot.ShipId, Pilot.SystemId, position);
         live.MinerCheckpoints[pilotId] = new(pilotId, Work);
         live.ObjectsChanged();
-        return true;
     }
 }
