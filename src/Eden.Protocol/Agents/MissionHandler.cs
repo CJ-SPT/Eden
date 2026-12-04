@@ -347,12 +347,20 @@ internal sealed partial class MissionHandler(
             }
             if (method == "GetMissionJournalInfo")
             {
-                if (args is not [null or long and > 0, null or long])
+                // Build 3662168 reads the journal with no positional args when undocking with an
+                // active mission (mission objective location button). Default to the current pilot
+                // and current mission instead of rejecting the empty call.
+                if (
+                    args.Length is not (0 or 1 or 2)
+                    || args.Length > 0 && args[0] is not (null or long and > 0)
+                    || args.Length > 1 && args[1] is not (null or long)
+                )
                 {
                     throw new InvalidDataException("Use a pilot ID and mission content ID or None to read mission journal information.");
                 }
-                var journal = MissionFor((long?)args[0] ?? pilotId);
-                if (args[1] is long contentId && contentId != journal?.MissionId)
+                long? ownerId = args.Length > 0 ? (long?)args[0] : null;
+                var journal = MissionFor(ownerId ?? pilotId);
+                if (args.Length > 1 && args[1] is long contentId && contentId != journal?.MissionId)
                 {
                     throw new InvalidDataException("Choose the current mission's content ID.");
                 }

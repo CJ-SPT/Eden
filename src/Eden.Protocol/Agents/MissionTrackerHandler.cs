@@ -120,7 +120,20 @@ internal sealed class MissionTrackerHandler(INpcDirectory directory, IPilotMissi
         Enter(context);
         if (method == "UpdateAllMissions")
         {
-            if (args is not [List<object?> agents] || agents.Any(id => id is not long agent || directory.Agent(agent) is null))
+            object?[] agents;
+            if (args is [object?[] agentArray])
+            {
+                agents = agentArray;
+            }
+            else if (args is [List<object?> agentList])
+            {
+                agents = agentList.Cast<object?>().ToArray();
+            }
+            else
+            {
+                return new PilotCallResult.Failure("Refresh mission tracking with a list of valid agent IDs.");
+            }
+            if (agents.Any(id => id is not long agent || directory.Agent(agent) is null))
             {
                 return new PilotCallResult.Failure("Refresh mission tracking with a list of valid agent IDs.");
             }

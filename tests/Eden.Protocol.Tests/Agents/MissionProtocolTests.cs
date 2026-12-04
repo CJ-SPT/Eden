@@ -294,6 +294,13 @@ public sealed class MissionProtocolTests
 
         Assert.IsType<PilotCallResult.Failure>(Call(service, "GetMissionJournalInfo", [owner.PilotId, (long)mission.MissionId + 1]));
         Assert.IsType<PilotCallResult.Failure>(Call(service, "GetMissionJournalInfo", [true, null]));
+        // Build 3662168 reads the journal with no positional args when undocking with an active
+        // mission (mission objective location button); the empty call must resolve to the current
+        // pilot's current mission instead of faulting and aborting the undock.
+        var emptyArgsJournal = MissionFixture.Reply(Call(service, "GetMissionJournalInfo", []));
+        Assert.IsNotType<PilotCallResult.Failure>(emptyArgsJournal);
+        var nullArgsJournal = MissionFixture.Reply(Call(service, "GetMissionJournalInfo", [null, null]));
+        Assert.Equal(BlueMarshal.Encode(nullArgsJournal), BlueMarshal.Encode(emptyArgsJournal));
         Assert.IsType<PilotCallResult.Failure>(
             Call(service, "GetMissionObjectiveInfo", [], new() { ["charID"] = true, ["ignoreLocateCheck"] = true })
         );
@@ -403,7 +410,6 @@ public sealed class MissionProtocolTests
             {
                 [],
                 [MissionFixture.AgentId],
-                [new object?[] { MissionFixture.AgentId }],
                 [new List<object?> { MissionFixture.AgentId, MissionFixture.PilotId }],
                 [new List<object?> { MissionFixture.AgentId, null }],
             }
@@ -411,6 +417,9 @@ public sealed class MissionProtocolTests
         {
             Assert.IsType<PilotCallResult.Failure>(f.Call("missionTrackerMgr", "UpdateAllMissions", args));
         }
+        // Build 3662168 sends the agent list as a tuple, which decodes to an object array; it must
+        // be accepted (previously it was rejected because only List<object?> was allowed).
+        Assert.Null(MissionFixture.Reply(f.Call("missionTrackerMgr", "UpdateAllMissions", [new object?[] { MissionFixture.AgentId }])));
         Assert.IsType<PilotCallResult.Failure>(
             f.Call("missionTrackerMgr", "UpdateAllMissions", [agents], new() { ["pilotID"] = MissionFixture.PilotId })
         );
