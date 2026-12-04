@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Exploration;
@@ -48,7 +49,29 @@ internal sealed partial class PilotProbeScanningStore(
 
     // Build 3662168 inventorycommon/const.py groupMoon.
     private const int MoonGroup = 8;
-    private static readonly JsonSerializerOptions s_json = new() { IgnoreReadOnlyProperties = true };
+    private static readonly JsonSerializerOptions s_transitJson = new() { IgnoreReadOnlyProperties = true };
+    private static readonly JsonSerializerOptions s_scanJson = new()
+    {
+        IgnoreReadOnlyProperties = true,
+        Converters = { new ScanSceneObjectsConverter() },
+    };
+
+    // Signature results need site metadata. Flight resolves the current scene by site ID.
+    private sealed class ScanSceneObjectsConverter : JsonConverter<IReadOnlyList<StaticSpaceObject>>
+    {
+        public override IReadOnlyList<StaticSpaceObject> Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            // Older pending scans embedded every scene object and collider.
+            reader.Skip();
+            return [];
+        }
+
+        public override void Write(Utf8JsonWriter writer, IReadOnlyList<StaticSpaceObject> value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            writer.WriteEndArray();
+        }
+    }
 
     private T Write<T>(
         long pilotId,
@@ -139,7 +162,7 @@ internal sealed partial class PilotProbeScanningStore(
     public ProbeScan? Pending(long pilotId) => WorldActionScope.Inspect(database, world => Pending(world, pilotId));
 
     internal static ProbeScan? Pending(WorldAction world, long pilotId) =>
-        world.Set<SavedProbeScan>().Find(pilotId) is { } saved ? JsonSerializer.Deserialize<ProbeScan>(saved.ScanJson) : null;
+        world.Set<SavedProbeScan>().Find(pilotId) is { } saved ? JsonSerializer.Deserialize<ProbeScan>(saved.ScanJson, s_scanJson) : null;
 
     public bool IsSurveyLauncher(long pilotId, long moduleId) => IsLauncher(pilotId, moduleId, ProbeScanRules.SurveyLauncherGroup);
 
@@ -653,7 +676,7 @@ internal sealed partial class PilotProbeScanningStore(
         var saved = world.Set<SavedProbeScan>().Find(pilotId) ?? world.Add(new SavedProbeScan { PilotId = pilotId }).Entity;
         saved.StartedAt = started;
         saved.ReadyAt = ready;
-        saved.ScanJson = JsonSerializer.Serialize(scan, s_json);
+        saved.ScanJson = JsonSerializer.Serialize(scan, s_scanJson);
         return scan;
     }
 
@@ -662,7 +685,7 @@ internal sealed partial class PilotProbeScanningStore(
         probe.X = destination.X;
         probe.Y = destination.Y;
         probe.Z = destination.Z;
-        probe.TransitJson = transit is null ? null : JsonSerializer.Serialize(transit, s_json);
+        probe.TransitJson = transit is null ? null : JsonSerializer.Serialize(transit, s_transitJson);
     }
 
     public ProbeScanCompletion Complete(long pilotId, ProbeScan scan, long now) =>
@@ -671,11 +694,17 @@ internal sealed partial class PilotProbeScanningStore(
     internal static ProbeScanCompletion Complete(WorldAction world, CatalogDbContext catalog, long pilotId, ProbeScan scan, long now)
     {
         var saved = world.Set<SavedProbeScan>().Find(pilotId);
-        if (saved is null || saved.StartedAt != scan.StartedAt || saved.ReadyAt > now)
+        return saved is not null && saved.StartedAt == scan.StartedAt ? Complete(world, catalog, saved, now) : ProbeScanCompletion.Empty;
+    }
+
+    internal static ProbeScanCompletion Complete(WorldAction world, CatalogDbContext catalog, SavedProbeScan saved, long now)
+    {
+        if (saved.ReadyAt > now)
         {
             return ProbeScanCompletion.Empty;
         }
-        var authoritative = JsonSerializer.Deserialize<ProbeScan>(saved.ScanJson)!;
+        long pilotId = saved.PilotId;
+        var authoritative = JsonSerializer.Deserialize<ProbeScan>(saved.ScanJson, s_scanJson)!;
         world.Remove(saved);
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Unknown scanning pilot.");
         if (

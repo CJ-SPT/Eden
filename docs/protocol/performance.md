@@ -157,6 +157,66 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## HostCram traffic stalls during probe scans
+
+HostCram ran `ae68e5d1` on December 3, 2026 Eastern time. From startup through 04:36:42 UTC on December 4,
+39 of 47 slow traffic actions were `Arrival` jobs. Seventeen arrivals allocated at least 100 MiB each.
+The slowest arrival held world ownership for 1,011 ms and allocated 303 MiB. All 47 samples recorded zero
+SQL commands, zero connections and no checkpoint overlap. Garbage collection accounted for at least
+three quarters of elapsed time in 26 samples.
+
+An EventPipe sample from 04:37:41 to 04:38:02 UTC matched two further arrivals to probe scan completion.
+Allocations included JSON constructor arguments, collision primitives and the arrays used to build their
+spatial indexes. A later saved scan for pilot 90005089 occupied 18,433,600 bytes in the 04:38:10 UTC checkpoint.
+That pilot's 04:38:17 arrival allocated 172,185,192 bytes and took 905.45 ms, including 618.84 ms of GC pause.
+A compact re-encoding of that saved scan with empty site object lists was approximately 9 KB.
+
+Pending scans now retain the signature metadata and positional results, with empty site object lists.
+The scan reader skips the full lists in legacy JSON, so an outstanding scan can finish without rebuilding
+its colliders. The capsuleer checks the saved deadline before decoding the authoritative payload once.
+Signature availability, per-pilot resolution, combat probe results and deadlines continue through the same
+completion path. Flight resolves the scene from the current site. The local EVE.js 261130.2
+`probeScanRuntime.js` also builds scanner results from signature metadata and positions.
+[Build 3662168 scanner evidence](information.md#probe-scanning-and-combat-signatures-november-9-2026) ·
+[EVE University probe scanning](https://wiki.eveuniversity.org/Probe_scanning)
+
+The ignored `artifacts/` directory holds `hostcram-traffic-20261203.log` and
+`hostcram-traffic-followup-20261203.log` with the container warnings, plus
+`hostcram-traffic-allocation.nettrace` and `hostcram-traffic-trace-summary.txt` with the allocation samples.
+
+### Automated validation
+
+A local scan serialization replay used the same signature and deadline with eight colliders of 16,384
+primitives each. The saved scan shrank from 23,557,405 bytes to 558 bytes. Across five reads after two
+warmups per case, the previous reader allocated a median of 88,230,184 bytes per legacy scan. The updated
+reader allocated 1,736 bytes per scan with either encoding. This measures scan decoding in isolation.
+The replay and output are in the ignored `artifacts/hostcram-scan-payload-replay/` directory.
+
+`PendingScansPreserveSignatureResultsWithoutRestoringSceneGeometry` failed both cases on the control and
+passed both with the change in 12.06 s. It checks current and legacy payloads, the exact completion deadline,
+the signature and resolution result, and zero SQL, connections and fitting rebuilds on resident reads.
+The solution built with zero warnings or errors in 5.65 s. The focused run passed all 91 cases in 82.95 s.
+Both Python policy suites passed all 18 checks. CSharpier and the line-width check passed for the changed
+C# files. The repository-wide formatting check flagged pre-existing source formatting and ignored package
+XML, and the standalone line-width check flagged two existing lines in `CorporationMiningGoalProgress.cs`.
+Both documentation anchors resolved.
+
+```text
+FullyQualifiedName~Eden.Protocol.Tests.Exploration.ProbeScanningTests
+|FullyQualifiedName~Eden.Protocol.Tests.Exploration.ProbeScanningRuleTests
+|FullyQualifiedName~Eden.Protocol.Tests.Exploration.AbyssalProbeRecoveryTests
+|FullyQualifiedName~Eden.Protocol.Tests.Persistence.DetachedCheckpointTests
+|FullyQualifiedName=Eden.Protocol.Tests.Capsuleers.PilotSpaceActivitiesTests.ExplorerBuysFitsScansHacksAndSellsSiteLoot
+```
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+After deployment, compare arrival allocation and world-owner hold times at a similar active pilot count.
+
 ## HostCram probe scan checkpoint memory
 
 On December 2, 2026, HostCram logged repeated managed out-of-memory errors during periodic checkpoints on `150561a7`.

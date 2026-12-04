@@ -220,7 +220,7 @@ internal sealed partial class CapsuleerHauler
             };
             return;
         }
-        var pending = PilotProbeScanningStore.Pending(world, pilotId);
+        var pending = world.Set<SavedProbeScan>().Find(pilotId);
         if (pending is null)
         {
             ReturnFromExploration(exploration);
@@ -230,7 +230,7 @@ internal sealed partial class CapsuleerHauler
         {
             return;
         }
-        var results = PilotProbeScanningStore.Complete(world, catalog, pilotId, pending, Now).Signatures;
+        var results = PilotProbeScanningStore.Complete(world, catalog, pending, Now).Signatures;
         var candidate = results
             .Where(result =>
                 (exploration.SignalId == 0 || result.Site.Id == exploration.SignalId)
