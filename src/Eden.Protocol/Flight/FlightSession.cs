@@ -435,6 +435,7 @@ internal sealed partial class FlightSession(
     {
         if (_controlledStructureId is not null)
         {
+            _simulatedStamp = Stamp;
             Scene.RefreshPeers(SceneContext);
             RefreshNpcs();
             RefreshDrones();
@@ -573,15 +574,15 @@ internal sealed partial class FlightSession(
                 var destination = displacement.Position;
                 Pilot = Pilot with { Position = destination };
                 _navigation = displacement.PriorNavigation?.Copy() ?? new();
-                _simulatedStamp = Stamp;
+                _simulatedStamp = displacement.Stamp;
                 CorrectPosition(Pilot.ShipId, destination, _navigation.Velocity, _simulatedStamp);
                 if (displacement.PriorNavigation is null)
                 {
-                    Update(new DestinyCommand.Stop(Pilot.ShipId));
+                    Updates.Add(new(_simulatedStamp, new DestinyCommand.Stop(Pilot.ShipId)));
                 }
-                if (displacement.Landing is not null || displacement.PriorNavigation is not null)
+                if (displacement.Landing is { } landing)
                 {
-                    Update(displacement.Landing ?? new DestinyCommand.MicroJumpVisual(Pilot.ShipId, destination));
+                    Updates.Add(new(_simulatedStamp, landing));
                 }
                 PublishMotion();
                 PublishContact();
@@ -768,6 +769,10 @@ internal sealed partial class FlightSession(
             switch (change)
             {
                 case NavigationChange.WarpExited:
+                    if (!shared)
+                    {
+                        space.RecordWarpExit(Pilot.ShipId, _simulatedStamp);
+                    }
                     WarpEffect(Pilot.ShipId, false);
                     break;
                 case NavigationChange.Heading heading:
@@ -1051,6 +1056,7 @@ internal sealed partial class FlightSession(
         {
             if (_structureObserver is not null)
             {
+                _simulatedStamp = Stamp;
                 Scene.RefreshPeers(SceneContext);
             }
             return;

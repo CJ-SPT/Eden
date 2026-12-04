@@ -1100,6 +1100,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Native ballpark formations and staff operations](protocol/navigation.md#native-ballpark-formations-and-staff-operations)
 - [Peer gate and cloak history](protocol/navigation.md#peer-gate-and-cloak-history)
 - [Peer movement history](protocol/navigation.md#peer-movement-history)
+- [Peer positions in the overview](protocol/navigation.md#peer-positions-in-the-overview)
 - [Peer warp and target locks](protocol/navigation.md#peer-warp-and-target-locks)
 - [Preserving rotation during warp alignment](protocol/navigation.md#preserving-rotation-during-warp-alignment)
 - [Distant warping ships](protocol/navigation.md#distant-warping-ships-in-the-overview-november-17-2026)

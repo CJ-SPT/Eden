@@ -1013,7 +1013,8 @@ internal sealed class FlightScene(
         {
             _peerOrderSequences[peer.Pilot.ShipId] = space.ReadOrders(peer.Pilot.ShipId).Sequence;
         }
-        int stamp = space.Stamp(clock);
+        // Destiny applies the stream at its header tick. Keep the owner sample and snapshot on that tick.
+        int stamp = own?.Stamp ?? space.Stamp(clock);
         var visible = VisibleObjects(context);
         Npcs.Capture(context);
         _wrecks = ReadWrecks(context);
@@ -1196,7 +1197,7 @@ internal sealed class FlightScene(
             if (previous is null)
             {
                 // AddBalls takes a single chunk. Replacing the entire park resets the observer's origin.
-                update(new DestinyCommand.AddBalls(Ballpark.AddShip(ship.ForObserver(), space.Stamp(clock))));
+                update(new DestinyCommand.AddBalls(Ballpark.AddShip(ship.ForObserver(), context.SimulatedStamp)));
                 if (_cloakedPeers.Remove(ship.Pilot.ShipId))
                 {
                     update(new DestinyCommand.UncloakBall(ship.Pilot.ShipId));
@@ -1279,13 +1280,17 @@ internal sealed class FlightScene(
                 missing
                 || orders.Restarted(after)
                 || changedWarp
-                || changedAlignment
-                    && orders.Orders.Any(order => order.Sequence > after && order.Update.Command is DestinyCommand.SetBallPosition);
+                // An observer that missed the whole warp still needs the current pose and course.
+                || after < latest
+                    && orders.Orders.Any(order =>
+                        order.Sequence > after
+                        && (order.WarpExit || changedAlignment && order.Update.Command is DestinyCommand.SetBallPosition)
+                    );
             bool refreshCourse = reconcileMotion || changedAlignment;
             if (refreshCourse && ship.Warp is not null)
             {
                 // Native AddBalls resynchronizes the existing ball with the authoritative warp stamp.
-                update(new DestinyCommand.AddBalls(Ballpark.AddShip(ship, space.Stamp(clock))));
+                update(new DestinyCommand.AddBalls(Ballpark.AddShip(ship, context.SimulatedStamp)));
             }
             else if (refreshCourse)
             {

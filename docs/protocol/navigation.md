@@ -25,6 +25,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Native ballpark relativity](#native-ballpark-relativity)
 - [Peer gate and cloak history](#peer-gate-and-cloak-history)
 - [Peer movement history](#peer-movement-history)
+- [Peer positions in the overview](#peer-positions-in-the-overview)
 - [Peer warp and target locks](#peer-warp-and-target-locks)
 - [Focused interdiction at NPC stargates](#focused-interdiction-at-npc-stargates)
 - [Personal map visit history](#personal-map-visit-history)
@@ -486,6 +487,47 @@ movement command stamps, Micro Jump Field effects and repeated translocations.
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+## Peer positions in the overview
+
+The reported screenshot shows a pair of pilots reading roughly **73 km** and **1,130 m** at zero displayed speed.
+The report contains no Destiny trace. Automated replays found two paths that can leave one client displaying an old position.
+
+- An on-grid warp can finish within the 32-tick movement window without the observer seeing the ship enter warp. Eden withholds
+  the owner's `WarpTo` during alignment, so the observer needs a fresh position, velocity and course even if both samples show
+  sublight flight. The shared movement history now records the warp exit and the observer recovers from the latest committed sample.
+- A Micro Jump Field passenger or ship moved by an area effect could change position before its connection refreshed. The
+  shared displacement now publishes its position and velocity on its movement tick. The owner's later refresh plays that
+  correction on the same tick and adopts any subsequent movement already simulated by the system.
+- A tick boundary during scene assembly could put a different stamp in a ball stream and its Destiny action. Pilot snapshots
+  and peer additions now serialize the tick captured for the sample instead of relabeling it with the later clock reading.
+
+In the inert build **3662168** source reconstruction of `code.ccp` (SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`),
+`overviewWindow.pyj` sorts by `ball.surfaceDist` and `overviewScrollEntry.pyj` formats the interpolated distance less both hull radii.
+`michelle.pyj` synchronizes Destiny commands to their source tick. Carbon's `SetBallPosition` updates both native position slots,
+and `Stop` updates the movement mode. EVE.js **261130.2** predicts ordinary warp drops in `runtime/scene/evolve.js`
+(SHA-256 `c8f663a79fe416da186fd6fc0743a90b4171a01a6ba14e2ffe3c9a31b33a346c`) and publishes a stamped teleport correction
+in `runtime/scene/pilotCommands.js` (SHA-256 `862a95d0e6b747129bc96c8332564be92c6045e95024372e2931149814f6723b`).
+The Eden regression baseline is `ae68e5d1`. [EVE University overview](https://wiki.eveuniversity.org/Overview_settings) ·
+[Carbon Destiny at 27ee40b](https://github.com/carbonengine/destiny/blob/27ee40b38a563d29054b32f64c3ebc87fabaec1f/src/Ballpark.cpp)
+
+**Automated validation.** The solution built in 10.09 seconds with zero warnings or errors. Four exact-method cases
+passed in 10.08 seconds through `tools/Test-Feature.ps1 -Filter`. The methods were
+`ShortWarpBetweenPeerRefreshesPublishesTheLandingPosition`, `DisplacedShipUpdatesBothClientsRegardlessOfRefreshOrder`,
+and `BallStreamsUseTheCapturedSimulationStampWhenTheClockTicksOver`.
+The wider filter passed 106 cases in 46.92 seconds across `PeerPositionTests`, `FlightSessionTests`, `GateActivityProtocolTests`,
+`ShipCollisionTests`, `AutoNavigationTests`, `FlightBoundaryTests`, and the subcapital and capital Micro Jump Field and Oscillator settlement cases in
+`CapitalTravelTests`. That filter excluded `WarpRequiresAValidTargetRangeAndInSpaceShip` after the initial run hit the existing
+malformed `minRange` conversion failure in `FlightRequestWire`. The late-observer warp test now requests a range larger than
+landing jitter so it can consistently check that the recorded destination is on the near side of the target. Both Python policy
+suites passed, with nine checks each. Solution style and changed-file formatting checks passed. The repository-wide formatting
+check flagged four unchanged source files and generated files in the local recovery directory. The separate width check flagged
+two existing lines in `CorporationMiningGoalProgress.cs`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Compare both overview ranges after an on-grid warp or a Micro Jump Field jump.
 
 ## Focused interdiction at NPC stargates
 
