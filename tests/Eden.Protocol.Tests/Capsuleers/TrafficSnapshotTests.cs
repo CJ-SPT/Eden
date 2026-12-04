@@ -199,6 +199,20 @@ public sealed class TrafficSnapshotTests
     }
 
     [Fact]
+    public void SnapshotIdentityMatchesLegacyDigestForOrderedJsonAndEmptySnapshot()
+    {
+        const string fingerprint = "legacy-catalog";
+        var first = Profile(name: "Zoë \"雪\" \U0001F680\n");
+        var second = Profile(900000002, "Álvaro") with { KillId = first.KillId + 1, Equipment = [] };
+
+        Assert.Equal(
+            "2073C5236C8F6F18FB2FD69703259B56E2C87F23396A71124ADD74A68328CFAF",
+            TrafficSnapshot.Identity(fingerprint, [second, first])
+        );
+        Assert.Equal("FE8BBE29226E3EC1C250590279A3A94429D39B3FB536066A0944052D67BFCB37", TrafficSnapshot.Identity(fingerprint, []));
+    }
+
+    [Fact]
     public void OptInInstalledSnapshotMatchesManifestAndSupportedHullCatalog()
     {
         string? path = Environment.GetEnvironmentVariable("EDEN_TRAFFIC_SNAPSHOT");

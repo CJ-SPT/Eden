@@ -1877,7 +1877,8 @@ internal sealed partial class ResidentEconomy
                 reader => new(reader.GetInt64(1), reader.GetInt32(2), reader.GetInt64(3)),
                 state => new(state.PilotId, state.TypeId),
                 primaryColumn: null,
-                groupedRows: new EconomySkillRows()
+                groupedRows: new EconomySkillRows(),
+                skillRowIds: new EconomySkillRowIds()
             )
         );
         Register(

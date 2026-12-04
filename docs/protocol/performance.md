@@ -6,6 +6,90 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Traffic checksum, skill storage, and refinery route memory
+
+The frozen November 27 save retained 256 MiB of character buffers after world initialization and a full collection.
+The managed heap census traced the large arrays to the initializing thread's shared array pool. The traffic snapshot
+now hashes each UTF-8 JSON profile in order using one reusable buffer. It verifies existing manifests against the
+SHA-256 digest of the fingerprint, newline and ordered profile JSON.
+
+The resident world stores skill history rows and the SQLite skill row-ID map in pages. Populated pages pack values and
+track occupied slots. Sparse pages store individual entries for old saves with large identity gaps. Pilot history uses
+the resident pilot index. The row-ID map resolves committed SQLite edits under
+world ownership. Detached checkpoints capture immutable row values for projection.
+
+Refinery site selection reuses one shortest-path search for the factory's eight-jump radius. Source and destination
+work policies apply at the endpoints, and intermediate systems can be transit-only. Moon eligibility, clearance, ore
+grades, jump ranking and moon-ID tie breaking determine the chosen site. Eden's pinned catalog supplies the gates, stations
+and moons. EVE.js 261130.2 maps authored moon mining beacons by system in `moonMiningPointAuthority.js` and
+`worldData.js`. [EVE University moon mining](https://wiki.eveuniversity.org/Moon_mining)
+
+### Automated validation
+
+The frozen November 27 traffic snapshot contains 45,136 profiles. Three fresh Release processes per build reproduced
+the exact saved manifest digest with both implementations. Median checksum allocation fell from 508.45 to 14.30 MiB.
+The initializing thread's pooled character buffers after a full collection fell from 256 MiB to 512 bytes in the
+isolated checksum probe. Evidence is under ignored `artifacts/traffic-hash-probe/`.
+
+A separate Release startup probe ran world initialization, resident economy hydration and catalog preparation against
+private copies of the same frozen save, using server GC, four logical processors and disk-backed SQLite. After a
+forced full collection, managed memory was 2,735.51 MiB on the baseline and 2,318.26 MiB with these changes, a
+417.25 MiB reduction. The baseline startup probe used `fba423dc`, whose World source matches `8620e91b`. The updated
+heap census found packed value arrays for all 2,031,393 history rows and 605,132 skill row IDs. History hydration and
+reads still create temporary row snapshots. The heap census and startup phase measurements are under ignored
+`artifacts/memory-investigation-20261204/` and `artifacts/memory-optimizations-20261204/`.
+
+The production route probe used 24 source systems with the frozen catalog and active policy. It matched 677 eligible
+station and jump-count pairs and 606 pairs with one source and destination set to transit-only. Across five warmed
+pairs, median allocation for the route search fell from 16,317,640 to 60,072 bytes. Median elapsed time fell from 33.18
+to 1.03 ms. Both paths issued zero SQL commands and opened zero connections in the warmed workload. Full refinery work
+also computes ore composition and clearance. Evidence is under ignored `artifacts/refinery-route-investigation-20261204/`.
+
+The exact checksum, routing and paged-storage selections passed. The checksum class also passed all 43 cases in 53.34 s
+with the frozen installed snapshot enabled. The route class passed 30 cases in 8 s. The focused skill selection passed
+42 cases in 33.37 s, covering signed sparse IDs, page conversion, committed SQL corrections and rollback, deterministic
+history order, concurrent checkpoint writes, and durable retry after an injected failure. Three neighboring refinery
+commissioning cases expected `Anchoring` and received `AnchorVulnerable`. All three reproduced on unchanged `8620e91b`.
+
+The Release solution build completed in 24.54 s with zero warnings or errors. The integrated selection passed all
+137 cases in 42.96 s, and both Python policy suites passed all 18 checks in 3.11 s. All changed C# files passed
+CSharpier and the 140-column check. The repository-wide format and width checks flagged baseline-identical source
+and ignored package XML.
+
+```text
+FullyQualifiedName~.TrafficSnapshotTests.|FullyQualifiedName~.CapsuleerTrafficRoutesTests.
+|FullyQualifiedName~.ResidentSkillStorageTests.|FullyQualifiedName~.ResidentEconomyTests.
+|FullyQualifiedName~.LiveWorldTests.|FullyQualifiedName~.DetachedCheckpointTests.
+|FullyQualifiedName~.IncrementalCheckpointTests.|FullyQualifiedName~.PilotTrainingTests.
+```
+
+`FullyQualifiedName=Eden.Protocol.Tests.Combat.ServerPerformanceReplayTests.ReplaySustainedBotThroughput` compared
+`8620e91b` with this change. Each Windows run used 6,000 scheduled bots across 955 communities, one automated observer,
+disk-backed SQLite and checkpoint capture, and a 3.85 GiB managed heap limit. Each run sampled the same workload for
+75 seconds and completed one final checkpoint under the frozen world's 300-second checkpoint setting. The test
+commands took 187.08 s and 174.69 s including setup and final save. Both recorded zero simulation failures, worker
+SQL commands, or worker connections. All 45 warmed observer requests per run recorded zero SQL, connections and fits.
+
+| Measurement | Baseline | Updated |
+| --- | ---: | ---: |
+| Median process working set, final half | 3.95 GiB | 3.79 GiB |
+| Peak process working set | 4.14 GiB | 4.12 GiB |
+| Managed bytes after last full collection | 3.23 GiB | 3.08 GiB |
+| Completed bot actions | 158,034 | 153,479 |
+| Final checkpoint projection allocation | 75.62 MiB | 75.53 MiB |
+
+Each build ran once with other local validation active during portions of setup or sampling. Both survivors and
+throughput depend on when the GC collects and which actions complete in the time window. The replay reports,
+raw data, and aggregated comparison are under ignored `artifacts/memory-optimizations-20261204/`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Compare managed heap and container memory after a scheduled HostCram restart at the same population and checkpoint settings.
+
 ## QA host performance metrics
 
 Build 3662168 `performancemetrics/client/metrics_fetcher.pyj` (offset 41) gates

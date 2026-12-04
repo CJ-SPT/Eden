@@ -104,7 +104,8 @@ internal sealed partial class EconomyTable<TRow, TState>(
     Action<TState?, TState?>? changed = null,
     string? primaryColumn = "Id",
     bool rowIdIsKey = false,
-    IEconomyRows<TState>? groupedRows = null
+    IEconomyRows<TState>? groupedRows = null,
+    EconomySkillRowIds? skillRowIds = null
 ) : IEconomyTable<TRow>
     where TRow : class
     where TState : class
@@ -113,13 +114,13 @@ internal sealed partial class EconomyTable<TRow, TState>(
     private const int BaselineSparseRatio = 8;
 
     private readonly Dictionary<EconomyKey, TState>? _rows = rowIdIsKey || groupedRows is not null ? null : [];
-    private readonly Dictionary<long, TState>? _integerRows = rowIdIsKey ? [] : null;
+    private readonly Dictionary<long, TState>? _integerRows = rowIdIsKey && groupedRows is null ? [] : null;
 
     // Keep the SQLite baseline only until a resident change is projected or reverted.
     private Dictionary<EconomyKey, TState?> _sqlBaselines = [];
 
     // INTEGER PRIMARY KEY tables can use SQLite's update-hook row ID directly.
-    private readonly Dictionary<long, EconomyKey>? _rowIds = rowIdIsKey ? null : [];
+    private readonly Dictionary<long, EconomyKey>? _rowIds = rowIdIsKey || skillRowIds is not null ? null : [];
     private readonly Dictionary<string, EconomyIndex<TState>> _indexes = (indexes ?? []).ToDictionary(i => i.Name);
 
     internal EconomyKey[] Matching(Expression<Func<TRow, bool>> predicate)
@@ -302,8 +303,21 @@ internal sealed partial class EconomyTable<TRow, TState>(
         }
         _sqlBaselines.Clear();
         ReclaimSparseBaselines();
+        ReloadRows(world);
+    }
+
+    private void ReloadRows(WorldDbContext world)
+    {
         _rowIds?.Clear();
-        ReadRows(world, null);
+        skillRowIds?.BeginReload();
+        try
+        {
+            ReadRows(world, null);
+        }
+        finally
+        {
+            skillRowIds?.FinishReload();
+        }
     }
 
     private void ReadRows(WorldDbContext world, IReadOnlyList<long>? rowIds)
@@ -333,6 +347,10 @@ internal sealed partial class EconomyTable<TRow, TState>(
             {
                 _rowIds[reader.GetInt64(0)] = id;
             }
+            else if (skillRowIds is not null)
+            {
+                skillRowIds.Set(reader.GetInt64(0), id);
+            }
             ReplaceFromSql(id, state);
             if (_sqlBaselines.Count != 0)
             {
@@ -348,7 +366,7 @@ internal sealed partial class EconomyTable<TRow, TState>(
         foreach (long rowId in rowIds)
         {
             EconomyKey id = new(rowId);
-            if (_rowIds is null || _rowIds.Remove(rowId, out id))
+            if (rowIdIsKey || (_rowIds is not null ? _rowIds.Remove(rowId, out id) : skillRowIds!.Remove(rowId, out id)))
             {
                 ReplaceFromSql(id, null);
                 _sqlBaselines.Remove(id);
@@ -384,9 +402,11 @@ internal sealed partial class EconomyTable<TRow, TState>(
     public void Projected(WorldDbContext world, IEconomyProjection projection)
     {
         var rows = ((EconomyProjection<TState>)projection).Rows;
+        bool rebuildRowIds =
+            skillRowIds is not null && rows.Count != 0 || _rowIds is not null && rows.Any(c => c.Key.Name is not null || c.Key.Part != 0);
         foreach (var change in rows)
         {
-            if (_rowIds is not null)
+            if (_rowIds is not null && !rebuildRowIds)
             {
                 if (change.Value is null)
                 {
@@ -406,10 +426,9 @@ internal sealed partial class EconomyTable<TRow, TState>(
                 _sqlBaselines[change.Key] = change.Value;
             }
         }
-        if (_rowIds is not null && rows.Any(c => c.Key.Name is not null || c.Key.Part != 0))
+        if (rebuildRowIds)
         {
-            _rowIds.Clear();
-            ReadRows(world, null);
+            ReloadRows(world);
         }
         ReclaimSparseBaselines();
     }

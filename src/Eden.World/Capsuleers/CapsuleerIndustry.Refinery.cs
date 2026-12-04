@@ -4,6 +4,7 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Mining;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Capsuleers;
+using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Industry;
@@ -172,7 +173,6 @@ internal sealed partial class CapsuleerIndustry
         {
             return null;
         }
-        int maxJumps = CapsuleerIndustryRules.MaximumRefinerySupplyJumps;
         var occupied = world
             .Set<SavedStructure>()
             .Where(structure =>
@@ -182,32 +182,15 @@ internal sealed partial class CapsuleerIndustry
             .ToHashSet();
         var profile = StructureCatalog.Require(catalog, AthanorType);
         List<(MoonRefinerySite Site, int Jumps, int Grades)> candidates = [];
-        foreach (int system in NearbySystems(catalog, factory.SystemId, maxJumps))
+        foreach (var (system, station, jumps, security) in RefinerySupplyStations(catalog, factory.StationId, world.Settings.Capsuleers))
         {
-            double security = catalog.Definitions.SystemSecurity.GetValueOrDefault(system, 1);
-            if (
-                security >= StructureRules.HighSecurityBoundary
-                || catalog.Definitions.StationsInSystem(system).OrderBy(station => station.Id).FirstOrDefault() is not { } station
-                || CapsuleerTrafficRoutes.ToStation(
-                    catalog,
-                    factory.StationId,
-                    station.Id,
-                    HullClass.Hauler,
-                    maximumJumps: maxJumps,
-                    policy: world.Settings.Capsuleers
-                )
-                    is not { } route
-            )
-            {
-                continue;
-            }
             var obstacles = RefineryObstacles(world, catalog, system);
             foreach (var moon in MoonMiningCatalog.Points(catalog, system))
             {
                 int grades = MoonMiningRules.Composition(moon.MoonId, security).Count(grade => ores.Contains(grade.TypeId));
                 if (grades > 0 && !occupied.Contains(moon.MoonId) && CanPlaceRefinery(moon.Position, profile, obstacles))
                 {
-                    candidates.Add((new(station.Id, moon.MoonId), route.Systems.Length, grades));
+                    candidates.Add((new(station, moon.MoonId), jumps, grades));
                 }
             }
         }
@@ -217,6 +200,40 @@ internal sealed partial class CapsuleerIndustry
             .ThenBy(candidate => candidate.Site.Moon)
             .Select(candidate => candidate.Site)
             .FirstOrDefault();
+    }
+
+    internal static IEnumerable<(int System, int Station, int Jumps, double Security)> RefinerySupplyStations(
+        CatalogDbContext catalog,
+        int sourceStation,
+        CapsuleerPopulationPolicy policy
+    )
+    {
+        var definitions = catalog.Definitions;
+        int source = catalog.RequireStation(sourceStation).SolarSystemId;
+        if (!policy.CanWork(definitions, source))
+        {
+            yield break;
+        }
+
+        // Work restrictions apply to the endpoints. A hauler can still cross transit-only and high-security systems.
+        var reachable = CapsuleerTrafficRoutes.Nearby(
+            catalog,
+            source,
+            HullClass.Hauler,
+            maximumJumps: CapsuleerIndustryRules.MaximumRefinerySupplyJumps
+        );
+        foreach (var (system, jumps) in reachable.Systems)
+        {
+            double security = definitions.SystemSecurity.GetValueOrDefault(system, 1);
+            if (
+                security < StructureRules.HighSecurityBoundary
+                && policy.CanWork(definitions, system)
+                && definitions.StationsInSystem(system).FirstOrDefault() is { } station
+            )
+            {
+                yield return (system, station.Id, jumps, security);
+            }
+        }
     }
 
     private static RefineryObstacle[] RefineryObstacles(WorldAction world, CatalogDbContext catalog, int system) =>

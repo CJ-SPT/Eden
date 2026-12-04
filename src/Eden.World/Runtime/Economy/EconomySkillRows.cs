@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Runtime.InteropServices;
 using Eden.Data.World.Skills;
 
 namespace Eden.World.Runtime.Economy;
@@ -162,4 +163,26 @@ internal sealed class EconomySkillRows : IEconomyRows<EconomyPilotSkill>
 
         IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
+}
+
+internal sealed class EconomySkillRowIds
+{
+    private readonly EconomyPagedRows<SkillKey> _rows = new(pageShift: 12);
+
+    internal void Set(long rowId, EconomyKey key) => _rows.Set(rowId, new(key.Id, checked((int)key.Part)));
+
+    internal bool Remove(long rowId, out EconomyKey key)
+    {
+        bool found = _rows.Remove(rowId, out var saved);
+        key = new(saved.PilotId, saved.TypeId);
+        return found;
+    }
+
+    internal void BeginReload() => _rows.BeginReload();
+
+    internal void FinishReload() => _rows.FinishReload();
+
+    // Preserve the full database widths without four bytes of padding per resident mapping.
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    private readonly record struct SkillKey(long PilotId, int TypeId);
 }

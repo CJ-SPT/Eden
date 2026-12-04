@@ -211,6 +211,59 @@ public sealed class CapsuleerTrafficRoutesTests
     }
 
     [Fact]
+    public void RefinerySupplyStationsKeepEndpointPolicyStationPriorityAndExactJumpBoundary()
+    {
+        using Fixture fixture = new();
+        int highSecurity = FirstSystem;
+        int source = FirstSystem + 1;
+        int nearest = FirstSystem + 2;
+        int transit = FirstSystem + 4;
+        int boundary = FirstSystem + 8;
+        int beyond = FirstSystem + 10;
+        int[] route =
+        [
+            source,
+            highSecurity,
+            nearest,
+            FirstSystem + 3,
+            transit,
+            FirstSystem + 5,
+            FirstSystem + 6,
+            FirstSystem + 9,
+            boundary,
+            beyond,
+        ];
+        foreach (var (from, to) in route.Zip(route.Skip(1)))
+        {
+            fixture.Connect(from, to);
+        }
+        fixture.AddStation(FirstStation, source);
+        fixture.AddStation(FirstStation + 1, highSecurity);
+        fixture.AddStation(FirstStation + 8, nearest);
+        fixture.AddStation(FirstStation + 2, nearest);
+        fixture.AddStation(FirstStation + 3, transit);
+        fixture.AddStation(FirstStation + 4, boundary);
+        fixture.AddStation(FirstStation + 5, beyond);
+
+        using CatalogDbContext catalog = new(fixture.Path);
+        CapsuleerPopulationPolicy policy = new();
+        policy = policy with { SystemAccess = policy.SystemAccess.Add(transit, CapsuleerRegionAccess.TransitOnly) };
+        var stations = CapsuleerIndustry.RefinerySupplyStations(catalog, FirstStation, policy).OrderBy(stop => stop.Jumps).ToArray();
+        Assert.Equal(
+            [(source, FirstStation, 0), (nearest, FirstStation + 2, 2), (boundary, FirstStation + 4, 8)],
+            stations.Select(stop => (stop.System, stop.Station, stop.Jumps))
+        );
+        foreach (var stop in stations)
+        {
+            var path = CapsuleerTrafficRoutes.ToStation(catalog, FirstStation, stop.Station, HullClass.Hauler, policy: policy);
+            Assert.NotNull(path);
+            Assert.Equal(stop.Jumps, path.Systems.Length - 1);
+        }
+        var sourceTransitOnly = policy with { SystemAccess = policy.SystemAccess.Add(source, CapsuleerRegionAccess.TransitOnly) };
+        Assert.Empty(CapsuleerIndustry.RefinerySupplyStations(catalog, FirstStation, sourceTransitOnly));
+    }
+
+    [Fact]
     public void OneReachableStationProducesRealOutAndBackTurnarounds()
     {
         using Fixture fixture = new();

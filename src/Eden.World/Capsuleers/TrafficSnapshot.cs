@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -197,16 +198,30 @@ internal sealed class TrafficSnapshot(
             profile.Equipment.OrderBy(item => item.Flag).ThenBy(item => item.TypeId).Select(item => $"{item.Flag}:{item.TypeId}")
         );
 
-    internal static string Identity(string fingerprint, IEnumerable<TrafficProfile> values) =>
-        Convert.ToHexString(
-            SHA256.HashData(
-                Encoding.UTF8.GetBytes(
-                    fingerprint
-                        + "\n"
-                        + string.Join("\n", values.OrderBy(profile => profile.KillId).Select(profile => JsonSerializer.Serialize(profile)))
-                )
-            )
-        );
+    internal static string Identity(string fingerprint, IEnumerable<TrafficProfile> values)
+    {
+        // The manifest hashes the fingerprint followed by a newline and the ordered JSON records separated by newlines.
+        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        hash.AppendData(Encoding.UTF8.GetBytes(fingerprint));
+        hash.AppendData("\n"u8);
+        ArrayBufferWriter<byte> bytes = new();
+        using Utf8JsonWriter writer = new(bytes);
+        bool first = true;
+        foreach (var profile in values.OrderBy(profile => profile.KillId))
+        {
+            if (!first)
+            {
+                hash.AppendData("\n"u8);
+            }
+            first = false;
+            JsonSerializer.Serialize(writer, profile);
+            writer.Flush();
+            hash.AppendData(bytes.WrittenSpan);
+            bytes.ResetWrittenCount();
+            writer.Reset(bytes);
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
+    }
 
     internal static void Write(string path, TrafficSnapshotManifest metadata, IReadOnlyList<TrafficProfile> values)
     {

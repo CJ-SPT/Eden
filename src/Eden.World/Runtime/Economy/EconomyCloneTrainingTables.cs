@@ -256,7 +256,8 @@ internal sealed partial class ResidentEconomy
                 readOnly: false,
                 indexes: [new("PilotId", row => row.PilotId, member: EconomyIndexMember.RowId)],
                 primaryColumn: "Id",
-                rowIdIsKey: true
+                rowIdIsKey: true,
+                groupedRows: new EconomyTrainingLogRows()
             )
         );
         Register(
