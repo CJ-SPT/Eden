@@ -43,11 +43,12 @@ public sealed class InventoryStackMergeTests
         Assert.Equal(2, changes.Length);
         var target = Assert.Single(changes, change => change.Item.Id == f.Target);
         Assert.Equal(560 + quantity, target.Item.Quantity);
-        Assert.Equal(560, target.Previous[InventoryColumn.Quantity]);
+        Assert.False(target.Previous.ContainsKey(InventoryColumn.Quantity));
+        Assert.Equal(560, target.Previous[InventoryColumn.StackSize]);
         var source = Assert.Single(changes, change => change.Item.Id == f.Source);
         Assert.Equal(partial ? f.Location : (long)InventoryLocation.Graveyard, source.Item.LocationId);
         Assert.Equal(partial ? 50 : 80, source.Item.Quantity);
-        Assert.Equal(partial ? 80 : f.Location, source.Previous[partial ? InventoryColumn.Quantity : InventoryColumn.Location]);
+        Assert.Equal(partial ? 80 : f.Location, source.Previous[partial ? InventoryColumn.StackSize : InventoryColumn.Location]);
         f.Db.Services.Dispose();
         _ = WorldInitialization.Open(f.Db.Path);
         var saved = f.Snapshot();

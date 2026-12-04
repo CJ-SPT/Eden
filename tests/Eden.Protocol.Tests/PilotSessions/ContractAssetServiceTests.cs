@@ -200,7 +200,6 @@ public sealed class ContractAssetServiceTests
         Assert.Equal("OnItemChange", notifications[0].Name);
         Assert.Equal(id, notifications[0].Item.Id);
         Assert.Equal(13, notifications[0].Item.Quantity);
-        Assert.Equal(20, notifications[0].Previous[InventoryColumn.Quantity]);
         Assert.Equal(20, notifications[0].Previous[InventoryColumn.StackSize]);
         Assert.Equal(7, notifications[1].Item.Quantity);
         Assert.Equal(0, notifications[1].Previous[InventoryColumn.Location]);

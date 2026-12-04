@@ -776,6 +776,8 @@ public sealed partial class MiningTests
         );
         Assert.Equal(0L, insertion[(long)InventoryColumn.Location]);
         Assert.Equal(0, insertion[(long)InventoryColumn.Flag]);
+        Assert.False(insertion.ContainsKey((long)InventoryColumn.Quantity));
+        Assert.Equal(0, insertion[(long)InventoryColumn.StackSize]);
         mining.Advance(context);
         Assert.Equal(9937, fixture.Remaining());
         var effect = context.Notifications.First(n => n.Name == "OnGodmaShipEffect").Arguments;
@@ -816,6 +818,33 @@ public sealed partial class MiningTests
         Assert.Equal(remaining, fixture.Remaining());
         Assert.Null(mining.CallWire(context, "dogmaIM", "Deactivate", [module, "miningLaser"]));
         Assert.Equal(remaining, fixture.Remaining());
+    }
+
+    [Fact]
+    public void ExistingOreQuantityChangeUsesStackSizeWithoutIxQuantityKey()
+    {
+        using Fixture fixture = new();
+        var (context, _, mining, module) = fixture.Client();
+
+        Assert.Null(mining.CallWire(context, "dogmaIM", "Activate", [module, "miningLaser", Fixture.Asteroid, 0L]));
+        fixture.Clock.Milliseconds += 10000;
+        mining.Advance(context);
+        fixture.Clock.Milliseconds++;
+        mining.Advance(context);
+        var priorOre = Assert.Single(fixture.Inventory.List(context.Pilot.PilotId, context.Pilot.ShipId), i => i.TypeId == 1230);
+
+        context.Notifications.Clear();
+        Assert.Null(mining.CallWire(context, "dogmaIM", "Activate", [module, "miningLaser", Fixture.Asteroid, 0L]));
+        fixture.Clock.Milliseconds += 10000;
+        mining.Advance(context);
+        fixture.Clock.Milliseconds++;
+        mining.Advance(context);
+
+        var change = Assert.Single(context.Notifications.OfType<ItemChanged>());
+        Assert.Equal(priorOre.Id, change.Item.Id);
+        Assert.True(change.Item.Quantity > priorOre.Quantity);
+        Assert.DoesNotContain(InventoryColumn.Quantity, change.Previous.Keys);
+        Assert.Equal(priorOre.Quantity, change.Previous[InventoryColumn.StackSize]);
     }
 
     [Fact]

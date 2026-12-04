@@ -45,7 +45,7 @@ public sealed partial class StructureCompressionTests
             Assert.Equal(expected, notice.Item.Quantity);
             Assert.Equal(pair.Compressed, notice.Previous[InventoryColumn.Type]);
             Assert.Equal((long)HoldCargoGroup.CompressedGas, notice.Previous[InventoryColumn.Group]);
-            Assert.Equal(quantity, notice.Previous[InventoryColumn.Quantity]);
+            Assert.Equal(quantity, notice.Previous[InventoryColumn.StackSize]);
         }
         else
         {

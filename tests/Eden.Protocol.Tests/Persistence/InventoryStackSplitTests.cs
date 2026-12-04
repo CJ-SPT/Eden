@@ -45,7 +45,7 @@ public sealed class InventoryStackSplitTests
         Assert.Equal(2, changes.Length);
         Assert.Equal(f.ItemId, changes[0].Item.Id);
         Assert.Equal(49, changes[0].Item.Quantity);
-        Assert.Equal(50, changes[0].Previous[InventoryColumn.Quantity]);
+        Assert.False(changes[0].Previous.ContainsKey(InventoryColumn.Quantity));
         Assert.Equal(50, changes[0].Previous[InventoryColumn.StackSize]);
         Assert.Equal(1, changes[1].Item.Quantity);
         Assert.NotEqual(f.ItemId, changes[1].Item.Id);

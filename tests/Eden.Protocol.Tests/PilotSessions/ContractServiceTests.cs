@@ -321,7 +321,8 @@ public sealed class ContractServiceTests
         Assert.Equal("OnContractCreated", Assert.Single(f.Owner.Context.Notifications.OfType<ContractEvent>()).Name);
         var changed = Assert.Single(f.Owner.Context.Notifications.OfType<ItemChanged>());
         Assert.Equal(13, changed.Item.Quantity);
-        Assert.Equal(20, changed.Previous[InventoryColumn.Quantity]);
+        Assert.False(changed.Previous.ContainsKey(InventoryColumn.Quantity));
+        Assert.Equal(20, changed.Previous[InventoryColumn.StackSize]);
         f.Guest.Advance();
         Assert.Equal("OnContractAssigned", Assert.Single(f.Guest.Context.Notifications.OfType<ContractEvent>()).Name);
         var login = Fields(Reply(f.Guest.Call("GetLoginInfo", [])));

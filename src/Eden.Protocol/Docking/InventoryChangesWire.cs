@@ -55,12 +55,9 @@ internal static class InventoryChangesWire
             // updates capacity but does not insert an unknown item in invCache.
             old[InventoryColumn.Location] = 0L;
             old[InventoryColumn.Flag] = 0;
-            // Assembled rows encode quantity as -1. invCache rejects a quantity
-            // change on that row; stacksize still describes its prior absence.
-            if (!item.Singleton)
-            {
-                old[InventoryColumn.Quantity] = 0;
-            }
+            // Do not include ixQuantity: invCache logs a stack trace whenever
+            // that key is present. StackSize is translated to the prior quantity
+            // by the client and is enough to describe the absent stack.
             old[InventoryColumn.StackSize] = 0;
         }
         else
@@ -95,13 +92,8 @@ internal static class InventoryChangesWire
             }
             if (previous.Quantity != item.Quantity)
             {
-                // A coalesced batch can consume a whole stack and fit its last unit
-                // under the original ID. invCache rejects ixQuantity when the new
-                // physical quantity is negative; ixStackSize carries the old count.
-                if (!item.Singleton)
-                {
-                    old[InventoryColumn.Quantity] = previous.Quantity;
-                }
+                // ixQuantity triggers invCache's diagnostic traceback. ixStackSize
+                // is translated to the prior quantity by the client, so send only it.
                 old[InventoryColumn.StackSize] = previous.Quantity;
             }
         }
