@@ -23,6 +23,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Crystal damage in inventory](#crystal-damage-in-inventory)
 - [Fitted ship repackaging](#fitted-ship-repackaging)
 - [Confirmed rigged ship repackaging](#confirmed-rigged-ship-repackaging)
+- [Used drone repackaging](#used-drone-repackaging)
 - [Inactive ship transfers and move-rule audit, November 15, 2026](#inactive-ship-transfers-and-move-rule-audit-november-15-2026)
 
 - [Container stacking and fitting, November 15, 2026](#container-stacking-and-fitting-november-15-2026)
@@ -1501,6 +1502,34 @@ cargo offload comparison. Eden uses the existing resident unfit and inventory tr
 the confirmation and rollback, fitted module and charge recovery, rig deletion, cargo, replay and checkpoint reopen.
 It and `NativeStackAndRepackageFormsValidateTheirWireShapeAndPublishChanges` passed in 8.49 seconds after a 6.68-second
 build. The feature audit records the combined validation.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+### Used drone repackaging
+
+Recalled or recovered drones can be repackaged in the pilot's personal Item Hangar at the current docked location.
+The operation keeps the item ID, clears the singleton flag and removes the stored drone state in the same resident
+transaction. The existing `OnItemChange` updates the item to a stackable unit. Repeating the request for an already
+packaged unit is inert. Armor or hull damage returns `CantRepackageDamagedItem` and rolls back the batch. Shield charge
+does not affect eligibility. Abyssal drones remain ineligible. The existing Upwell tether repairs drones in the drone bay.
+Station repair currently supports ships and modules.
+
+Build **3662168** `repackaging/__init__.pyj` (`b3308023f09c`) admits category 18 and checks armor and hull damage.
+`menucheckers/itemCheckers.pyj` (`45ec43a22336`) offers the action for a singleton directly in the personal hangar.
+`invItemFunctions.pyj` (`add346b1e1bc`) uses the existing dockable-keyed `RepackageItems` request and damage message.
+These modules come from the original `code.ccp` (`37fb2af4fa0e`). The pinned catalog identifies Hobgoblin I (2454)
+and Hornet I (2464) as category 18. EVE.js **261130.2** `repackagingSupport.js` (`9426abd134e3`, lines 278–305,
+509–515, 590–615 and 733–751) corroborates personal hangar eligibility, damage checks and conversion of a non-ship
+singleton to a stackable item.
+[EVE University on repackaging](https://wiki.eveuniversity.org/Assembling_and_repackaging#How_To_Repackage) ·
+[EVE University on drone damage](https://wiki.eveuniversity.org/Drones#Damaged_drones)
+
+**Automated validation.** `DroneRecoveryTests.RecalledDronesRepackageAfterRepairAndStackAcrossCheckpoint` reproduced
+the rejection before the fix. It covers launch and recall, shield-only repackaging, separate armor and hull rejection,
+batch rollback, notifications, stacking with unused stock and checkpoint projection. All 33 focused cases passed in
+45.94 seconds, including ship and container repackaging, module damage, tether repair and mutation coverage. The
+solution built in 13.18 seconds with zero warnings or errors. Both Python policy suites passed. CSharpier passed on
+the changed files. Repository-wide formatting and line-width checks reported existing issues outside the change.
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 

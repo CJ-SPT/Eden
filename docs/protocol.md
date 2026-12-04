@@ -927,6 +927,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Corporation Market Deliveries withdrawal](protocol/inventory.md#corporation-market-delivery-withdrawal)
 - [Fitted ship repackaging](protocol/inventory.md#fitted-ship-repackaging)
 - [Confirmed rigged ship repackaging](protocol/inventory.md#confirmed-rigged-ship-repackaging)
+- [Used drone repackaging](protocol/inventory.md#used-drone-repackaging)
 - [Inactive ship transfers and move-rule audit](protocol/inventory.md#inactive-ship-transfers-and-move-rule-audit-november-15-2026)
 - [Crystal damage in inventory](protocol/inventory.md#crystal-damage-in-inventory)
 - [Container stacking and fitting](protocol/inventory.md#container-stacking-and-fitting-november-15-2026)

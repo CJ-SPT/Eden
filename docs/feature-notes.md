@@ -755,6 +755,9 @@ insurance. The hull must be undamaged and free of cargo and rigs.
 [Fitted ship repackaging](protocol/inventory.md#fitted-ship-repackaging) ·
 [Stacking and repackaging](protocol/inventory.md#production-stack-consolidation-and-repackaging-november-6-2026)
 
+Recalled or recovered drones with intact armor and hull can be repackaged in personal Item Hangar and stacked with unused drones.
+[Used drone repackaging](protocol/inventory.md#used-drone-repackaging)
+
 ## Combat and NPC populations
 
 - **CONCORD Rogue Analysis Beacon.** On an enabled host, eligible capitals can link a deployed beacon using character energy
