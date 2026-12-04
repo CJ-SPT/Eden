@@ -339,6 +339,7 @@ internal static partial class WorldConnections
             try
             {
                 base.Open();
+                world.ConfigureCompatibilityConnection(this);
                 using var command = CreateCommand();
                 command.CommandText = "PRAGMA temp_store=MEMORY";
                 command.ExecuteNonQuery();

@@ -196,7 +196,8 @@ internal static class ServerServices
                     ess: surveillance.Enabled ? provider.GetRequiredService<Eden.World.Combat.EssBankStore>() : null,
                     loginMilestones: provider.GetRequiredService<Eden.World.Redemption.AccountLoginMilestoneStore>(),
                     starbases: legacyTowers.Enabled,
-                    npcMiningFleets: miningFleets.Enabled
+                    npcMiningFleets: miningFleets.Enabled,
+                    diskSqliteBacking: Environment.GetEnvironmentVariable("EDEN_LIVE_SQLITE_FILE") == "1"
                 )
             );
         }

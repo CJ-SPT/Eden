@@ -164,20 +164,5 @@ internal sealed class WorldSnapshot(
             ? $"{error.Message} {details}."
             : error.Message;
 
-    public void Dispose() => DisposeDatabase(database, captureFile);
-
-    internal static void DisposeDatabase(SqliteConnection? image, string? path)
-    {
-        try
-        {
-            image?.Dispose();
-        }
-        finally
-        {
-            if (path is not null)
-            {
-                CheckpointCaptureFile.Delete(path);
-            }
-        }
-    }
+    public void Dispose() => WorldScratchFiles.Close(database, captureFile);
 }

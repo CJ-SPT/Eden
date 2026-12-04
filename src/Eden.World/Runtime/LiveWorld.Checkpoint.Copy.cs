@@ -27,7 +27,7 @@ internal sealed partial class LiveWorld
         {
             if (_diskCheckpointCapture)
             {
-                captureFile = CheckpointCaptureFile.Create(_path);
+                captureFile = WorldScratchFiles.CreateCapture(_path);
             }
             database = captureFile is null
                 ? new("Data Source=:memory:;Pooling=False;Foreign Keys=True")
@@ -60,7 +60,7 @@ internal sealed partial class LiveWorld
                     }
                     if (backup is null)
                     {
-                        backup = new(_memory, database);
+                        backup = new(_compatibility, database);
                         Volatile.Write(ref _checkpointCopying, true);
                         Interlocked.Increment(ref _checkpointCopies);
                     }
@@ -143,7 +143,7 @@ internal sealed partial class LiveWorld
             {
                 if (!transferred)
                 {
-                    WorldSnapshot.DisposeDatabase(database, captureFile);
+                    WorldScratchFiles.Close(database, captureFile);
                 }
             }
         }

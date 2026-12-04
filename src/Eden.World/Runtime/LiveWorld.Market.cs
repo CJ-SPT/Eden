@@ -157,7 +157,7 @@ internal sealed partial class LiveWorld
         {
             return [];
         }
-        using var command = _memory.CreateCommand();
+        using var command = _compatibility.CreateCommand();
         command.CommandText = """
             SELECT StationId,SystemId,RegionId,Bid,TypeId FROM WorldMarketOrder WHERE Id IN (SELECT value FROM json_each($npc))
             UNION ALL

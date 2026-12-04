@@ -58,7 +58,8 @@ internal sealed partial class LiveWorld : IDisposable
     private const int RetainedCheckpointReports = 32;
     private readonly string _path;
     private readonly WorldDatabase _database;
-    private readonly SqliteConnection _memory;
+    private readonly SqliteConnection _compatibility;
+    private readonly string? _compatibilityFile;
     private readonly FileStream _ownership;
     private readonly TimeProvider _clock;
     private readonly Action<SqliteConnection, string>? _persist;
@@ -196,7 +197,7 @@ internal sealed partial class LiveWorld : IDisposable
             )
         )
         {
-            using WorldDbContext directory = new(_memory);
+            using WorldDbContext directory = new(_compatibility);
             OwnerDirectory.Observe(directory, Economy, changes);
         }
         var marketLocations = residentMarketLocations ?? MarketLocations(changes);
@@ -548,7 +549,8 @@ internal sealed partial class LiveWorld : IDisposable
         Eden.World.Combat.EssBankStore? ess = null,
         Eden.World.Redemption.AccountLoginMilestoneStore? loginMilestones = null,
         bool starbases = false,
-        bool npcMiningFleets = false
+        bool npcMiningFleets = false,
+        bool diskSqliteBacking = false
     )
     {
         Fleets = fleets;
@@ -585,19 +587,21 @@ internal sealed partial class LiveWorld : IDisposable
         _diskCheckpointCapture = diskCheckpointCapture;
         Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
         _ownership = new(_path + ".owner", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
-        ConnectionString = new SqliteConnectionStringBuilder
-        {
-            DataSource = "eden-world-" + Guid.NewGuid().ToString("N"),
-            Mode = SqliteOpenMode.Memory,
-            Cache = SqliteCacheMode.Shared,
-            ForeignKeys = true,
-            Pooling = false,
-        }.ToString();
-        _memory = new(ConnectionString);
         try
         {
-            CheckpointCaptureFile.Reclaim(_path);
-            _memory.Open();
+            WorldScratchFiles.Reclaim(_path);
+            _compatibilityFile = diskSqliteBacking ? WorldScratchFiles.CreateLiveSqlite(_path) : null;
+            ConnectionString = new SqliteConnectionStringBuilder
+            {
+                DataSource = _compatibilityFile ?? "eden-world-" + Guid.NewGuid().ToString("N"),
+                Mode = diskSqliteBacking ? SqliteOpenMode.ReadWrite : SqliteOpenMode.Memory,
+                Cache = SqliteCacheMode.Shared,
+                ForeignKeys = true,
+                Pooling = false,
+            }.ToString();
+            _compatibility = new(ConnectionString);
+            _compatibility.Open();
+            ConfigureCompatibilityConnection(_compatibility);
             using (var disk = WorldConnections.FileConnection(_path))
             {
                 disk.Open();
@@ -615,10 +619,10 @@ internal sealed partial class LiveWorld : IDisposable
                     throw new IOException("The saved world could not leave WAL mode. Stop other users of this world before opening it.");
                 }
                 using var copyPhase = SessionPerformance.Phase("startup.worldCopy");
-                disk.BackupDatabase(_memory);
+                disk.BackupDatabase(_compatibility);
             }
             _observedDataVersion = DataVersion();
-            using (WorldDbContext directory = new(_memory))
+            using (WorldDbContext directory = new(_compatibility))
             {
                 using var directoryPhase = SessionPerformance.Phase("startup.ownerDirectory");
                 OwnerDirectory = new(directory);
@@ -647,8 +651,7 @@ internal sealed partial class LiveWorld : IDisposable
             {
                 s_worlds.TryRemove(_path, out _);
             }
-            _memory.Dispose();
-            _ownership.Dispose();
+            CloseCompatibility();
             throw;
         }
     }
@@ -756,9 +759,34 @@ internal sealed partial class LiveWorld : IDisposable
         }
     }
 
+    internal void ConfigureCompatibilityConnection(SqliteConnection connection)
+    {
+        if (_compatibilityFile is null)
+        {
+            return;
+        }
+        // Limit SQLite's usual page cache size and let the OS reclaim file pages. The scratch image can be
+        // rebuilt from the durable checkpoint after a crash. Keep the rollback journal for transactions.
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA main.cache_size=-32768; PRAGMA main.mmap_size=0; PRAGMA main.synchronous=OFF";
+        command.ExecuteNonQuery();
+    }
+
+    private void CloseCompatibility()
+    {
+        try
+        {
+            WorldScratchFiles.Close(_compatibility, _compatibilityFile);
+        }
+        finally
+        {
+            _ownership.Dispose();
+        }
+    }
+
     private long DataVersion()
     {
-        using var command = _memory.CreateCommand();
+        using var command = _compatibility.CreateCommand();
         command.CommandText = "PRAGMA data_version";
         SessionPerformance.CheckpointMetadataCommand(command.CommandText);
         return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
@@ -879,7 +907,7 @@ internal sealed partial class LiveWorld : IDisposable
                 Interlocked.Increment(ref _checkpointCopies);
                 try
                 {
-                    _copy!(_memory, database);
+                    _copy!(_compatibility, database);
                 }
                 finally
                 {
@@ -998,7 +1026,7 @@ internal sealed partial class LiveWorld : IDisposable
             {
                 try
                 {
-                    Economy.RebaseSavedNpcMarketOrders(_memory, orders);
+                    Economy.RebaseSavedNpcMarketOrders(_compatibility, orders);
                 }
                 catch (Exception exception)
                 {
@@ -1007,7 +1035,7 @@ internal sealed partial class LiveWorld : IDisposable
             }
             try
             {
-                Economy.RebaseSavedHistories(_memory, snapshot.Economy);
+                Economy.RebaseSavedHistories(_compatibility, snapshot.Economy);
             }
             catch (Exception exception)
             {
@@ -1025,7 +1053,7 @@ internal sealed partial class LiveWorld : IDisposable
 
     internal static void PersistSnapshot(SqliteConnection snapshot, string path)
     {
-        string staging = CheckpointCaptureFile.StagingPath(path);
+        string staging = WorldScratchFiles.StagingPath(path);
         try
         {
             using (var disk = WorldConnections.FileConnection(staging))
@@ -1037,7 +1065,7 @@ internal sealed partial class LiveWorld : IDisposable
         }
         finally
         {
-            CheckpointCaptureFile.Delete(staging);
+            WorldScratchFiles.Delete(staging);
         }
     }
 
@@ -1117,8 +1145,7 @@ internal sealed partial class LiveWorld : IDisposable
                 }
                 _disposed = true;
                 s_worlds.TryRemove(_path, out _);
-                _memory.Dispose();
-                _ownership.Dispose();
+                CloseCompatibility();
             }
         }
         _timer.Dispose();

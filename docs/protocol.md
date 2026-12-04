@@ -1113,6 +1113,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Shared bookmark folders and access lists](protocol/navigation.md#shared-bookmark-folders-and-access-lists--november-11-2026)
 - [Dynamic and scan-result bookmarks](protocol/navigation.md#dynamic-and-scan-result-bookmarks--november-11-2026)
 - [Star map statistics](protocol/navigation.md#star-map-statistics-november-20-2026)
+- [Disk backing for the live SQLite image](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
 - [Memory reclamation after runtime churn](protocol/performance.md#memory-reclamation-after-runtime-churn)
 - [QA host performance metrics](protocol/performance.md#qa-host-performance-metrics)
 - [Compact resident rows and map history](protocol/performance.md#compact-resident-rows-and-map-history)
