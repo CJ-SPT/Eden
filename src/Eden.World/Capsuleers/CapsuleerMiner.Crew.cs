@@ -1,12 +1,6 @@
 using Eden.Gameplay.Capsuleers;
-using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
-using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Mining;
-using Eden.World.Catalog;
-using Eden.World.Fittings;
-using Eden.World.Mining;
-using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Capsuleers;
 
@@ -62,17 +56,5 @@ internal sealed partial class CapsuleerMiner
                 )
             )
             .MinBy(rock => (claimed.Contains(rock.Id), Distance(rock), rock.Id));
-    }
-
-    private double MiningReach(WorldAction world, CatalogDbContext catalog, InventoryItem laser)
-    {
-        var ship = PilotFittingStore.ShipAttributes(world, catalog, pilotId);
-        var module = PilotMiningStore.ModuleAttributes(world, catalog, pilotId, laser);
-        // Account for the final subwarp step and lock before reaching the edge of the laser's range.
-        double reach = Math.Min(
-            ship.GetValueOrDefault(DogmaAttributeId.MaxTargetRange),
-            module.GetValueOrDefault(DogmaAttributeId.MaxRange)
-        );
-        return reach > 0 ? reach * 0.8 : ApproachRange * 2;
     }
 }

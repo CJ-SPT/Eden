@@ -553,6 +553,8 @@ internal sealed partial class PilotFittingStore
             CheckHull(catalog, item.TypeId, pilot.ActiveShip.TypeId);
         }
         item.Online = online;
+        FittingCalculation? validatedFit = null;
+        var fittingPosition = pilot.ActiveShip.Position;
         if (online)
         {
             var calculation = FittingCalculation.Read(world, catalog, pilot);
@@ -574,6 +576,7 @@ internal sealed partial class PilotFittingStore
                 item.Online = false;
                 return [];
             }
+            validatedFit = calculation;
             if (mode == ModuleOnlineMode.InSpaceWithCapacitorCost)
             {
                 double charge = ModuleFittingRules.CapacitorAfterOnlining(
@@ -586,7 +589,15 @@ internal sealed partial class PilotFittingStore
             }
         }
         world.SaveChanges();
-        var cascaded = FittingChanges.Finish(world, catalog, pilot, checkpoint, now);
+        // A resident save refreshes the position link. Rebuild if this changes the fitting environment.
+        var cascaded = FittingChanges.Finish(
+            world,
+            catalog,
+            pilot,
+            checkpoint,
+            now,
+            validatedFit: world is EconomyTransaction && ReferenceEquals(fittingPosition, pilot.ActiveShip.Position) ? validatedFit : null
+        );
         return new[] { new InventoryChange(previous with { Online = online }, previous) }.Concat(cascaded).ToArray();
     }
 
@@ -629,6 +640,7 @@ internal sealed partial class PilotFittingStore
             }
             item.Online = true;
         }
+        var fittingPosition = pilot.ActiveShip.Position;
         var calculation = FittingCalculation.Read(world, catalog, pilot);
         ModuleFittingConstraints.CheckOnline(FittingChanges.ReadConstraints(catalog, calculation));
         var attributes = ShipAttributes(world, catalog, pilot, calculation: calculation);
@@ -642,7 +654,14 @@ internal sealed partial class PilotFittingStore
             throw new InvalidDataException("Insufficient CPU or power grid for the complete fit.");
         }
         world.SaveChanges();
-        FittingChanges.Finish(world, catalog, pilot, before, now);
+        FittingChanges.Finish(
+            world,
+            catalog,
+            pilot,
+            before,
+            now,
+            validatedFit: world is EconomyTransaction && ReferenceEquals(fittingPosition, pilot.ActiveShip.Position) ? calculation : null
+        );
     }
 
     internal static IReadOnlyDictionary<DogmaAttributeId, double> ReadModuleAttributes(

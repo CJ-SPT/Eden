@@ -293,10 +293,15 @@ internal sealed partial class EconomyTransaction(
         {
             throw new InvalidOperationException("The economic view already committed.");
         }
-        if (!_sets.TryGetValue(typeof(T), out var rows))
+        Type type = typeof(T);
+        if (!_sets.TryGetValue(type, out var rows))
         {
             rows = store.Open<T>(this);
-            _sets.Add(typeof(T), rows);
+            _sets.Add(type, rows);
+            if (_fitInputSets is { } fitInputs && s_fitInputs.Contains(type))
+            {
+                fitInputs.Add(rows);
+            }
         }
         return (EconomySet<T>)rows;
     }

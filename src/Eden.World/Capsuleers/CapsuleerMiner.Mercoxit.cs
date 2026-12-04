@@ -14,7 +14,7 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerMiner
 {
-    private MercoxitExpedition? PrepareMercoxitExpedition(IReadOnlyList<InventoryItem> aboard)
+    private MercoxitExpedition? PrepareMercoxitExpedition()
     {
         var catalog = _operation.Catalog;
         if (
@@ -49,7 +49,9 @@ internal sealed partial class CapsuleerMiner
         }
         int laser = (int)MiningLaserType.DeepCoreMiningLaserI;
         bool equipped =
-            aboard.Any(item => item.TypeId == laser && InventoryDefinitions.IsHighSlot(item.FlagId))
+            PilotInventoryStore
+                .List(world, catalog, pilotId, Pilot.ShipId)
+                .Any(item => item.TypeId == laser && InventoryDefinitions.IsHighSlot(item.FlagId))
             || PilotInventoryStore
                 .List(world, catalog, pilotId, Pilot.StationId)
                 .Any(item => item.TypeId == laser && item.FlagId == (int)InventoryFlag.Hangar);

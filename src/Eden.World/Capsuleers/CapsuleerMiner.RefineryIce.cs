@@ -4,6 +4,7 @@ using Eden.Gameplay.Mining;
 using Eden.Gameplay.Ships;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
+using Eden.World.Inventory;
 using Eden.World.Mining;
 using Eden.World.Runtime.Economy;
 
@@ -35,10 +36,12 @@ internal sealed partial class CapsuleerMiner
         return true;
     }
 
-    private bool TryLaunchRefineryIce(EconomyTransaction world, IReadOnlyList<InventoryItem> aboard, int[] products)
+    private bool TryLaunchRefineryIce(EconomyTransaction world, int[] products)
     {
         var catalog = _operation.Catalog;
-        var harvester = aboard.FirstOrDefault(item => CapsuleerIndustry.IsIceHarvester(catalog, item));
+        var harvester = PilotInventoryStore
+            .List(world, catalog, pilotId, Pilot.ShipId)
+            .FirstOrDefault(item => CapsuleerIndustry.IsIceHarvester(catalog, item));
         if (harvester is null)
         {
             return false;

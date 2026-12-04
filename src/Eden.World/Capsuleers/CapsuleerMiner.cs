@@ -1,6 +1,7 @@
 using Eden.Data.Catalog;
 using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Combat;
+using Eden.Data.World.Inventory;
 using Eden.Data.World.Mining;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
@@ -677,7 +678,13 @@ internal sealed partial class CapsuleerMiner(
             _warpBlocked = false;
             _navigation = NavigationState.Restore(Work.Navigation, Pilot.Flight);
             using CatalogDbContext catalog = new(database.CatalogPath);
-            _laser = PilotInventoryStore.List(world, catalog, id, Pilot.ShipId).FirstOrDefault(i => i.Id == Work.ModuleId);
+            _laser =
+                Work.ModuleId > 0
+                && world.Set<OwnedItem>().Find(Work.ModuleId) is { } module
+                && module.OwnerId == pilotId
+                && module.LocationId == Pilot.ShipId
+                    ? PilotInventoryStore.Read(catalog, module)
+                    : null;
             _miningReach = _laser is null ? 0 : MiningReach(world, catalog, _laser);
             var stagedReturn =
                 Work.FactoryStage is { StructureId: > 0 } stage && Work.TargetId == stage.StructureId
@@ -830,8 +837,7 @@ internal sealed partial class CapsuleerMiner(
             pilotId,
             _operation.World.Set<SavedCapsuleerAgent>().Find(pilotId)!.FounderShipId
         );
-        var aboard = PilotInventoryStore.List(_operation.World, _operation.Catalog, Pilot.PilotId, Pilot.ShipId);
-        var ore = aboard.Where(i => i.CategoryId == AsteroidDefinitions.Category && ShipHoldRules.IsHold(i.FlagId)).ToArray();
+        long[] ore = MiningOreAboard(_operation.World, _operation.Catalog);
         if (ore.Length > 0)
         {
             var world = _operation.World;
@@ -840,7 +846,7 @@ internal sealed partial class CapsuleerMiner(
                 _operation.Catalog,
                 Pilot.PilotId,
                 Pilot.DockedLocationId,
-                new(ore.Select(i => i.Id).ToArray(), Pilot.ShipId, (int)InventoryFlag.Hangar, null),
+                new(ore, Pilot.ShipId, (int)InventoryFlag.Hangar, null),
                 Now
             );
             if (world is EconomyTransaction depositWorld)
@@ -907,7 +913,7 @@ internal sealed partial class CapsuleerMiner(
                     out var ice
                 );
                 supply ??= supplies;
-                if (ice.Length > 0 && TryLaunchRefineryIce(supplyWorld, aboard, ice))
+                if (ice.Length > 0 && TryLaunchRefineryIce(supplyWorld, ice))
                 {
                     _work = Work with { FactorySupply = supply };
                     return;
@@ -947,42 +953,15 @@ internal sealed partial class CapsuleerMiner(
             {
                 _pilot = ships.FindPilot(resident, CapsuleerCommunityStore.MinerAccountId, pilotId)!;
                 ResetMiningHull();
-                aboard = PilotInventoryStore.List(resident, _operation.Catalog, pilotId, Pilot.ShipId);
             }
         }
         using var equipment = Eden.Infrastructure.Diagnostics.SessionPerformance.Phase("traffic.minerEquipment");
-        var expedition = moon is null ? PrepareMercoxitExpedition(aboard) : null;
+        var expedition = moon is null ? PrepareMercoxitExpedition() : null;
         var laserType =
             expedition is not null ? MiningLaserType.DeepCoreMiningLaserI
             : Pilot.ShipGroupId == (int)HullClass.Corvette ? MiningLaserType.Civilian
             : CapsuleerMiningRules.Laser((CapsuleerMiningHull)Pilot.ShipTypeId);
-        _laser = aboard.FirstOrDefault(i => i.TypeId == (int)laserType && InventoryDefinitions.IsHighSlot(i.FlagId));
-        if (_laser is null)
-        {
-            var kit =
-                PilotInventoryStore
-                    .List(_operation.World, _operation.Catalog, Pilot.PilotId, Pilot.DockedLocationId)
-                    .FirstOrDefault(i => i.TypeId == (int)laserType)
-                ?? throw new InvalidDataException("Waiting for a mining laser.");
-            PilotFittingStore.Fit(
-                _operation.World,
-                _operation.Catalog,
-                Pilot.PilotId,
-                [kit.Id],
-                Pilot.DockedLocationId,
-                (int)InventoryFlag.AutoFit,
-                Now
-            );
-            _laser = PilotInventoryStore
-                .List(_operation.World, _operation.Catalog, Pilot.PilotId, Pilot.ShipId)
-                .Single(i => i.Id == kit.Id);
-        }
-        if (!_laser.Online)
-        {
-            PilotFittingStore.SetOnline(_operation.World, _operation.Catalog, Pilot.PilotId, Pilot.ShipId, _laser.Id, true, Now);
-            _laser = _laser with { Online = true };
-        }
-        _miningReach = MiningReach(_operation.World, _operation.Catalog, _laser);
+        PrepareMiningLaser(laserType);
         RefreshObjects();
         _work = Work with { StrippedBelts = Work.StrippedBelts.Where(b => b.Until > Work.ActiveTicks).ToArray() };
         if (moon is not null)

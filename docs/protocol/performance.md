@@ -6,6 +6,54 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Fitting reuse during miner preparation
+
+Miner preparation reads the installed laser using the active fit and retains its derived reach for that fitting
+revision. The key follows the active hull, fitted module, catalog, and skill or equipment inputs. Transaction-private
+changes use the current fit. In that path, one dogma calculation supplies both the ship targeting range and the laser
+range. Mining yield and cycle processing still use the paid-cycle rules.
+
+The resident fitting transaction remembers which fit-related sets it has opened and checks their current changes on
+each revision read. Module onlining can reuse its validated fit for the first resource settlement. A cascaded
+shutdown evaluates the resulting fit again.
+
+EVE.js 261130.2 reads the fitted module's range when activating and settling mining in
+`server/src/services/mining/miningRuntime.js`. [EVE University mining](https://wiki.eveuniversity.org/Mining)
+
+### Automated validation
+
+`CapsuleerMinerTests.RepeatedPreparationReusesTheFitAndBringsAnOfflinedLaserBackOnline` passed in 9.21 seconds.
+It used real departures and measured zero fitting builds in the warm equipment phase. A later departure restored
+the same offlined laser, and its dirty mining reach used one fitting calculation. The resident onlining regression
+checked two calculations with a stable position and three when the transaction linked a new position. It also
+verified rollback. The revision regression checked a set first opened after the initial fit read and confirmed
+that reverting the private edit restores the original revision.
+
+The final Release solution build passed in 11.60 seconds with zero warnings or errors. The final focused selection
+passed 51 tests in 23 seconds. The larger selection found two existing cache-retention assertion failures and
+three Mercoxit fixture failures during catalog-price validation. The five cases failed identically against
+unchanged `19f3920c` source. Both Python policy suites passed 18 checks, and changed C# formatting and diff checks passed.
+
+```text
+FullyQualifiedName~.Capsuleers.CapsuleerMinerTests.|FullyQualifiedName~.Capsuleers.CapsuleerRuntimeTests.
+|FullyQualifiedName~.Capsuleers.CapsuleerFitRetentionTests.|FullyQualifiedName~.Combat.ResidentFitCacheCapacityTests.
+|FullyQualifiedName~.Combat.ResidentFitTests.|FullyQualifiedName~.Combat.FittingSnapshotTests.
+|FullyQualifiedName~.Fittings.ResidentFittingFinalizationTests.|FullyQualifiedName~.Persistence.FittingConstraintTests.
+|FullyQualifiedName~.Persistence.PilotFittingTests.
+```
+
+The final selection excluded `CapacityEvictsColdProfilesSelectivelyAndPinsDetailedPilots` and
+`FullyPinnedCachesKeepBothLimitsAndPreferDetailedPilots`. The control evidence is under ignored
+`artifacts/bot-capacity-review-20261204/fitting-reuse/`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Packed resident inventory, market, and asteroid rows
 
 The resident economy stores committed items, NPC market orders, executions, and asteroids in pages of value records.

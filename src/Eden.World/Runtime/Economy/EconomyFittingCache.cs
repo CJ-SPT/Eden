@@ -62,13 +62,28 @@ internal sealed partial class EconomyTransaction
 {
     private readonly Dictionary<FitCacheKey, FitCacheEntry> _fits = [];
     private readonly Dictionary<(long Pilot, long Ship), FittingSnapshotEntry> _snapshots = [];
+    private List<IEconomySet>? _fitInputSets;
 
     private bool PendingFitChanges()
     {
         // Fitting reads can open more sets while resolving a module's owner or
-        // environment. Inspect only the current sets that can invalidate a fit.
-        foreach (var set in _sets.Where(entry => s_fitInputs.Contains(entry.Key)).Select(entry => entry.Value).ToArray())
+        // environment. Inspect the fit inputs already open when this check began.
+        if (_fitInputSets is null)
         {
+            _fitInputSets = [];
+            foreach (var (type, set) in _sets)
+            {
+                if (s_fitInputs.Contains(type))
+                {
+                    _fitInputSets.Add(set);
+                }
+            }
+        }
+        var sets = _fitInputSets;
+        int count = sets.Count;
+        for (int index = 0; index < count; index++)
+        {
+            var set = sets[index];
             if (set.Prepare() && set.Changes.Any(c => ResidentEconomy.IsFitDependency(c.Table)))
             {
                 return true;

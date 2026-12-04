@@ -17,6 +17,23 @@ public sealed class ResidentFitCacheCapacityTests(ITestOutputHelper output)
     private const long FirstBot = 95000000;
 
     [Fact]
+    public void FitRevisionChecksSetsOpenedAfterTheFirstReadAndRecognizesReversion()
+    {
+        using PilotCombatTests.Fixture fixture = new(liveWorld: true);
+        var live = fixture.Db.Services.GetRequiredService<LiveWorld>();
+        using var world = live.Economy.Begin(new(pilots: [Pilot]));
+        var revision = Assert.IsType<string>(world.FitRevision(Pilot));
+
+        var module = world.Set<OwnedItem>().Find(fixture.Module)!;
+        bool wasOnline = module.Online;
+        module.Online = !wasOnline;
+        Assert.Null(world.FitRevision(Pilot));
+
+        module.Online = wasOnline;
+        Assert.Equal(revision, world.FitRevision(Pilot));
+    }
+
+    [Fact]
     public void FreshRosterKeepsShipAndMiningFitsWarmAcrossACommittedFitChange()
     {
         using PilotCombatTests.Fixture f = new(liveWorld: true);

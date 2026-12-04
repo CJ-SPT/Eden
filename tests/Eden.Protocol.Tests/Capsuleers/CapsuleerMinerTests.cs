@@ -4,6 +4,7 @@ using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
 using Eden.Data.World.Mining;
+using Eden.Data.World.Skills;
 using Eden.Data.World.Thermal;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Characters;
@@ -386,6 +387,125 @@ public sealed class CapsuleerMinerTests(ITestOutputHelper output)
             var fresh = PilotFittingStore.ReadModuleAttributes(changed, catalog, pilot, laser);
             Assert.Equal(fitted[DogmaAttributeId.Damage], fresh[DogmaAttributeId.Damage]);
             Assert.Equal(1, rebuilt.FittingCalculations);
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RepeatedPreparationReusesTheFitAndBringsAnOfflinedLaserBackOnline()
+    {
+        var directory = TestDirectory.Create("capsuleer-prepared-mining-fit-");
+        WorldDatabase database = new(Path.Combine(directory.FullName, "world.sqlite"));
+        TestClock clock = new();
+        try
+        {
+            CreateWorld(database, clock);
+            using var host = ServerServices.Build(database, clock, liveWorld: true);
+            var live = host.GetRequiredService<LiveWorld>();
+            long pilot;
+            using (var setup = live.Economy.Begin(TransactionParticipants.None))
+            {
+                var agents = setup.Set<SavedCapsuleerAgent>().ToArray();
+                pilot = agents.Single(agent => agent.Career == CapsuleerCareer.Mining).PilotId;
+                foreach (var peer in agents.Where(agent => agent.PilotId != pilot))
+                {
+                    setup.Add(new SavedCapsuleerSuspension { PilotId = peer.PilotId });
+                }
+                if (setup.Set<SavedFreeSkillPoints>().Find(pilot) is { } points)
+                {
+                    points.Points = 0;
+                }
+                setup.Commit();
+            }
+            using var human = host.GetRequiredService<IHumanPresence>().Select(90000001, Kisogo);
+            var worker = host.GetRequiredService<CapsuleerMaintenance>();
+            List<(long Module, string Equipment, string? Reach)> departures = [];
+            bool offlined = false;
+            int trips = 0;
+            int filledTrip = 0;
+            for (int seconds = 0; departures.Count < 3; seconds++)
+            {
+                var current = live.MinerCheckpoints.GetValueOrDefault(pilot)?.Work;
+                if (seconds >= 30000)
+                {
+                    Assert.Fail(
+                        $"Completed {departures.Count} departures. Last work {current?.Activity}, trips {current?.Trips}, {current?.WaitingReason}."
+                    );
+                }
+                if (current is { Activity: MinerActivity.Mining, PaidUntil: > 0 } && current.Trips > filledTrip)
+                {
+                    // Use the ordinary full-hold settlement on the first paid cycle of each trip.
+                    using var cargo = live.Economy.Begin(new(pilots: [pilot]));
+                    using CatalogDbContext catalog = new(database.CatalogPath);
+                    int hull = cargo.Ships.Find(current.ShipId)!.TypeId;
+                    var hold = PilotMiningStore.OreHold(catalog, hull, MiningFamily.Ore);
+                    var fit = PilotFittingStore.ShipAttributes(cargo, catalog, pilot);
+                    cargo.Add(
+                        new OwnedItem
+                        {
+                            Id = cargo.NextItemId(),
+                            OwnerId = pilot,
+                            LocationId = current.ShipId,
+                            TypeId = cargo.Set<WorldAsteroid>().Find(current.TargetId)!.TypeId,
+                            FlagId = (int)hold,
+                            Quantity = 1,
+                            VolumeOverride = ShipHoldRules.Capacity((int)hold, fit),
+                        }
+                    );
+                    cargo.Commit();
+                    filledTrip = current.Trips;
+                }
+                if (departures.Count == 2 && !offlined && current is { Activity: MinerActivity.Docked })
+                {
+                    using var change = live.Economy.Begin(new(pilots: [pilot]));
+                    var laser = change.Set<OwnedItem>().Find(current.ModuleId)!;
+                    Assert.True(laser.Online);
+                    laser.Online = false;
+                    change.Commit();
+                    offlined = true;
+                }
+                string? equipment = null;
+                string? reach = null;
+                clock.Seconds++;
+                using (
+                    SessionPerformance.Begin(
+                        "miner preparation",
+                        report =>
+                        {
+                            if (report.StartsWith("Performance traffic.minerEquipment:", StringComparison.Ordinal))
+                            {
+                                equipment = report;
+                            }
+                            else if (report.StartsWith("Performance traffic.minerReach:", StringComparison.Ordinal))
+                            {
+                                reach = report;
+                            }
+                        },
+                        force: true
+                    )
+                )
+                {
+                    worker.Tick();
+                }
+                if (
+                    equipment is { } measured
+                    && live.MinerCheckpoints.GetValueOrDefault(pilot)?.Work is { } departed
+                    && departed.Trips > trips
+                )
+                {
+                    trips = departed.Trips;
+                    departures.Add((departed.ModuleId, measured, reach));
+                }
+            }
+            Assert.True(offlined);
+            Assert.All(departures, departure => Assert.Equal(departures[0].Module, departure.Module));
+            Assert.Contains("fittings=0,", departures[1].Equipment, StringComparison.Ordinal);
+            Assert.Contains("fittings=1,", Assert.IsType<string>(departures[2].Reach), StringComparison.Ordinal);
+            using var read = live.Economy.Begin(new(pilots: [pilot]));
+            Assert.True(read.Set<OwnedItem>().Find(departures[2].Module)!.Online);
         }
         finally
         {

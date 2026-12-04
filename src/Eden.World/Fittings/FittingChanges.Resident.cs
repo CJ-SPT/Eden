@@ -43,7 +43,8 @@ internal static partial class FittingChanges
         FittingCheckpoint before,
         long now,
         Ship? ship = null,
-        IReadOnlySet<long>? preferShutdown = null
+        IReadOnlySet<long>? preferShutdown = null,
+        FittingCalculation? validatedFit = null
     )
     {
         ship ??= pilot.ActiveShip;
@@ -51,7 +52,8 @@ internal static partial class FittingChanges
         Dictionary<DogmaAttributeId, double> attributes;
         while (true)
         {
-            var calculation = FittingCalculation.Read(world, catalog, pilot, ship);
+            var calculation = validatedFit ?? FittingCalculation.Read(world, catalog, pilot, ship);
+            validatedFit = null;
             var constraints = ReadConstraints(catalog, calculation);
             ModuleFittingConstraints.CheckFitted(constraints);
             FittingSlotRules.Check(HullFittingCapacity.Read(calculation.Graph.Attributes(ship.Id)), calculation.ResourceUsage(catalog));
