@@ -1,16 +1,20 @@
 using Eden.Data.World.Alliances;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
+using Eden.Data.World.Planetary;
 using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Notifications;
+using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
 using Eden.World.Inventory;
+using Eden.World.Planetary;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
 
@@ -115,12 +119,21 @@ internal sealed partial class SovereigntyResourceStore
             throw new InvalidDataException("This planet already has an Orbital Skyhook.");
         }
         long now = Now;
+        var office = action.Set<SavedPlanetaryOffice>().Find(planet.Id);
+        if (
+            office is { Stage: not PlanetaryOfficeStage.Destroyed }
+            && (office.CorporationId != 0 && office.CorporationId != pilot.CorporationId || !PlanetaryOrbitStore.OfficeOnline(office, now))
+        )
+        {
+            throw new InvalidDataException("This planet already has a customs office or gantry which your corporation cannot replace.");
+        }
         SovereigntyResourcePersistence.Advance(action, catalog, now);
         var component = catalog.Require(CatalogData.Client.Spacecomponentsbytype, (long)item.TypeId)["activate"]["durationSeconds"];
         long seconds = component is Eden.Data.Catalog.ClientSpacecomponentsbytypeValueValueChoiceLong duration
             ? duration.Value
             : throw new InvalidDataException("Missing skyhook activation duration.");
         long id = Math.Max(InventoryPersistence.NextId(action), StructureRules.FirstStructureId + 1);
+        var reinforcement = action.Set<SavedStructureReinforcementDefault>().Find(pilot.CorporationId);
         var orbit = EntosisRules.Placement(new(planet.X, planet.Y, planet.Z), point, (planet.Radius ?? 0) + SkyhookOrbitAltitude);
         action.Add(
             new SavedStructure
@@ -133,6 +146,7 @@ internal sealed partial class SovereigntyResourceStore
                 State = StructureState.ShieldVulnerable,
                 StateStartedAt = now,
                 DeployedAt = now,
+                ReinforceHour = reinforcement?.Hour ?? SkyhookRaidRules.DefaultReinforceHour,
                 X = orbit.X,
                 Y = orbit.Y,
                 Z = orbit.Z,
@@ -149,9 +163,21 @@ internal sealed partial class SovereigntyResourceStore
                     Active = true,
                     OnlineAt = checked(now + seconds * TimeSpan.TicksPerSecond),
                     UpdatedAt = checked(now + seconds * TimeSpan.TicksPerSecond),
+                    NeedsOnlineNotice = true,
                 }
             )
             .Entity;
+        SkyhookRaids.NotifyOwners(action, catalog, hook, InboxNotificationType.SkyhookDeployed, now);
+        SkyhookRaids.Advance(action, catalog, hook, now);
+        if (office is { Stage: not PlanetaryOfficeStage.Destroyed })
+        {
+            long oldId = PlanetaryRules.OfficeId(planet.Id);
+            foreach (var stored in action.Filter<OwnedItem>(row => row.LocationId == oldId))
+            {
+                stored.LocationId = id;
+            }
+            PlanetaryOrbitStore.RetireOffice(action, office, now);
+        }
         var change = Debit(action, catalog, item, 1);
         SovereigntyResourcePersistence.Refresh(action, catalog, now);
         var result = SkyhookView(action, catalog, hook, Now);
@@ -176,6 +202,7 @@ internal sealed partial class SovereigntyResourceStore
         {
             Resources = SovereigntyResourceCatalog.System(catalog, row.SystemId).Planets.Single(p => p.PlanetId == row.PlanetId),
             State = SovereigntyResourceRules.SkyhookStateFor(world.Set<SavedStructure>().Find(row.Id)!.State),
+            TheftWindow = SkyhookRaids.Window(row, world.Set<SavedStructure>().Find(row.Id)!, now),
         };
 
     private static SavedSovereigntySkyhook RequireSkyhook(WorldAction world, long pilotId, long id, bool manage = false)
@@ -231,6 +258,7 @@ internal sealed partial class SovereigntyResourceStore
         {
             hook.Active = active;
             hook.UpdatedAt = Math.Max(hook.UpdatedAt, Now);
+            SkyhookRaids.Advance(action, catalog, hook, Now);
         }
         SovereigntyResourcePersistence.Refresh(action, catalog, Now);
         action.Commit();

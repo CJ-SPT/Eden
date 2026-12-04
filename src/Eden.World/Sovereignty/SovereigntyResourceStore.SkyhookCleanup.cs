@@ -9,6 +9,7 @@ using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
 using Eden.World.Storage;
+using Eden.World.Structures;
 
 namespace Eden.World.Sovereignty;
 
@@ -63,7 +64,6 @@ internal sealed partial class SovereigntyResourceStore
         }
 
         SovereigntyResourcePersistence.Advance(action, catalog, now);
-        var selected = action.Set<SavedStructureReinforcementDefault>().Find(claim.CorporationId);
         foreach (var (hook, structure) in candidates)
         {
             if (acquire)
@@ -77,14 +77,7 @@ internal sealed partial class SovereigntyResourceStore
                     -fee,
                     now
                 );
-                hook.CorporationId = claim.CorporationId;
-                hook.CollectionAccessGroupId = accessGroupId;
-                structure.CorporationId = claim.CorporationId;
-                structure.ReinforceWeekday = 0;
-                structure.ReinforceHour = selected?.Hour ?? StructureRules.DefaultReinforceHour;
-                structure.NextReinforceWeekday = null;
-                structure.NextReinforceHour = null;
-                structure.NextReinforceApply = null;
+                TransferSkyhook(action, hook, structure, claim.CorporationId, accessGroupId);
             }
             else
             {
@@ -92,6 +85,8 @@ internal sealed partial class SovereigntyResourceStore
                 hook.CollectionAccessGroupId = null;
                 hook.Secured = 0;
                 hook.Surplus = 0;
+                SkyhookRaids.Cancel(hook);
+                StructureLootStore.DestroyContents(action, structure.Id);
                 structure.State = StructureState.Destroyed;
                 structure.StateStartedAt = now;
                 structure.StateEndsAt = null;

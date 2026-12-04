@@ -1,5 +1,4 @@
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Combat;
@@ -65,9 +64,7 @@ public sealed class StarterProductionTests
 
     internal static Audit ReadAudit()
     {
-        using var stream = Assembly
-            .GetExecutingAssembly()
-            .GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.StarterProductionAudit.json")!;
+        using var stream = JsonFixture.Open("StarterProductionAudit.json");
         return JsonSerializer.Deserialize<Audit>(stream, JsonSerializerOptions.Web)!;
     }
 

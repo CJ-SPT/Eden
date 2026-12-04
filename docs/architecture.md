@@ -124,6 +124,13 @@ revision, retry, shutdown and checkpoint guarantees.
 
 Normal server startup loads the saved world into an authoritative SQLite image in RAM. Existing gameplay transactions, constraints and revision triggers operate on that image. A background worker captures committed state every 15 seconds and writes a complete checkpoint after releasing the world owner. Graceful shutdown flushes remaining changes. Credentials, remembered authentication sessions, refresh rotation and revocation request a durable checkpoint before returning. Short-lived launch tickets are bound to the current host and use normal checkpoints without delaying login; restored tickets cannot authenticate after a restart.
 
+Enable **Disk-backed world** under **Settings → Advanced → Server maintenance** to keep the live SQLite image and
+checkpoint captures in scratch files beside `world.sqlite`. The live scratch file needs free space roughly equal to the
+saved world, alongside the space required for checkpoint capture. On restart Eden rebuilds the live image from the
+durable checkpoint. The active world revision selects the backing. **Use server default** falls back to `DiskBackedWorld`
+in `server.json`, then the `EDEN_LIVE_SQLITE_FILE` and `EDEN_CHECKPOINT_CAPTURE_FILE` environment switches.
+[Disk backing for the live SQLite image](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
+
 Live systems have stable, independent ownership leases. Resident work enters its system directly; SQLite operations
 enter the persistence coordinator before participating systems in ascending ID order. Live movement no longer adds a
 second global `MotionLock`. Cold dependencies unwind their resident operation and restore changed keys before
@@ -164,7 +171,7 @@ World startup now migrates and activates configuration before constructing resid
 
 The administration host is a separate Blazor server application under `Eden.Server/Administration`. It binds to loopback by default and supports an explicit HTTPS origin for remote administration. It uses a separate administrator cookie scheme, local credential provisioning, role checks, antiforgery validation and credential-stamp checks on HTTP and interactive operations. Typed settings and override commands delegate to World. `CatalogBrowser` is an explicit storage/display adapter. Generated sources validate each key and payload, then original JSON spelling and field presence support schema-driven display. Gameplay uses its own typed catalog readers.
 
-The final catalog access policy is enforced by `tools/catalog/runtime_policy.py` through the required catalog Python suite. Source-backed facts use provider adapters; native operation identifiers and typed mechanical calculations remain in their owning feature. Build-specific enabled content lives in Gameplay's immutable embedded policy. The retired raw source reader/cache is removed, and `CatalogConnectionScope` only provides operation-owned transport reuse. Schema metadata and field compatibility are immutable. See [adoption and dispositions](catalog-adoption.md).
+The final catalog access policy is enforced by `tools/catalog/runtime_policy.py` through the required catalog Python suite. Source-backed facts use provider adapters; native operation identifiers and typed mechanical calculations remain in their owning feature. Gameplay reads the build-specific content policy from the application's `content/` directory and keeps it in memory. The retired raw source reader/cache is removed, and `CatalogConnectionScope` only provides operation-owned transport reuse. Schema metadata and field compatibility are immutable. See [adoption and dispositions](catalog-adoption.md).
 
 ## Modding boundary
 

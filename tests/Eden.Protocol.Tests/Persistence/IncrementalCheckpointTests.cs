@@ -8,11 +8,15 @@ namespace Eden.Protocol.Tests.Persistence;
 public sealed class IncrementalCheckpointTests
 {
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(true, false)]
-    [InlineData(false, true)]
-    [InlineData(true, true)]
-    public async Task WritersRunBetweenPageBatchesAndFinalImageMatchesResidentGeneration(bool rollback, bool diskCapture)
+    [InlineData(false, false, false)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(true, true, false)]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    public async Task WritersRunBetweenPageBatchesAndFinalImageMatchesResidentGeneration(bool rollback, bool diskCapture, bool diskBacking)
     {
         using TestWorld fixture = new();
         using (WorldDbContext world = new(fixture.Path))
@@ -21,7 +25,13 @@ public sealed class IncrementalCheckpointTests
                 "CREATE TABLE CheckpointPadding(Value BLOB); INSERT INTO CheckpointPadding VALUES(zeroblob(4194304))"
             );
         }
-        using LiveWorld live = new(new(fixture.Path), new TestClock(), Console.WriteLine, diskCheckpointCapture: diskCapture);
+        using LiveWorld live = new(
+            new(fixture.Path),
+            new TestClock(),
+            Console.WriteLine,
+            diskCheckpointCapture: diskCapture,
+            diskSqliteBacking: diskBacking
+        );
         using (var action = live.Economy.Begin())
         {
             action.Add(new PilotWallet { PilotId = 90000001, Cents = 100 });
@@ -164,11 +174,12 @@ public sealed class IncrementalCheckpointTests
         string identity = Guid.NewGuid().ToString("N");
         string capture = fixture.Path + ".checkpoint-capture-" + identity;
         string staging = fixture.Path + ".save-" + identity;
+        string compatibility = fixture.Path + ".live-sqlite-" + identity;
         string other = Path.Combine(Path.GetDirectoryName(fixture.Path)!, "other.sqlite.save-" + identity);
         string notes = fixture.Path + ".save-notes";
         string previous = fixture.Path + ".previous";
         File.Copy(fixture.Path, previous);
-        string[] abandoned = [capture, capture + "-journal", staging, staging + "-journal"];
+        string[] abandoned = [capture, capture + "-journal", staging, staging + "-journal", compatibility, compatibility + "-journal"];
         foreach (string path in abandoned.Concat([other, notes]))
         {
             File.WriteAllText(path, "checkpoint fixture");
@@ -181,6 +192,34 @@ public sealed class IncrementalCheckpointTests
         Assert.True(File.Exists(fixture.Path));
         Assert.Equal("checkpoint fixture", File.ReadAllText(other));
         Assert.Equal("checkpoint fixture", File.ReadAllText(notes));
+    }
+
+    [Fact]
+    public async Task DiskBackingUsesDisposableStorageAndReopensTheDurableWorld()
+    {
+        using TestWorld fixture = new();
+        string backingPath;
+        using (LiveWorld live = new(new(fixture.Path), new TestClock(), _ => { }, diskSqliteBacking: true))
+        {
+            backingPath = Assert.Single(Directory.GetFiles(Path.GetDirectoryName(fixture.Path)!, "world.sqlite.live-sqlite-*"));
+            Assert.Throws<IOException>(() => new LiveWorld(new(fixture.Path), new TestClock(), _ => { }, diskSqliteBacking: true));
+            using (WorldDbContext world = new(fixture.Path))
+            {
+                Assert.Equal(backingPath, world.Database.GetDbConnection().DataSource);
+                world.Database.ExecuteSqlRaw("UPDATE WorldPilot SET Name='Saved from disk backing' WHERE Id=90000001");
+            }
+            using (var durable = WorldConnections.FileConnection(fixture.Path))
+            using (WorldDbContext saved = new(durable))
+            {
+                Assert.NotEqual("Saved from disk backing", saved.Pilots.Find(90000001L)!.Name);
+            }
+            await live.FlushAsync();
+        }
+        Assert.False(File.Exists(backingPath));
+        Assert.False(File.Exists(backingPath + "-journal"));
+        using LiveWorld reopened = new(new(fixture.Path), new TestClock(), _ => { }, diskSqliteBacking: true);
+        using WorldDbContext restored = new(fixture.Path);
+        Assert.Equal("Saved from disk backing", restored.Pilots.Find(90000001L)!.Name);
     }
 
     private static string[] CaptureFiles(string world) =>

@@ -19,6 +19,7 @@ public sealed record LauncherOptions
     public string? CertificateAuthorityPath { get; init; }
     public bool DevelopmentLogin { get; init; }
     public bool EnableLoadBenchmark { get; init; }
+    public bool? DiskBackedWorld { get; init; }
     public int MaximumActiveSessions { get; init; } = 8;
     public int MaximumPendingLogins { get; init; } = 16;
     public int MaximumPendingLoginsPerAddress { get; init; } = 4;

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
@@ -50,9 +49,7 @@ public sealed class ShipInventoryRulesTests
 
     private static NativeFixture Read()
     {
-        using var stream = Assembly
-            .GetExecutingAssembly()
-            .GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.NativeShipInventory.json")!;
+        using var stream = JsonFixture.Open("NativeShipInventory.json");
         return JsonSerializer.Deserialize<NativeFixture>(stream, JsonSerializerOptions.Web)!;
     }
 

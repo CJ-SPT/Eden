@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Sockets;
 using Eden.Gameplay.Combat;
+using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Docking;
 using Eden.Infrastructure.Operations;
 using Eden.Protocol.Docking;
@@ -12,13 +13,71 @@ using Eden.Server;
 using Eden.Server.Launcher;
 using Eden.World.Catalog;
 using Eden.World.Combat;
+using Eden.World.Runtime;
 using Eden.World.Storage;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Hosting;
 
 public sealed class ServerServicesTests
 {
+    [Theory]
+    [InlineData("""{"DiskBackedWorld": true}""", true)]
+    [InlineData("""{"DiskBackedWorld": false}""", false)]
+    [InlineData("{}", null)]
+    public void ServerConfigSelectsLiveSqliteAndCheckpointBacking(string json, bool? diskBackedWorld)
+    {
+        using TestWorld world = new();
+        string path = Path.Combine(Path.GetDirectoryName(world.Path)!, "server.json");
+        File.WriteAllText(path, json);
+        var options = LauncherOptions.Load(path);
+        Assert.Equal(diskBackedWorld, options.DiskBackedWorld);
+
+        using var services = ServerServices.Build(new(world.Path), new TestClock(), options, liveWorld: true);
+        bool diskSqlite = diskBackedWorld ?? Environment.GetEnvironmentVariable("EDEN_LIVE_SQLITE_FILE") == "1";
+        bool diskCheckpoint = diskBackedWorld ?? Environment.GetEnvironmentVariable("EDEN_CHECKPOINT_CAPTURE_FILE") == "1";
+        AssertWorldBacking(services.GetRequiredService<LiveWorld>(), diskSqlite, diskCheckpoint);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ActivatedWorldBackingOverridesServerConfigAfterRestart(bool diskBackedWorld)
+    {
+        using TestWorld fixture = new();
+        TestClock clock = new();
+        LauncherOptions options = new() { DiskBackedWorld = !diskBackedWorld };
+        using (var services = ServerServices.Build(new(fixture.Path), clock, options, liveWorld: true))
+        {
+            var configuration = services.GetRequiredService<IWorldConfiguration>();
+            var state = configuration.Read();
+            var draft = state.Active.Draft;
+            var settings = draft.Settings with { Simulation = draft.Settings.Simulation with { DiskBackedWorld = diskBackedWorld } };
+            var saved = configuration.Save(state.Generation, draft with { Settings = settings }, "Server backing test");
+            Assert.Null(saved.Active.Draft.Settings.Simulation.DiskBackedWorld);
+            Assert.Equal(diskBackedWorld, saved.Pending!.Draft.Settings.Simulation.DiskBackedWorld);
+            AssertWorldBacking(services.GetRequiredService<LiveWorld>(), !diskBackedWorld, !diskBackedWorld);
+        }
+
+        WorldDatabase database = new(fixture.Path);
+        WorldInitialization.Initialize(database, clock);
+        using var restarted = ServerServices.Build(database, clock, options, liveWorld: true);
+        var active = restarted.GetRequiredService<IWorldConfiguration>().Read();
+        Assert.Null(active.Pending);
+        Assert.Equal(diskBackedWorld, active.Active.Draft.Settings.Simulation.DiskBackedWorld);
+        AssertWorldBacking(restarted.GetRequiredService<LiveWorld>(), diskBackedWorld, diskBackedWorld);
+    }
+
+    private static void AssertWorldBacking(LiveWorld live, bool diskSqlite, bool diskCheckpoint)
+    {
+        var backing = new SqliteConnectionStringBuilder(live.ConnectionString);
+        Assert.Equal(diskSqlite ? SqliteOpenMode.ReadWrite : SqliteOpenMode.Memory, backing.Mode);
+        live.ObjectsChanged();
+        using var snapshot = Assert.IsType<WorldSnapshot>(live.CaptureSnapshot());
+        Assert.Equal(diskCheckpoint, snapshot.CaptureFile is not null);
+    }
+
     [Fact]
     public async Task LauncherTicketsUseTheHostClockAndIdentity()
     {

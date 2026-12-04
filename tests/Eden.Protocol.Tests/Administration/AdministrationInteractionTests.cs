@@ -108,6 +108,9 @@ public sealed partial class AdministrationTests
             await renderer.ChangeSelection("bot-system-access", nameof(CapsuleerRegionAccess.WorkAndTransit));
             Assert.Contains("The Forge", renderer.Text);
             Assert.Contains("System overrides", renderer.Text);
+            await renderer.Click("Advanced");
+            Assert.Contains("Disk-backed world", renderer.Text);
+            await renderer.ChangeSelection("disk-backed-world", "true");
             Assert.Contains("Unsaved changes", renderer.Text);
             Assert.False(renderer.Button("Save for restart").Disabled);
             await renderer.Submit();
@@ -115,6 +118,8 @@ public sealed partial class AdministrationTests
             Assert.True(renderer.Button("Save for restart").Disabled);
             var config = fixture.World.Services.GetRequiredService<IWorldConfiguration>();
             var saved = config.Read();
+            Assert.Null(saved.Active.Draft.Settings.Simulation.DiskBackedWorld);
+            Assert.True(saved.Pending!.Draft.Settings.Simulation.DiskBackedWorld);
             Assert.Equal(2, saved.Pending!.Draft.Settings.Resources.OreYieldMultiplier);
             Assert.Equal(new MiningHoldPolicy(2.5m, .5m, 3), saved.Pending.Draft.Settings.MiningHolds);
             Assert.Equal(new MiningHoldPolicy(), saved.Active.Draft.Settings.MiningHolds);
@@ -138,6 +143,7 @@ public sealed partial class AdministrationTests
             Assert.Equal(40, botPolicy.RatDamageReductionPercent);
             Assert.Equal(25, saved.Active.Draft.Settings.Capsuleers.RatDamageReductionPercent);
             Assert.False(saved.Active.Draft.Settings.Capsuleers.EarnedPvpShips);
+            await renderer.ChangeSelection("disk-backed-world", "false");
             await renderer.ChangeSelection("bot-region", "10000002");
             await renderer.ChangeSelection("bot-system", "30000142");
             await renderer.ChangeSelection("bot-system-access", "");
@@ -153,6 +159,7 @@ public sealed partial class AdministrationTests
             await renderer.Submit();
             Assert.Contains("Revision 3 saved · pending restart.", renderer.Text);
             var updated = config.Read();
+            Assert.False(updated.Pending!.Draft.Settings.Simulation.DiskBackedWorld);
             Assert.Equal(new MiningHoldPolicy(2.5m, .5m, 3), updated.Pending!.Draft.Settings.MiningHolds);
             Assert.False(updated.Pending.Draft.Settings.Capsuleers.Exploration);
             Assert.False(updated.Pending.Draft.Settings.Capsuleers.WreckSalvage);
@@ -169,6 +176,12 @@ public sealed partial class AdministrationTests
             Assert.Equal("2", renderer.Input(nameof(SettingsForm.OreYieldMultiplier)).Attributes["value"]);
             await renderer.Click("Validate draft");
             Assert.Contains("Draft validation passed.", renderer.Text);
+            await renderer.Click("Advanced");
+            await renderer.ChangeSelection("disk-backed-world", "");
+            Assert.False(renderer.Button("Save for restart").Disabled);
+            await renderer.Submit();
+            Assert.Contains("Revision 4 saved · pending restart.", renderer.Text);
+            Assert.Null(config.Read().Pending!.Draft.Settings.Simulation.DiskBackedWorld);
         });
     }
 

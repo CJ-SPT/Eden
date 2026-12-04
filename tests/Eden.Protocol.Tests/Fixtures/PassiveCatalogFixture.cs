@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using System.Globalization;
-using System.Reflection;
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Gameplay.Inventory;
@@ -74,16 +73,16 @@ internal static class PassiveCatalogFixture
 
     private static readonly ConcurrentDictionary<string, Lazy<Fixture>> Fixtures = new(StringComparer.Ordinal);
 
-    private static Fixture ReadFixture(string resource)
+    private static Fixture ReadFixture(string fileName)
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream($"Eden.Protocol.Tests.Fixtures.{resource}")!;
+        using var stream = JsonFixture.Open(fileName);
         var data = JsonSerializer.Deserialize<Fixture>(stream, JsonSerializerOptions.Web)!;
         Assert.Equal(3662168, data.Build);
         return data;
     }
 
     // Minimal definitions from the read-only build 3662168 catalog. No world
-    // inventory, account, market or resource-cache data is embedded.
+    // inventory, account, market or resource-cache data is included.
     internal static void Load(string path) => Load(path, "PassiveCatalog.json", null);
 
     internal static void LoadPlanetary(string path) => Load(path, "PlanetaryCatalog.json", null);
@@ -290,9 +289,9 @@ internal static class PassiveCatalogFixture
         }
     }
 
-    private static void Load(string path, string resource, IReadOnlySet<int>? types, bool definitions = true, int? hullType = null)
+    private static void Load(string path, string fileName, IReadOnlySet<int>? types, bool definitions = true, int? hullType = null)
     {
-        var data = Fixtures.GetOrAdd(resource, name => new Lazy<Fixture>(() => ReadFixture(name))).Value;
+        var data = Fixtures.GetOrAdd(fileName, name => new Lazy<Fixture>(() => ReadFixture(name))).Value;
         if (hullType is int hull)
         {
             // Each lifecycle/bonus case needs its hull, the original Ibis and

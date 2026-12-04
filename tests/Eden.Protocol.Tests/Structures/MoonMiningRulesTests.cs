@@ -45,9 +45,7 @@ public sealed class MoonMiningRulesTests
     [InlineData(-0.8)]
     public void CompositionSuppliesEveryPinnedMoonOreAndRawReactionMaterial(double security)
     {
-        using var stream = typeof(MoonMiningRulesTests).Assembly.GetManifestResourceStream(
-            "Eden.Protocol.Tests.Fixtures.CompressionCatalog.json"
-        )!;
+        using var stream = JsonFixture.Open("CompressionCatalog.json");
         var fixture = JsonSerializer.Deserialize<CatalogFixture>(stream, JsonSerializerOptions.Web)!;
         Assert.Equal(3662168, fixture.Build);
         var ores = fixture

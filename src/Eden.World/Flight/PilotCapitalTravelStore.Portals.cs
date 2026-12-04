@@ -43,7 +43,7 @@ internal sealed partial class PilotCapitalTravelStore
         {
             throw new InvalidDataException("Use an eligible Titan, Black Ops ship or Rorqual in a fleet to open a jump portal.");
         }
-        RequireReady(world, catalog, host, now);
+        RequireReady(world, catalog, host, now, allowSkyhookRaidLink: true);
         AreaWeaponStore.RequireDoomsdayCooldownComplete(world, shipId, now);
         RequireCynoSystem(catalog, request.SystemId);
         var destination = PortalDestination(world, catalog, host.Id, request, now);

@@ -856,11 +856,13 @@ internal sealed partial class CapsuleerHauler(
         _work = CapsuleerPauseRules.ExpireArrival(Work, Now);
         _navigation = NavigationState.Restore(Work.Navigation, Pilot.Flight);
         LoadInboundDwells(catalog);
-        var office =
-            Work.CorporationSupply?.FactorySupply?.Planetary is { Phase: PlanetaryVisitPhase.Orbit } visit
-            && Work.TargetId == Eden.Gameplay.Planetary.PlanetaryRules.OfficeId(visit.Production.PlanetId)
-                ? CapsuleerIndustry.PlanetaryOffice(world, catalog, visit.Production.PlanetId, Now)
-                : null;
+        var office = Work.CorporationSupply?.FactorySupply?.Planetary is { Phase: PlanetaryVisitPhase.Orbit } visit
+            ? CapsuleerIndustry.PlanetaryOffice(world, catalog, visit.Production.PlanetId, Now)
+            : null;
+        if (office is not null && Work.TargetId != office.Id)
+        {
+            _work = Work with { TargetId = office.Id };
+        }
         var refinery =
             Work.CorporationSupply?.FactorySupply?.Refinery is { Phase: RefineryVisitPhase.OnGrid } build
             && Work.TargetId == (build.Task.StructureId ?? Eden.World.Structures.MoonMiningCatalog.BeaconId(build.Task.MoonId))
@@ -1490,10 +1492,7 @@ internal sealed partial class CapsuleerHauler(
                     + $"route index {Work.RouteIndex}, available {string.Join(',', Objects.Select(o => o.Id))}."
             );
         }
-        if (
-            Work.CorporationSupply?.FactorySupply?.Planetary is { Phase: PlanetaryVisitPhase.Orbit } visit
-            && _target.Id == Eden.Gameplay.Planetary.PlanetaryRules.OfficeId(visit.Production.PlanetId)
-        )
+        if (Work.CorporationSupply?.FactorySupply?.Planetary is { Phase: PlanetaryVisitPhase.Orbit } visit && _target.Id == Work.TargetId)
         {
             ArriveAtPlanetaryOffice(visit);
             return;

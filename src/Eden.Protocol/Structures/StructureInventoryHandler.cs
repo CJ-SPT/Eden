@@ -43,6 +43,7 @@ internal sealed class StructureInventoryHandler(
                 && method == "GetInventoryFromId"
                 && args is [long structureId, ..]
                 && structureId >= StructureRules.FirstStructureId
+                && context.Flight.LocalObject(structureId)?.Skyhook is null
             )
             {
                 // Non-managers use invbroker's personal hangar binding for the same native structure inventory ID.

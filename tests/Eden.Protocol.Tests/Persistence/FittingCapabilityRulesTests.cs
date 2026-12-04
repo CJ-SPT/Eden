@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Reflection;
 using System.Text.Json;
 using Eden.Gameplay.Content;
 using Eden.Gameplay.Dogma;
@@ -32,7 +31,7 @@ public sealed class FittingCapabilityRulesTests
     [Fact]
     public void CurrentCohortsKeepLegacyTechOneAdmissionsAndIncludePublishedCapitals()
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.TechOneHulls.json")!;
+        using var stream = JsonFixture.Open("TechOneHulls.json");
         using var document = JsonDocument.Parse(stream);
         var hulls = document
             .RootElement.GetProperty("hulls")

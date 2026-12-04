@@ -53,6 +53,30 @@ separate `air_npe` flag. `eve/client/script/ui/services/marketsvc.pyj` emits `On
 EVE.js's `operationsManagerService.js` exposes the availability RPC and records client event arguments. Eden validates the
 event against the transaction that charged and placed the order. [EVE University Trading](https://wiki.eveuniversity.org/Trading)
 
+## Recommendation tree state, December 4, 2026
+
+Idle recommendations use native `LOCKED` (0) in `get_character_progress`, including recommendations the pilot can start.
+The client determines whether it can offer a recommendation from its prerequisites and completion state. Eden still checks
+eligibility on activation. The selected recommendation uses `ACTIVE` (1) or `REACTIVATED` (4), and finished idle
+recommendations use `COMPLETE` (3).
+
+The December 4 LogLite capture reported multiple active operations in recommendation category **2126**. In pinned build
+**3662168**, `operations/common/util.pyj` (`ca88559d94bf`) includes `AVAILABLE` (2) in `is_operation_active`.
+`operations/common/progression.pyj` (`f3e707c56811`) uses that predicate to find the active node and validate each tree.
+Eden previously sent `AVAILABLE` for every eligible idle recommendation, which could also make the client resume the
+wrong recommendation on reconnect. `operations/client/operationscontroller.pyj` (`067eb11a0a9a`) checks prerequisites
+separately in `is_operation_offered`. EVE.js **261130.2** also publishes `LOCKED` for idle recommendations in its captured
+fresh-pilot progress reply. [AIR Career Program](https://wiki.eveuniversity.org/AIR_Career_Program)
+
+**Automated validation.** The exact `NativeRecommendedOperationTracksOnlyCommittedOreAndRestoresItsProgress` and
+`NativeRecommendedBuyOrderNeedsAnOwnCommittedReceiptAndConsumesItOnceAfterReopen` filters passed both tests in 19.32 seconds
+after a 76.14-second build. The refinery test checks the serialized status before activation, after reconnect, after completion
+and on replay, along with actual task progress.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
 ## Source evidence
 
 Pinned build `3662168` archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.

@@ -24,9 +24,11 @@ public sealed class StaticCollisionGeometryTests
         ]);
 
     [Fact]
-    public void EmbeddedClientProfilesHaveValidSharedBindingsAndNativeCollisionChildren()
+    public void PackagedClientProfilesHaveValidSharedBindingsAndNativeCollisionChildren()
     {
-        using var source = typeof(StaticCollisionPayload).Assembly.GetManifestResourceStream("Eden.Data.StaticCollision.json.gz")!;
+        using var source = File.OpenRead(
+            Path.Combine(AppContext.BaseDirectory, "content", "Catalog", "Flight", "static-collision-3662168.json.gz")
+        );
         using GZipStream decoded = new(source, CompressionMode.Decompress);
         var payload = JsonSerializer.Deserialize(decoded, StaticCollisionJsonContext.Default.StaticCollisionPayload)!;
         Assert.Equal(3662168, payload.Build);

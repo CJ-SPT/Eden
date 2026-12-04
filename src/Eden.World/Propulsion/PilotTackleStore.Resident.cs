@@ -29,7 +29,8 @@ internal sealed partial class PilotTackleStore
             .Active(world, shipId)
             .Where(effect => effect.Ability.Kind == NpcEwarKind.WarpDisruption && effect.Applied.WarpStrength > 0)
             .Select(effect => (Strength: effect.Applied.WarpStrength, Active: effect.ReadyAt > now));
-        bool active = false;
+        double automaticStrength = Eden.World.Sovereignty.SkyhookAutomaticTackle.WarpStrength(world, shipId, now);
+        bool active = automaticStrength > 0;
         double inactiveStrength = 0;
         foreach (var disruption in targeted.Concat(npc))
         {
@@ -49,7 +50,7 @@ internal sealed partial class PilotTackleStore
         }
         // Fitting combines additive tackle with defensive warp core strength. A paid row can
         // remain in the graph until its owner settles it, so exclude its expired strength here.
-        return world.Attributes(pilotId).GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) > inactiveStrength;
+        return world.Attributes(pilotId).GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) + automaticStrength > inactiveStrength;
     }
 
     private TransactionParticipants TackleParticipants(

@@ -136,6 +136,8 @@ public sealed class SettingsForm
     [Range(1, 300)]
     public int CheckpointSeconds { get; set; }
 
+    public bool? DiskBackedWorld { get; set; }
+
     [Range(100, 60_000)]
     public int MarketPollMilliseconds { get; set; }
 
@@ -411,6 +413,7 @@ public sealed class SettingsForm
             InterdictorPercent = settings.Capsuleers.InterdictorPercent,
             GateVisitors = settings.Capsuleers.GateVisitors,
             CheckpointSeconds = settings.Simulation.CheckpointSeconds,
+            DiskBackedWorld = settings.Simulation.DiskBackedWorld,
             MarketPollMilliseconds = settings.Simulation.MarketPollMilliseconds,
             ResourceCheckSeconds = settings.Simulation.ResourceCheckSeconds,
             AutopilotGateLandingMeters = settings.Navigation.AutopilotGateLandingMeters,
@@ -517,7 +520,7 @@ public sealed class SettingsForm
                     FreightCargoTypeIds
                 ),
             },
-            Simulation = new(CheckpointSeconds, MarketPollMilliseconds, ResourceCheckSeconds),
+            Simulation = new(CheckpointSeconds, MarketPollMilliseconds, ResourceCheckSeconds) { DiskBackedWorld = DiskBackedWorld },
             Navigation = new(AutopilotGateLandingMeters, WarpSpeedMultiplier, AlignSpeedMultiplier),
             Exploration = new(AlwaysResolvedSignatures),
         };

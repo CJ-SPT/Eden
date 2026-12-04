@@ -100,7 +100,7 @@ internal sealed partial class PilotShipSharingStore
             throw new InvalidDataException("Change your fitting only on your active ship in space.");
         }
         world.RequireUncloaked(shipId);
-        Eden.World.Flight.PilotCapitalTravelStore.RequireMobile(world, catalog, pilotId, shipId, now);
+        Eden.World.Flight.PilotCapitalTravelStore.RequireMobile(world, catalog, pilotId, shipId, now, allowSkyhookRaidLink: true);
         return pilot;
     }
 

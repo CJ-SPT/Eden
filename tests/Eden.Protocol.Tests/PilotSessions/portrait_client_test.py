@@ -43,9 +43,11 @@ events = []
 __builtin__.sm = type('Services', (), {'ScatterEvent': staticmethod(lambda *args: events.append(args))})
 
 class Photo(object):
+    defaultImageServerForUser = None
     def __init__(self):
         self.cached = None
         self.rendered = None
+        self.image_url = None
         self.calls = []
         self.on_scene_portrait_rendered = Signal()
     def GetPortrait(self, *args, **kwargs):
@@ -61,6 +63,17 @@ class Photo(object):
         return self.rendered
     def GetPortraitDefaultIcon(self, size):
         return 'silhouette'
+    def GetImageServerURL(self, config_key, default):
+        assert config_key == 'imageserverurl'
+        return self.image_url if self.image_url is not None else default
+    def GetCorporationLogo(self, *args):
+        assert self.image_url is not None
+        self.calls.append(('corp', args))
+        return 'remote corp'
+    def GetAllianceLogo(self, *args):
+        assert self.image_url is not None
+        self.calls.append(('alliance', args))
+        return 'remote alliance'
 
 class Sprite(object):
     destroyed = False
@@ -107,9 +120,23 @@ assert sprite.paths == [photo.rendered]
 photo = Photo()
 assert photo.GetPortrait(90000001, 128, blocking=True) == 'silhouette'
 assert photo.calls == [('render', 90000001, 128, True)]
-installed = Photo.GetPortrait.im_func
+photo, sprite = Photo(), Sprite()
+corp_default = 'res:/UI/Texture/defaultCorporation.dds'
+alliance_default = 'res:/UI/Texture/defaultAlliance.dds'
+assert photo.GetCorporationLogo(corpID=1000001, size=32, sprite=sprite, callback=True) == corp_default
+assert photo.GetAllianceLogo(allianceID=99000001, size=128, sprite=sprite) == alliance_default
+assert photo.GetCorporationLogo(1000001, 64) == corp_default
+assert not photo.calls and sprite.paths == [corp_default, alliance_default]
+sprite.destroyed = True
+assert photo.GetAllianceLogo(99000001, 32, sprite) == alliance_default
+assert sprite.paths == [corp_default, alliance_default]
+photo.image_url = 'https://images.example.test/'
+assert photo.GetCorporationLogo(1000001, 64, sprite, False, True) == 'remote corp'
+assert photo.GetAllianceLogo(99000001, 128, sprite, False, True) == 'remote alliance'
+assert photo.calls == [('corp', (1000001, 64, sprite, False, True)), ('alliance', (99000001, 128, sprite, False, True))]
+installed = [method.im_func for method in (Photo.GetPortrait, Photo.GetCorporationLogo, Photo.GetAllianceLogo)]
 assert eval(expression, {}) == {}
-assert Photo.GetPortrait.im_func is installed
+assert [method.im_func for method in (Photo.GetPortrait, Photo.GetCorporationLogo, Photo.GetAllianceLogo)] == installed
 assert Photo().GetPortrait(90000001, 32) == 'silhouette'
 '''.replace('EXPRESSION', repr(expression))
 

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Eden.Gameplay.Dogma;
@@ -61,9 +60,9 @@ internal static class ThermalFixtures
 
     internal sealed record Reference(int Build, string ArchiveSha256, IReadOnlyList<Vector> Vectors);
 
-    internal static T Read<T>(string resource)
+    internal static T Read<T>(string fileName)
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Eden.Protocol.Tests.Fixtures." + resource)!;
+        using var stream = JsonFixture.Open(fileName);
         JsonSerializerOptions options = new(JsonSerializerDefaults.Web);
         options.Converters.Add(new JsonStringEnumConverter());
         return JsonSerializer.Deserialize<T>(stream, options)!;

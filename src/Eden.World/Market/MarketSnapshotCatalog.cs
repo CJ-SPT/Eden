@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Eden.Data.Catalog.Market;
 using Eden.Gameplay.Market;
+using Eden.World.Catalog;
 
 namespace Eden.World.Market;
 
@@ -11,9 +12,7 @@ internal static class MarketSnapshotCatalog
 
     private static MarketPriceSnapshot Load()
     {
-        using var stream =
-            typeof(MarketSnapshotCatalog).Assembly.GetManifestResourceStream("Eden.World.MarketSnapshot.json")
-            ?? throw new InvalidDataException("Missing market price snapshot.");
+        using var stream = ContentFiles.OpenRead("Market/market-prices.json");
         var snapshot =
             JsonSerializer.Deserialize<MarketPriceSnapshot>(stream, JsonSerializerOptions.Web)
             ?? throw new InvalidDataException("Invalid market price snapshot.");

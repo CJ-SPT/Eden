@@ -33,9 +33,7 @@ internal sealed partial class PilotMarketStore(
 
     private static StarterOffer[] ReadOffers()
     {
-        using var stream =
-            typeof(PilotMarketStore).Assembly.GetManifestResourceStream("Eden.Server.Persistence.starter-market.json")
-            ?? throw new InvalidDataException("Missing starter market policy.");
+        using var stream = ContentFiles.OpenRead("Market/starter-market.json");
         return JsonSerializer.Deserialize<StarterOffer[]>(stream, JsonSerializerOptions.Web)
             ?? throw new InvalidDataException("Invalid starter market policy.");
     }

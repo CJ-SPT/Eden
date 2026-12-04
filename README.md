@@ -53,7 +53,9 @@ and Python client extensions. [World settings](docs/world-configuration.md) · [
 - `catalog.sqlite` contains game definitions for build 3662168. Catalog setup generates it locally.
 - `world.sqlite` saves accounts, pilots, assets, and simulation state. Eden creates it when an administrator approves first-start settings.
 
-The default data directory is `src/Eden.Server/data` when running from source and `data` beside a published executable.
+Server builds and publishes include the required JSON catalogs and policies in `content/` beside the assemblies. Keep that
+folder with the executable when deploying. The default data directory is `src/Eden.Server/data` when running from source
+and `data` beside a published executable.
 Stop the server before copying or moving an existing world. [Save migration guide](docs/development-client.md#moving-an-existing-server)
 
 ## Build and run

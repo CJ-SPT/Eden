@@ -20,6 +20,7 @@
     <EmbeddedResource Include="Planetary/colony_template_client.py" />
     <EmbeddedResource Include="PilotSessions/client-routes.tsv" LogicalName="Eden.Protocol.PilotSessions.ClientRoutes" />
     <EmbeddedResource Include="PilotSessions/information_gathering_client.py" />
+    <EmbeddedResource Include="PilotSessions/job_board_relevance_client.py" />
     <EmbeddedResource Include="Gateway/login_ticket_client.py" />
     <EmbeddedResource Include="Gateway/client-gateway-requests.txt" LogicalName="Eden.Protocol.Gateway.ClientRequests" />
     <PackageReference Include="Google.Protobuf" Version="3.36.2" />

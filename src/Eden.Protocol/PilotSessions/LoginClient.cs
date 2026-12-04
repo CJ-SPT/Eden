@@ -55,6 +55,7 @@ internal static class LoginClient
             "Eden.Protocol.Planetary.planetary_client.py",
             "Eden.Protocol.Planetary.customs_transfer_client.py",
             "Eden.Protocol.Planetary.colony_template_client.py",
+            "Eden.Protocol.PilotSessions.job_board_relevance_client.py",
             InformationAdapter
         );
 

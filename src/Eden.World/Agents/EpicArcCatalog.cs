@@ -25,7 +25,7 @@ internal static class EpicArcCatalog
     private const int VisionsOfGreatness = 132;
     private static readonly Lazy<ImmutableDictionary<int, MissionDefinition>> s_content = new(() =>
     {
-        using var stream = typeof(EpicArcCatalog).Assembly.GetManifestResourceStream("Eden.World.EpicArcMissions.json")!;
+        using var stream = ContentFiles.OpenRead("Agents/epic-arc-missions-3662168.json");
         var content = JsonSerializer.Deserialize<MissionContent>(stream, JsonSerializerOptions.Web);
         if (content?.Build != CatalogSources.PinnedBuild || content.Missions.Any(m => m.EpicArcId is null || m.FixedAgentIds.Length != 1))
         {

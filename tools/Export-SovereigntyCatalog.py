@@ -18,9 +18,22 @@ def export(path, output):
             ).fetchone()
             return json.loads(row[0]) if row else None
 
-        pending = {81080, 81143, 81144, 34, 483, 1230, 30380, 34832, 32458, 16275, 601, 643, 19720, 20183, 11176, 3363, 3732}
+        pending = {23, 81080, 81143, 81144, 81933, 34, 483, 1230, 30380, 34832, 32458, 16275, 601, 643, 19720, 20183, 11176, 3363, 3732}
         pending.update(row[0] for row in catalog.execute("SELECT Id FROM ItemType WHERE GroupId=1313"))
         records, types = {}, {}
+        skyhook_graphic = record("client/types", 81080)["graphicID"]
+        graphic = record("client/graphicids", skyhook_graphic)
+        location_id = graphic["graphicLocationID"]
+        location = record("client/graphiclocations", location_id)
+        records["client/graphicids", skyhook_graphic] = graphic
+        records["client/graphiclocations", location_id] = {
+            "directionalLocators": [row for row in location["directionalLocators"] if row["name"] == "siloPlacement"]
+        }
+        records["client/typelist", 602] = record("client/typelist", 602)
+        dungeon = record("client/dungeons", 12245)
+        records["client/dungeons", 12245] = {
+            key: dungeon[key] for key in ("archetypeID", "difficulty", "dungeonID", "dungeonNameID", "entryTypeID")
+        }
         system_id = 30003995
         system = record("sde/mapSolarSystems", system_id)
         constellation_id, region_id = system["constellationID"], system["regionID"]

@@ -176,6 +176,7 @@ internal static class ServerServices
         );
         if (liveWorld)
         {
+            bool? diskBackedWorld = database.Settings.Simulation.DiskBackedWorld ?? options?.DiskBackedWorld;
             services.AddSingleton<LiveWorld>(provider =>
                 new(
                     database,
@@ -185,7 +186,7 @@ internal static class ServerServices
                     simulationObjects: simulationObjects,
                     fleets: provider.GetRequiredService<Eden.Gameplay.Fleets.ICooperativeFleets>(),
                     targetLocks: provider.GetRequiredService<Eden.Gameplay.Targeting.IPilotTargetLocks>(),
-                    diskCheckpointCapture: Environment.GetEnvironmentVariable("EDEN_CHECKPOINT_CAPTURE_FILE") == "1",
+                    diskCheckpointCapture: diskBackedWorld ?? Environment.GetEnvironmentVariable("EDEN_CHECKPOINT_CAPTURE_FILE") == "1",
                     missionExpiryEvents: provider.GetRequiredService<Eden.Gameplay.Agents.IMissionExpiryEvents>(),
                     inventoryEvents: provider.GetRequiredService<Eden.Gameplay.Flight.ICapitalInventoryEvents>(),
                     bountyPayoutEvents: provider.GetRequiredService<Eden.Gameplay.Combat.IBountyPayoutEvents>(),
@@ -196,7 +197,8 @@ internal static class ServerServices
                     ess: surveillance.Enabled ? provider.GetRequiredService<Eden.World.Combat.EssBankStore>() : null,
                     loginMilestones: provider.GetRequiredService<Eden.World.Redemption.AccountLoginMilestoneStore>(),
                     starbases: legacyTowers.Enabled,
-                    npcMiningFleets: miningFleets.Enabled
+                    npcMiningFleets: miningFleets.Enabled,
+                    diskSqliteBacking: diskBackedWorld ?? Environment.GetEnvironmentVariable("EDEN_LIVE_SQLITE_FILE") == "1"
                 )
             );
         }

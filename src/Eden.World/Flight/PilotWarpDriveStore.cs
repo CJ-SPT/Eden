@@ -39,6 +39,11 @@ internal sealed class PilotWarpDriveStore(WorldDatabase database) : IPilotWarpDr
             throw new InvalidDataException("An active ship in space is required to warp.");
         }
         var attributes = PilotFittingStore.ShipAttributes(transaction, catalog, pilot);
+        double automaticStrength = Eden.World.Sovereignty.SkyhookAutomaticTackle.WarpStrength(transaction, shipId, now);
+        if (automaticStrength > 0 && attributes.GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) + automaticStrength > 0)
+        {
+            throw new InvalidDataException("Skyhook warp disruption is stronger than your ship's warp core strength.");
+        }
         if (!attributes.TryGetValue(DogmaAttributeId.WarpCapacitorNeed, out double need))
         {
             throw new InvalidDataException("This ship has no warp capacitor profile.");

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Economy;
@@ -71,9 +70,7 @@ public sealed class ProductionCatalogTests
 
     private static Audit Read()
     {
-        using var stream = Assembly
-            .GetExecutingAssembly()
-            .GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.ProductionCatalog.json")!;
+        using var stream = JsonFixture.Open("ProductionCatalog.json");
         return JsonSerializer.Deserialize<Audit>(stream, JsonSerializerOptions.Web)!;
     }
 

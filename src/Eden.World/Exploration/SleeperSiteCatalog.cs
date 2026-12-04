@@ -76,7 +76,7 @@ internal static class SleeperSiteCatalog
 
     private static ImmutableArray<AnomalyEncounterReport> LoadReports()
     {
-        using var stream = typeof(SleeperEncounterDefinitions).Assembly.GetManifestResourceStream("Eden.Data.SleeperEncounters.json")!;
+        using var stream = ContentFiles.OpenRead("Catalog/Exploration/sleeper-encounters-3662168.json");
         var file = JsonSerializer.Deserialize<SleeperEncounterDefinitions>(stream, JsonSerializerOptions.Web)!;
         if (file.Build != CatalogSources.PinnedBuild || file.Encounters.Any(e => e.WormholeClass is < 1 or > 6))
         {

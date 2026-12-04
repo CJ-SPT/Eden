@@ -13,9 +13,7 @@ public static class BuildContentPolicy
 
     private static CatalogContentSupport Load()
     {
-        using var stream =
-            typeof(BuildContentPolicy).Assembly.GetManifestResourceStream("Eden.Gameplay.ContentSupport.json")
-            ?? throw new InvalidDataException("Missing build-specific content policy.");
+        using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "content", "content-support-3662168.json"));
         JsonSerializerOptions options = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
         options.Converters.Add(new JsonStringEnumConverter());
         var policy = JsonSerializer.Deserialize<CatalogContentSupport>(stream, options);

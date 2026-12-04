@@ -361,9 +361,7 @@ public sealed class NpcConvoyTests
     [Fact]
     public void ConvoyRoutesClearAllFortyFourCatalogStationModelsAndExitLanes()
     {
-        using var stream = typeof(NpcConvoyTests).Assembly.GetManifestResourceStream(
-            "Eden.Protocol.Tests.Fixtures.StationUndockCatalog.json"
-        )!;
+        using var stream = JsonFixture.Open("StationUndockCatalog.json");
         var fixture = JsonSerializer.Deserialize<StationFixture>(stream, JsonSerializerOptions.Web)!;
         Assert.Equal(44, fixture.Stations.Length);
         using TestWorld db = new();

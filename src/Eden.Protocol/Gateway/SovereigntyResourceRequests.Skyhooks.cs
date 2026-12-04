@@ -58,6 +58,14 @@ internal static partial class SovereigntyResourceRequests
             ? new() { Amount = hook.Active ? checked((ulong)hook.Resources.Workforce) : 0 }
             : new() { None = true };
 
+    private static Sovereignty.Skyhook.TheftVulnerability TheftVulnerability(SovereigntyTheftWindow window) =>
+        new()
+        {
+            Vulnerable = window.Vulnerable,
+            Start = Time(window.StartsAt),
+            End = Time(window.EndsAt),
+        };
+
     private static IMessage? Skyhooks(
         string type,
         ByteString payload,
@@ -87,6 +95,10 @@ internal static partial class SovereigntyResourceRequests
                     Unknown = true,
                     PlanetResourcesDefinitionsVersion = ResourceVersion(directory),
                 };
+                if (hook.TheftWindow is { } window)
+                {
+                    result.TheftVulnerability = TheftVulnerability(window);
+                }
                 if (hook.Resources?.Reagent is { } reagent)
                 {
                     result.ReagentDefinitions.Add(
@@ -123,6 +135,10 @@ internal static partial class SovereigntyResourceRequests
                         Workforce = SkyhookWorkforce(row),
                         PlanetResourcesDefinitionsVersion = ResourceVersion(directory),
                     };
+                    if (row.TheftWindow is { } localWindow)
+                    {
+                        skyhook.TheftVulnerability = TheftVulnerability(localWindow);
+                    }
                     if (row.Resources?.Reagent is { } definition)
                     {
                         skyhook.ReagentDefinitions.Add(
@@ -165,6 +181,10 @@ internal static partial class SovereigntyResourceRequests
                         Workforce = SkyhookWorkforce(row),
                         PlanetResourcesDefinitionsVersion = ResourceVersion(directory),
                     };
+                    if (row.TheftWindow is { } ownerWindow)
+                    {
+                        skyhook.TheftVulnerability = TheftVulnerability(ownerWindow);
+                    }
                     if (row.Resources?.Reagent is { } definition)
                     {
                         skyhook.ReagentDefinitions.Add(
@@ -187,6 +207,33 @@ internal static partial class SovereigntyResourceRequests
                     own.Skyhooks.Add(skyhook);
                 }
                 return own;
+            case SkyhookPrefix + "GetSolarSystemsWithTheftVulnerableSkyhooksRequest":
+                _ = Skyhook.GetSolarSystemsWithTheftVulnerableSkyhooksRequest.Parser.ParseFrom(payload);
+                var vulnerableSystems = new Skyhook.GetSolarSystemsWithTheftVulnerableSkyhooksResponse();
+                vulnerableSystems.SolarSystems.Add(
+                    resources.TheftVulnerableSkyhooks().Select(hook => hook.SystemId).Distinct().Order().Select(id => Identifier(id))
+                );
+                return vulnerableSystems;
+            case SkyhookPrefix + "GetTheftVulnerableSkyhooksInSolarSystemRequest":
+                var system = Skyhook.GetTheftVulnerableSkyhooksInSolarSystemRequest.Parser.ParseFrom(payload);
+                var vulnerableHooks = new Skyhook.GetTheftVulnerableSkyhooksInSolarSystemResponse();
+                foreach (var row in resources.TheftVulnerableSkyhooks(Type(system.SolarSystem?.Sequential)))
+                {
+                    if (row.TheftWindow is not { } theftWindow)
+                    {
+                        continue;
+                    }
+                    vulnerableHooks.Skyhooks.Add(
+                        new Skyhook.GetTheftVulnerableSkyhooksInSolarSystemResponse.Types.VulnerableSkyhook
+                        {
+                            Skyhook = Identifier(row.Id),
+                            Planet = Identifier(row.PlanetId),
+                            Expiry = Time(theftWindow.EndsAt),
+                            Start = Time(theftWindow.StartsAt),
+                        }
+                    );
+                }
+                return vulnerableHooks;
             case SkyhookPrefix + "ActivateRequest":
                 var activate = Skyhook.ActivateRequest.Parser.ParseFrom(payload);
                 Observe(Id(activate.Skyhook?.Sequential));

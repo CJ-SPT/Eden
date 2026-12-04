@@ -13,6 +13,7 @@ using Eden.Protocol.Serialization;
 using Eden.World.Catalog;
 using Eden.World.Drones;
 using Eden.World.Inventory;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit.Abstractions;
@@ -26,6 +27,96 @@ public sealed class DroneRecoveryTests(ITestOutputHelper output)
     private const int HammerheadTwo = 2185;
     private const int Brutix = 16229;
     private const int SystemId = 30000144;
+
+    [Fact]
+    public void RecalledDronesRepackageAfterRepairAndStackAcrossCheckpoint()
+    {
+        using Fixture f = new();
+        long station = f.Base.StationId;
+        long ship = f.Ship;
+        long stack = f.Bay(HammerheadTwo, 3);
+        f.Base.Grant(HammerheadTwo, 1);
+        using LiveWorld live = new(f.Base.Db.Services.GetRequiredService<WorldDatabase>(), f.Base.Clock, _ => { });
+        using var scope = f.Base.Db.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        using var owner = Context(f, services, 1000001);
+        Assert.Same(PilotCallResult.None, owner.Flight.Execute(new FlightCommand.Undock(ship)));
+        var ids = Assert.Single(f.Drones.Launch(f.Pilot, [new(stack, 3)], f.Now).Launches).DroneIds;
+        long shieldOnly = ids[0];
+        long healthy = ids[1];
+        long damaged = ids[2];
+        double fullShield = f.Drones.List(owner.Pilot.SystemId, f.Now).Single(drone => drone.Id == shieldOnly).Profile.Defense.Shield;
+        using (var world = live.Economy.Begin())
+        {
+            world.Set<WorldDrone>().Find(shieldOnly)!.Shield = 0;
+            var drone = world.Set<WorldDrone>().Find(damaged)!;
+            drone.Shield = 0;
+            drone.ArmorDamage = 8;
+            world.Commit();
+        }
+        f.Drones.Order(f.Pilot, ids, DroneOrder.ReturnToBay, null, new HashSet<long>(), f.Now);
+        Assert.Equal(ids.Order(), f.Tick().Changes.Select(change => change.Item.Id).Order());
+        Assert.Same(PilotCallResult.None, owner.Flight.Execute(new FlightCommand.Dock(station, ship)));
+        f.Base.Inventory.Move(f.Pilot, station, new(ids, ship, (int)InventoryFlag.Hangar, null));
+        owner.Notifications.Clear();
+
+        var stored = live.Economy.Inspect(world => world.Set<WorldDrone>().Find(shieldOnly)!);
+        Assert.Null(stored.SystemId);
+        Assert.True(stored.Shield < fullShield);
+        Assert.Same(PilotCallResult.None, Repackage(shieldOnly));
+        var notice = Assert.Single(owner.Notifications.OfType<ItemChanged>());
+        Assert.Equal(shieldOnly, notice.Item.Id);
+        Assert.Equal(1, notice.Item.Quantity);
+        Assert.Equal(1, notice.Previous[InventoryColumn.Singleton]);
+        Assert.Null(live.Economy.Inspect(world => world.Set<WorldDrone>().Find(shieldOnly)));
+        owner.Notifications.Clear();
+        Assert.Same(PilotCallResult.None, Repackage(shieldOnly));
+        Assert.Empty(owner.Notifications.OfType<ItemChanged>());
+
+        Assert.Equal("CantRepackageDamagedItem", Assert.IsType<PilotCallResult.NamedFailure>(Repackage(healthy, damaged)).Name);
+        Assert.Empty(owner.Notifications.OfType<ItemChanged>());
+        Assert.True(Assert.Single(f.Base.Inventory.List(f.Pilot, station), row => row.Id == healthy).Singleton);
+        Assert.NotNull(live.Economy.Inspect(world => world.Set<WorldDrone>().Find(healthy)));
+        using (var world = live.Economy.Begin())
+        {
+            var drone = world.Set<WorldDrone>().Find(damaged)!;
+            Assert.Equal(8, drone.ArmorDamage);
+            drone.ArmorDamage = 0;
+            drone.StructureDamage = 4;
+            world.Commit();
+        }
+        Assert.Equal("CantRepackageDamagedItem", Assert.IsType<PilotCallResult.NamedFailure>(Repackage(damaged)).Name);
+        using (var world = live.Economy.Begin())
+        {
+            var drone = world.Set<WorldDrone>().Find(damaged)!;
+            Assert.Equal(4, drone.StructureDamage);
+            drone.StructureDamage = 0;
+            world.Commit();
+        }
+        Assert.Same(PilotCallResult.None, Repackage(healthy, damaged));
+        Assert.Equal(2, owner.Notifications.OfType<ItemChanged>().Count());
+
+        var inventory = services.GetRequiredService<IPilotInventoryStacks>();
+        inventory.StackAll(f.Pilot, station, (int)InventoryFlag.Hangar);
+        using var checkpoint = Assert.IsType<WorldSnapshot>(live.CaptureSnapshot());
+        checkpoint.Project();
+        using WorldDbContext saved = new(checkpoint.Database);
+        var merged = Assert.Single(saved.Set<OwnedItem>().Where(item => item.OwnerId == f.Pilot && item.TypeId == HammerheadTwo));
+        Assert.False(merged.Singleton);
+        Assert.Equal(4, merged.Quantity);
+        Assert.Equal(station, merged.LocationId);
+        Assert.All(ids, id => Assert.Null(saved.Set<WorldDrone>().Find(id)));
+
+        PilotCallResult Repackage(params long[] selected) =>
+            services
+                .GetRequiredService<RepackagingHandler>()
+                .Call(
+                    owner,
+                    "repackagingSvc",
+                    "RepackageItems",
+                    [new Dictionary<long, object?> { [station] = selected.Select(id => (object?)new object?[] { id, station }).ToList() }]
+                );
+    }
 
     [Theory]
     [InlineData("cargo")]

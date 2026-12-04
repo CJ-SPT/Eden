@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Combat.Npcs;
 using Eden.Data.World.Exploration;
@@ -708,6 +709,58 @@ public sealed partial class ProbeScanningTests
             row => Assert.Equal((newPilot, 10L, 20L, insertedJson), (row.PilotId, row.StartedAt, row.ReadyAt, row.ScanJson)),
             row => Assert.Equal((updatedPilot, 30L, 40L, updatedJson), (row.PilotId, row.StartedAt, row.ReadyAt, row.ScanJson))
         );
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PendingScansPreserveSignatureResultsWithoutRestoringSceneGeometry(bool legacySave)
+    {
+        using var f = Prepare();
+        long module = Load(f);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var (scanning, sites) = Stores(f);
+        var site = Assert.Single(sites.Signatures(CombatAnomalyRules.SystemId, f.Clock.Now));
+        StaticCollisionPrimitive primitive = new(SpacePosition.Zero, SpacePosition.Zero, 10);
+        StaticSpaceObject body = new(site.Id, CombatAnomalyRules.TelescopeTypeId, 0, 0, 0, site.Position, 100)
+        {
+            Collision = new(Enumerable.Repeat(primitive, 4096).ToArray()),
+        };
+        site = site with { Objects = [body] };
+        var probes = scanning.Launch(f.PilotId, module, 8, f.Clock.Now).Probes;
+        ProbeScan scan;
+        using (var action = live.Economy.Begin(new(pilots: [f.PilotId])))
+        using (CatalogDbContext catalog = new(f.CatalogPath))
+        {
+            scan = PilotProbeScanningStore.Begin(action, catalog, f.PilotId, Formation(probes, site.Position), [site], f.Clock.Now);
+            var saved = action.Set<SavedProbeScan>().Find(f.PilotId)!;
+            if (legacySave)
+            {
+                var legacy = scan with { Results = [Assert.Single(scan.Results) with { Site = site }] };
+                saved.ScanJson = JsonSerializer.Serialize(legacy, new JsonSerializerOptions { IgnoreReadOnlyProperties = true });
+                Assert.True(saved.ScanJson.Length > 200_000, $"Legacy scan length was {saved.ScanJson.Length} characters.");
+            }
+            else
+            {
+                Assert.True(saved.ScanJson.Length < 16_384, $"Pending scan length was {saved.ScanJson.Length} characters.");
+            }
+            action.Commit();
+        }
+
+        using var metrics = SessionPerformance.Begin("resident signature scan", _ => { }, force: true)!;
+        var pending = Assert.IsType<ProbeScan>(scanning.Pending(f.PilotId));
+        Assert.Equal(scan.ReadyAt, pending.ReadyAt);
+        Assert.Empty(Assert.Single(pending.Results).Site.Objects);
+        Assert.Empty(scanning.Complete(f.PilotId, pending, scan.ReadyAt - 1).Signatures);
+        var result = Assert.Single(scanning.Complete(f.PilotId, pending, scan.ReadyAt).Signatures);
+        Assert.Equal(1, result.Certainty);
+        Assert.Equal(site with { Objects = result.Site.Objects }, result.Site);
+        Assert.Equal(site.Position, result.Position);
+        Assert.True(scanning.Resolved(f.PilotId, site.Id, site.SystemId, scan.ReadyAt));
+        Assert.Null(scanning.Pending(f.PilotId));
+        Assert.Equal(0, metrics.Commands);
+        Assert.Equal(0, metrics.Connections);
+        Assert.Equal(0, metrics.FittingCalculations);
     }
 
     [Fact]

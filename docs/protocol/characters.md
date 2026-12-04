@@ -2009,6 +2009,27 @@ References: [EVE University Character Creator](https://wiki.eveuniversity.org/Ch
 **Optional maintainer checks.** After restarting host and client, compare the same pilot across the selection card, character sheet, Neocom, chat and station guest list; compare a newly created pilot against its submitted appearance and reopen windows to check cached rendering. See [portrait checks](../live-checks.md#check-character-portraits).
 
 
+### Owner logo fallback, December 4, 2026
+
+The build 3662168 LogLite capture reports `RemoteImageCacher can not operate without a server URL! None`.
+In the pinned `eve/client/script/ui/services/evePhotosvc.pyj`, `EvePhoto.OnSessionChanged` requests the
+selected corporation's logo and, when applicable, the alliance logo. Both calls consult the
+`imageserverurl` global setting. Eden leaves that setting unset and the packaged client's fallback is
+`None`. The native cache then logs an error, returns no image and schedules work that cannot fetch one.
+
+The signed photo adapter now returns the client's built-in corporation and alliance default textures
+when there is no image server URL, including the native login prefetch and calls with a waiting sprite.
+A configured URL still uses the native cache. Character portrait rendering and the UI's locally
+composed corporation insignia use their existing paths. EVE.js `server/src/services/machoNet/globalConfig.js`
+(SHA-256 `e176b10a1826f114093d1d2c468c690d37dcbcc5b88851c0abb95a4b4c375ff4`) supplies this
+setting for its dedicated image edge. [EVE University Image Server](https://wiki.eveuniversity.org/Image_Server)
+· [CCP Image Server](https://developers.eveonline.com/docs/services/image-server/).
+
+**Automated validation.** `CharacterPortraitTests.SignedPortraitAdapterRunsInPinnedPythonAgainstPhotoStubs`
+passed in the pinned Python 2 runtime. The stub check covers both logo defaults, the configured native
+path, sprite updates, repeated login and existing portrait behavior. The focused runner reported a
+63.58-second build and 13.18-second test invocation.
+
 ## Legacy owner and solar-system lookups
 
 The selected-pilot `lookupSvc` calls `LookupOwners`, `LookupCorporations`, `LookupFactions` and

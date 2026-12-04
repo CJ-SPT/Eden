@@ -1,6 +1,7 @@
 using System.Globalization;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Planetary;
+using Eden.Gameplay.Sovereignty;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Loot;
@@ -10,8 +11,11 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Planetary;
 
 [Injectable]
-internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry, IPlanetaryCustomsOffices? customs = null)
-    : ISelectedPilotCallHandler
+internal sealed class PlanetaryInventoryHandler(
+    IPilotPlanetaryIndustry industry,
+    IPlanetaryCustomsOffices? customs = null,
+    ISovereigntyResources? sovereignty = null
+) : ISelectedPilotCallHandler
 {
     public PilotCallResult Call(
         PilotCallContext context,
@@ -49,7 +53,7 @@ internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry
                 CultureInfo.InvariantCulture,
                 out long officeId
             )
-            || !PlanetaryRules.IsOffice(officeId)
+            || !(PlanetaryRules.IsOffice(officeId) || sovereignty?.IsSkyhook(officeId) == true)
             || method is not ("Add" or "MultiAdd" or "ImportExportWithPlanet")
         )
         {
@@ -138,6 +142,10 @@ internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry
 
     private PilotCallResult Registry(long pilot, string method, object?[] args, Dictionary<string, object?>? keywords)
     {
+        if (method is "GetSettingsInfo" or "UpdateSettings" && args.FirstOrDefault() is long id && sovereignty?.IsSkyhook(id) == true)
+        {
+            return SkyhookSettings(pilot, method, args, keywords);
+        }
         if (method is not ("GetTaxRate" or "GetSettingsInfo" or "UpdateSettings") || (method != "GetTaxRate" && customs is null))
         {
             return PilotCallResult.Unsupported;
@@ -170,6 +178,41 @@ internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry
             }
         }
         catch (Exception error) when (error is InvalidDataException or OverflowException)
+        {
+            return new PilotCallResult.Failure(error.Message);
+        }
+    }
+
+    private PilotCallResult SkyhookSettings(long pilot, string method, object?[] args, Dictionary<string, object?>? keywords)
+    {
+        if (keywords is { Count: > 0 })
+        {
+            return new PilotCallResult.Failure("Unexpected Skyhook settings.");
+        }
+        try
+        {
+            switch (method, args)
+            {
+                case ("GetSettingsInfo", [long id]):
+                    var settings = sovereignty!.SkyhookSettings(pilot, id);
+                    return new PlanetaryOfficeSettingsReply(settings.Orbital, settings.AccessGroupId);
+                case (
+                    "UpdateSettings",
+                    [long id, long hour, var wireRates, var standing, bool allowAlliance, bool allowStandings, var accessGroup]
+                ):
+                    var rates = ReadRates(PlanetaryRequestWire.Fields(wireRates));
+                    long? group = accessGroup is null ? null : BlueRead.PositiveInteger(accessGroup);
+                    sovereignty!.ConfigureSkyhook(
+                        pilot,
+                        id,
+                        new(new(checked((int)hour), rates, PlanetaryRequestWire.Number(standing), allowAlliance, allowStandings), group)
+                    );
+                    return PilotCallResult.None;
+                default:
+                    return new PilotCallResult.Failure("Choose a Skyhook and valid settings.");
+            }
+        }
+        catch (Exception error) when (error is InvalidDataException or UnauthorizedAccessException or OverflowException)
         {
             return new PilotCallResult.Failure(error.Message);
         }
@@ -252,7 +295,7 @@ internal sealed class PlanetaryInventoryHandler(IPilotPlanetaryIndustry industry
         );
 }
 
-internal sealed record PlanetaryOfficeSettingsReply(PlanetaryOfficeSettings Settings) : BlueModel
+internal sealed record PlanetaryOfficeSettingsReply(PlanetaryOfficeSettings Settings, long? AccessGroupId = null) : BlueModel
 {
     public override object ToBlue() =>
         new object?[]
@@ -273,6 +316,6 @@ internal sealed record PlanetaryOfficeSettingsReply(PlanetaryOfficeSettings Sett
             Settings.MinimumStanding,
             Settings.AllowAlliance,
             Settings.AllowStandings,
-            null,
+            AccessGroupId,
         };
 }

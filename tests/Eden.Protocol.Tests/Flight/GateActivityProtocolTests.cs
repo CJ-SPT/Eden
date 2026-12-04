@@ -728,7 +728,7 @@ public sealed class GateActivityProtocolTests
             _fixture = fixture;
             pilot = pilot with { Position = fixture.Gate.Position + new SpacePosition(fixture.Gate.Radius + 2000, 0, 0) };
             _context = new(pilot, true, true, 1);
-            _own = new(PilotContact.From(pilot), SpacePosition.Zero, null, 0, null);
+            _own = new(PilotContact.From(pilot), SpacePosition.Zero, null, 0, null, Stamp: _context.SimulatedStamp);
             _scene = new(
                 fixture.Space,
                 fixture.Clock,

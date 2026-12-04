@@ -17,9 +17,7 @@ public static class CatalogSchemas
 
     private static CatalogSchemaReport Load()
     {
-        using var stream =
-            typeof(CatalogSchemaReport).Assembly.GetManifestResourceStream("Eden.Data.Catalog.Schema.json")
-            ?? throw new InvalidDataException("Missing generated catalog schema report.");
+        using var stream = ContentFiles.OpenRead("Catalog/CatalogSchema.g.json");
         var report =
             JsonSerializer.Deserialize<CatalogSchemaReport>(stream, JsonSerializerOptions.Web)
             ?? throw new InvalidDataException("Missing catalog schema report.");

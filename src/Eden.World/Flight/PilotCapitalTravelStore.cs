@@ -83,7 +83,7 @@ internal sealed partial class PilotCapitalTravelStore(
             throw new InvalidDataException("A cynosural field is already active on this ship.");
         }
         RequireCynoSystem(catalog, system);
-        RequireReady(action, catalog, pilot, now);
+        RequireReady(action, catalog, pilot, now, allowSkyhookRaidLink: true);
         var item = action.Set<OwnedItem>().Find(moduleId);
         if (
             item is not { Online: true, Singleton: true }
@@ -354,10 +354,15 @@ internal sealed partial class PilotCapitalTravelStore(
         long pilotId,
         long shipId,
         long now,
-        bool allowSiegeMicroJump = false
+        bool allowSiegeMicroJump = false,
+        bool allowSkyhookRaidLink = false
     )
     {
-        if (MobilityBlocker(world, catalog, pilotId, shipId, now, allowSiegeMicroJump) is { } blocker)
+        if (!allowSkyhookRaidLink)
+        {
+            Eden.World.Sovereignty.SkyhookRaidNavigation.SettleDue(world, catalog, shipId, now);
+        }
+        if (MobilityBlocker(world, catalog, pilotId, shipId, now, allowSiegeMicroJump, allowSkyhookRaidLink) is { } blocker)
         {
             throw new InvalidDataException(blocker);
         }
@@ -369,9 +374,14 @@ internal sealed partial class PilotCapitalTravelStore(
         long pilotId,
         long shipId,
         long now,
-        bool allowSiegeMicroJump = false
+        bool allowSiegeMicroJump = false,
+        bool allowSkyhookRaidLink = false
     )
     {
+        if (!allowSkyhookRaidLink && Eden.World.Sovereignty.SkyhookRaidNavigation.Restricts(world, shipId, now))
+        {
+            return Eden.Gameplay.Sovereignty.SkyhookShipLinkRules.TravelBlock;
+        }
         if (AnalysisLinkActive(world, shipId, now))
         {
             return "Wait for the Rogue Analysis Beacon link to release the ship.";
@@ -490,6 +500,7 @@ internal sealed partial class PilotCapitalTravelStore(
                 )
                 .Any()
             || NpcEwarStore.Active(world, shipId).Any(effect => effect.ReadyAt > now && effect.Applied.WarpStrength > 0)
+            || SkyhookAutomaticTackle.WarpStrength(world, shipId, now) > 0
             || PilotInterdictionStore.BlocksJump(world, catalog, origin, new(position.X, position.Y, position.Z), now)
         )
         {
@@ -586,9 +597,9 @@ internal sealed partial class PilotCapitalTravelStore(
             ? pilot
             : throw new InvalidDataException("Use your active ship in space.");
 
-    private static void RequireReady(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now)
+    private static void RequireReady(WorldAction world, CatalogDbContext catalog, Pilot pilot, long now, bool allowSkyhookRaidLink = false)
     {
-        RequireMobile(world, catalog, pilot.Id, pilot.ActiveShipId, now);
+        RequireMobile(world, catalog, pilot.Id, pilot.ActiveShipId, now, allowSkyhookRaidLink: allowSkyhookRaidLink);
         world.RequireUncloaked(pilot.ActiveShipId);
         EntosisPersistence.RequireTravel(world, pilot.ActiveShipId, now);
         RequirePostJumpReady(world, pilot.ActiveShipId, now);

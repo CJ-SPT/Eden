@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Combat;
@@ -38,10 +37,11 @@ public sealed class DroneEquipmentTests
     private const string OmniEffect = "moduleBonusOmnidirectionalTrackingLink";
     private const double SecondStackingWeight = 0.8691199808003975;
 
-    private static JsonDocument Inputs() =>
-        JsonDocument.Parse(
-            Assembly.GetExecutingAssembly().GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.DroneEquipmentCatalog.json")!
-        );
+    private static JsonDocument Inputs()
+    {
+        using var stream = JsonFixture.Open("DroneEquipmentCatalog.json");
+        return JsonDocument.Parse(stream);
+    }
 
     public static IEnumerable<object[]> EquipmentCases()
     {

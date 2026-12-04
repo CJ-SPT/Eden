@@ -151,6 +151,68 @@ public sealed class FlightSessionTests
     }
 
     [Fact]
+    public void ShortWarpBetweenPeerRefreshesPublishesTheLandingPosition()
+    {
+        const long moverAccount = 1000001;
+        const long observerAccount = 1000002;
+        Clock clock = new();
+        using TestWorld db = new(clock: clock, liveWorld: true, simulationObjects: false);
+        var space = db.Services.GetRequiredService<SharedSpace>();
+        var origin = new SpacePosition(1_000_000, 0, 0);
+        var destination = origin + new SpacePosition(170_000, 0, 0);
+        db.Store.SetPosition(db.Store.FindPilot(moverAccount)!.ShipId, origin);
+        db.Store.SetPosition(db.Store.FindPilot(observerAccount)!.ShipId, destination + new SpacePosition(0, 5_000, 0));
+        using FlightSession mover = new(db.Store, db.Store.FindPilot(moverAccount)!, clock, space, []);
+        using FlightSession observer = new(db.Store, db.Store.FindPilot(observerAccount)!, clock, space, []);
+        mover.Snapshot();
+        Assert.Same(PilotCallResult.None, mover.Execute(new FlightCommand.Heading(0, 1, 0)));
+        observer.Snapshot();
+        observer.Updates.Clear();
+        var beforeWarp = Assert.Single(observer.VisiblePeers);
+        Assert.Equal(origin, beforeWarp.Pilot.Position);
+        Assert.NotNull(beforeWarp.Heading);
+
+        Assert.Same(PilotCallResult.None, mover.Execute(new FlightCommand.WarpToPoint(-1, destination, 0)));
+        bool enteredWarp = false;
+        for (int elapsed = 1; elapsed < SharedSpace.MovementHistoryTicks; elapsed++)
+        {
+            clock.Seconds = elapsed;
+            mover.Checkpoint();
+            if (enteredWarp && !mover.InWarp)
+            {
+                break;
+            }
+            enteredWarp |= mover.InWarp;
+        }
+        Assert.True(enteredWarp);
+        Assert.False(mover.InWarp);
+        Assert.InRange(mover.Pilot.Position!.DistanceTo(destination), 0, WarpCourse.LandingVariance + 500);
+        Assert.Equal(mover.Pilot.Position, db.Store.FindPilot(moverAccount)!.Position);
+
+        clock.Seconds += 2;
+        observer.RefreshPeers();
+
+        var ship = Assert.Single(observer.VisiblePeers);
+        mover.Checkpoint();
+        var landed = mover.Pilot.Position!;
+        var velocity = mover.Velocity;
+        long shipId = mover.Pilot.ShipId;
+        Assert.Equal(landed, ship.Pilot.Position);
+        Assert.Contains(new(ship.Stamp, new DestinyCommand.SetBallPosition(shipId, landed.X, landed.Y, landed.Z)), observer.Updates);
+        Assert.Contains(new(ship.Stamp, new DestinyCommand.SetBallVelocity(shipId, velocity.X, velocity.Y, velocity.Z)), observer.Updates);
+        Assert.Contains(new(ship.Stamp, new DestinyCommand.Stop(shipId)), observer.Updates);
+        Assert.DoesNotContain(observer.Updates, update => update.Command is DestinyCommand.AddBalls or DestinyCommand.RemoveBall);
+        Assert.DoesNotContain(observer.Updates, update => update.Command is DestinyCommand.SetSpeedFraction);
+
+        observer.Updates.Clear();
+        observer.RefreshPeers();
+        Assert.DoesNotContain(
+            observer.Updates,
+            update => update.Command is DestinyCommand.SetBallPosition or DestinyCommand.SetBallVelocity
+        );
+    }
+
+    [Fact]
     public void WarpSeparatesAndReunitesTwoShipsAndPersistsTheLandingRange()
     {
         using TestWorld db = new();
@@ -374,7 +436,7 @@ public sealed class FlightSessionTests
         SharedSpace space = new();
         using FlightSession mover = new(db.Store, pilot, clock, space, [gate]);
         mover.Snapshot();
-        mover.CallWire("beyonce", "CmdWarpToStuff", ["item", 1L]);
+        mover.CallWire("beyonce", "CmdWarpToStuff", ["item", 1L], new() { ["minRange"] = 5_000d });
         clock.Seconds = 12;
         using FlightSession observer = new(db.Store, wing, clock, space, [gate]);
         observer.Snapshot();

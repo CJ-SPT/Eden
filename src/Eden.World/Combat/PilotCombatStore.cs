@@ -270,7 +270,7 @@ internal sealed partial class PilotCombatStore(
                 ? PilotCapitalTravelStore.MobileTarget(world, targetId, now)
                 : null;
         var structure =
-            playerTarget is null && npc is null && deployable is null ? StructureCombatTargets.Find(world, targetId, now) : null;
+            playerTarget is null && npc is null && deployable is null ? StructureCombatTargets.Find(world, catalog, targetId, now) : null;
         Pilot? victim = null;
         AggressionDecision? aggression = null;
         TurretTarget target;

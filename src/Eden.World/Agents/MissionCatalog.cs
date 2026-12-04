@@ -141,7 +141,7 @@ internal static class MissionCatalog
     private const int InvisibleBeaconGroup = 4055;
     private static readonly Lazy<MissionContent> s_content = new(() =>
     {
-        using var stream = typeof(MissionCatalog).Assembly.GetManifestResourceStream("Eden.World.Missions.json")!;
+        using var stream = ContentFiles.OpenRead("Agents/missions-3662168.json");
         var content =
             JsonSerializer.Deserialize<MissionContent>(stream, JsonSerializerOptions.Web)
             ?? throw new InvalidDataException("Invalid mission content.");

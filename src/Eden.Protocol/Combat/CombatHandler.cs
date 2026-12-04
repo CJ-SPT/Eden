@@ -190,7 +190,10 @@ internal sealed class CombatHandler(
             }
         }
         context.Flight.NotifyHealth(result.Health);
-        if (context.Flight.LocalObject(result.Health.ShipId)?.Structure is not null && structures is not null)
+        if (
+            structures is not null
+            && context.Flight.LocalObject(result.Health.ShipId) is { Structure: not null } or { SkyhookSilo: not null }
+        )
         {
             context.Flight.RefreshStructures(structures.Contacts(context.Pilot.SystemId));
         }
@@ -321,7 +324,7 @@ internal sealed class CombatHandler(
                     || !targeting.IsLocked(target)
                     || !context.Flight.VisibleNpcs.Any(n => n.Id == target)
                         && context.Flight.FindPilotWeaponTarget(target) is null
-                        && context.Flight.LocalObject(target)?.Structure is null
+                        && context.Flight.LocalObject(target) is not ({ Structure: not null } or { SkyhookSilo: { Vulnerable: true } })
                 )
                 {
                     return new PilotCallResult.Failure("Lock a nearby ship before activating the weapon.");

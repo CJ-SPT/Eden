@@ -65,7 +65,7 @@ and intermediate glTF files. Unchanged resource hashes reuse completed profiles;
 
 The generated payload is `src/Eden.Data/Catalog/Flight/static-collision-3662168.json.gz`; its coverage, missing types,
 source hashes and primitive counts are in [the provenance manifest](protocol/static-collision-3662168.json).
-Build the server after regeneration to embed the new payload. To rebuild the catalog and geometry together, add
+Build the server after regeneration to copy the new payload into its `content/` directory. To rebuild the catalog and geometry together, add
 `-CollisionGeometry` to `Setup-Catalog.ps1`; its `-GeometryResources`, `-GeometryConverter` and `-GeometryWorkers`
 parameters forward the corresponding exporter options. Catalog rebuilding retains the server-stop procedure above;
 geometry export alone reads existing files and does not require stopping a server.

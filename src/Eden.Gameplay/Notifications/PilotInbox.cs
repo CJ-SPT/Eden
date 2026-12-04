@@ -70,12 +70,19 @@ public enum InboxNotificationType
     ExpertSystemExpired = 253,
 
     // Build 3662168 notifications.common.notificationconst.
+    SkyhookOnline = 281,
+    SkyhookLostShields = 282,
+    SkyhookUnderAttack = 283,
+    SkyhookDestroyed = 284,
+    SkyhookDeployed = 285,
     MilitiaMemberStandingWarning = 298,
     MilitiaCorporationCeoStandingWarning = 299,
     MilitiaAllianceCeoStandingWarning = 300,
     MilitiaMemberStandingRemoval = 301,
     MilitiaCorporationCeoStandingRemoval = 302,
     MilitiaAllianceCeoStandingRemoval = 303,
+    SkyhookLinkStarted = 6030,
+    SkyhookTheftVulnerabilityStarted = 6031,
 }
 
 // Build 3662168 notificationconst group IDs; group 13 is not assigned.
@@ -179,6 +186,34 @@ public sealed record OrbitalCombatNotificationContent(
     long? ReinforceExitTime
 );
 
+public sealed record SkyhookRaidNotificationContent(
+    long PlanetId,
+    long CharacterId,
+    long LinkStartedAt,
+    int Reminder,
+    int RemainingMinutes
+);
+
+public sealed record SkyhookAttackerNotificationContent(
+    long CharacterId,
+    int CorporationId,
+    string CorporationName,
+    int? AllianceId,
+    string? AllianceName,
+    HullDamage Health,
+    bool Active
+);
+
+public sealed record SkyhookNotificationContent(long SkyhookId, int SystemId, long PlanetId, int PlanetTypeId)
+{
+    public SkyhookAttackerNotificationContent? Attack { get; init; }
+    public long? ReinforcedUntil { get; init; }
+    public long? VulnerableDuration { get; init; }
+    public int? OwnerCorporationId { get; init; }
+    public string? OwnerCorporationName { get; init; }
+    public long? OnlineAt { get; init; }
+}
+
 public sealed record StructureReinforcementNoticeEntry(long StructureId, string Name, int TypeId);
 
 public sealed record StructureReinforcementNotice(StructureReinforcementNoticeEntry[] Structures, int Weekday, int Hour, long AppliesAt);
@@ -220,6 +255,8 @@ public sealed record InboxNotification(
     public StructureOwnershipTransferContent? StructureOwnershipTransfer { get; init; }
     public StructureReinforcementNotice? StructureReinforcement { get; init; }
     public OrbitalCombatNotificationContent? OrbitalCombat { get; init; }
+    public SkyhookNotificationContent? Skyhook { get; init; }
+    public SkyhookRaidNotificationContent? SkyhookRaid { get; init; }
     public AllianceMaintenanceBillNotificationContent? AllianceMaintenanceBill { get; init; }
     public SovereigntySelfDestructContent? SovereigntySelfDestruct { get; init; }
     public int? ExpertSystemTypeId { get; init; }
@@ -250,6 +287,12 @@ public interface IPilotInbox
 
 public static class InboxRules
 {
+    public static bool IsSkyhook(InboxNotificationType type) =>
+        type
+            is >= InboxNotificationType.SkyhookOnline
+                and <= InboxNotificationType.SkyhookDeployed
+                or InboxNotificationType.SkyhookTheftVulnerabilityStarted;
+
     // Native appConst.notificationsMaxUpdated and contactManagementWindow's edit.
     public const int MaximumUpdated = 100;
     public const int MaximumMessageLength = 120;

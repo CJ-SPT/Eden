@@ -164,7 +164,7 @@ internal sealed partial class PilotPropulsionStore(WorldDatabase database, IPilo
             {
                 throw new InvalidDataException("This propulsion module requires a compatible capital hull.");
             }
-            PilotCapitalTravelStore.RequireMobile(world, catalog, pilotId, pilot.ActiveShipId, now);
+            PilotCapitalTravelStore.RequireMobile(world, catalog, pilotId, pilot.ActiveShipId, now, allowSkyhookRaidLink: true);
         }
         if (attributes.GetValueOrDefault(DogmaAttributeId.ActivationBlocked) > 0)
         {

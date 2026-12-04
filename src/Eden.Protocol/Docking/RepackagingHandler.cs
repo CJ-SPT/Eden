@@ -53,6 +53,10 @@ internal sealed class RepackagingHandler(IPilotRepackaging repackaging) : ISelec
         {
             return new PilotCallResult.NamedFailure("ConfirmRepackageSomethingWithUpgrades", BlueEmpty.Dictionary);
         }
+        catch (RepackagingDroneDamageException)
+        {
+            return new PilotCallResult.NamedFailure("CantRepackageDamagedItem", BlueEmpty.Dictionary);
+        }
         catch (CargoContainerRecentAuditException)
         {
             return new PilotCallResult.NamedFailure("CanNotRepackageALSC", BlueEmpty.Dictionary);

@@ -1,11 +1,11 @@
 # Loyalty store offer coverage
 
-Eden uses its embedded November 8, 2026 CCP ESI snapshot with the pinned build **3662168** catalog. The cross-check found
+Eden ships a November 8, 2026 CCP ESI snapshot with the pinned build **3662168** catalog. The cross-check found
 **3,222 distinct offers, 31,869 issuer/offer associations, and 181 issuers**. All captured reward and required-item types
 resolve in the pinned catalog. The 624 blueprint offers resolve to supported manufacturing recipes and the 112 physical
 SKIN offers resolve to published license definitions. Paragon's 830 ship emblem listings resolve to the 830 records in
 `client/shipcosmeticlicenses`. The base counts exclude Eden's optional same-empire sharing of militia datacore offers.
-[Embedded snapshot](../../src/Eden.World/Market/loyalty-offers.json) ·
+[Loyalty offer snapshot](../../src/Eden.World/Market/loyalty-offers.json) ·
 [CCP loyalty offers route](https://esi.evetech.net/latest/loyalty/stores/1000035/offers/) ·
 [CCP Loyalty Points](https://support.eveonline.com/hc/en-us/articles/14141831188636-Loyalty-Points) ·
 [EVE University Loyalty Points](https://wiki.eveuniversity.org/Loyalty_Points)

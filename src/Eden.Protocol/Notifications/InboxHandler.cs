@@ -366,6 +366,8 @@ internal sealed record InboxNotificationReply(InboxNotification Notification) : 
         : notification.StructureOwnershipTransfer is { } transfer ? new InboxStructureOwnershipTransferData(transfer)
         : notification.StructureReinforcement is { } reinforcement ? new InboxStructureReinforcementData(reinforcement)
         : notification.OrbitalCombat is { } orbital ? new InboxOrbitalCombatData(orbital)
+        : notification.Skyhook is { } skyhook ? new InboxSkyhookData(notification.Type, skyhook, notification.Created)
+        : notification.SkyhookRaid is { } raid ? new InboxSkyhookRaidData(raid)
         : notification.ExpertSystemTypeId is int typeId ? new InboxExpertSystemData(typeId)
         : notification.Hypernet is { } hypernet ? new InboxHypernetData(hypernet)
         : notification.CorporationWar is { } war ? new InboxCorporationWarData(notification.Type, war, notification.Created)

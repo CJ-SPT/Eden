@@ -259,16 +259,14 @@ internal sealed class HostedOperationsStore(WorldDatabase database) : IHostedOpe
     {
         bool completed = state.Completed.Contains(operation.Id);
         bool active = state.Active == operation.Id;
-        bool available = operation.Supported && (operation.Prerequisite is not int prerequisite || state.Completed.Contains(prerequisite));
+        // The client treats Available as active when it reconstructs each recommendation tree.
         var status = active
             ? completed
                 ? HostedOperationStatus.Reactivated
                 : HostedOperationStatus.Active
             : completed
                 ? HostedOperationStatus.Complete
-                : available
-                    ? HostedOperationStatus.Available
-                    : HostedOperationStatus.Locked;
+                : HostedOperationStatus.Locked;
         if (!operation.Supported || !active && !completed)
         {
             return new(

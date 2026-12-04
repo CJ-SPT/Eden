@@ -26,7 +26,7 @@ A draft saves as **pending restart**. Saving, restoring and importing use the sa
 | Gate camps | Enable camps, allow legal lowsec targets, tune shifts and departure chance, configure interdictor frequency and probe use. |
 | PvP patrols | Enable nullsec roams, tune departure chance and the percentage of generated nullsec combat fits. |
 | Pilot activities | Situational awareness, belt ratting and public combat anomaly ratting. |
-| Simulation | Checkpoint interval, market maintenance interval and resource check interval. |
+| Simulation | Disk-backed world, checkpoint interval, market maintenance interval and resource check interval. |
 | Travel | Warp speed and align speed multipliers; autopilot gate landing distance, from 0 to 100,000 metres. |
 | Fitting | Ship CPU, power grid, rig calibration and drone bandwidth multipliers. |
 
@@ -392,7 +392,7 @@ skillbook, faction and supercapital exclusions are described in the [industrial 
 
 Regional quotes are prepared lazily for the current station, its regional hub and previously prepared stations in that
 region. Direct trades and NPC purchases from competitively priced personal sell listings consume the same finite demand.
-Quotes use the embedded real-market snapshot, independent of adjusted prices used for service fees. Station roles use
+Quotes use the shipped real-market snapshot, independent of adjusted prices used for service fees. Station roles use
 catalog market/manufacturing facilities, gate connectivity and station counts. The superseded time-unlock/material-price
 policy remains in the [historical protocol record](protocol/industry.md#progressive-regional-markets--november-8-2026).
 
@@ -442,6 +442,14 @@ The board lists up to 50 reports per page, newest first, and keeps the filters w
 Catalog provides searchable pages across all 442 generated datasets, typed fields, explicit missing/null distinctions, exact source numbers and relationship navigation. Nested collections have their own display pages. Native fields remain read-only in original, active and pending views. Generated types validate records before the browser displays their original payloads; dynamic JSON stays inside this administration/storage boundary.
 
 The editor uses a dark theme throughout settings, catalog browsing, revision history and sign-in, including native form controls, validation messages and keyboard focus indicators.
+
+### Disk-backed world
+
+Open **Settings → Advanced → Server maintenance**. Set **Disk-backed world** to **On**, select **Save for restart**,
+and restart Eden. This puts the live SQLite image and checkpoint captures on disk to reduce process RAM. **Off** uses
+in-memory backing for both. **Use server default** follows `DiskBackedWorld` in `server.json` when set, then the existing
+`EDEN_LIVE_SQLITE_FILE` and `EDEN_CHECKPOINT_CAPTURE_FILE` switches. The web choice is saved in the world revision.
+[Storage and replay details](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
 
 ## Skill editor
 

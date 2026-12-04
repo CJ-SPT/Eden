@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using Eden.Gameplay.Content;
 using Eden.Gameplay.Ships;
+using Eden.World.Catalog;
 
 namespace Eden.World.Fittings;
 
@@ -64,7 +65,7 @@ internal sealed record ShipContentRoadmap(
 
     private static ShipContentRoadmap Load()
     {
-        using var stream = typeof(ShipContentRoadmap).Assembly.GetManifestResourceStream("Eden.World.ShipContentRoadmap.json")!;
+        using var stream = ContentFiles.OpenRead("Fittings/ship-content-roadmap-3662168.json");
         JsonSerializerOptions options = new(JsonSerializerDefaults.Web) { UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow };
         options.Converters.Add(new JsonStringEnumConverter());
         var roadmap =

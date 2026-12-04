@@ -23,6 +23,22 @@ internal sealed partial class CapsuleerIndustry
 
     internal static StaticSpaceObject? PlanetaryOffice(WorldAction world, CatalogDbContext catalog, int planetId, long now)
     {
+        if (PlanetaryOrbitStore.SkyhookAtPlanet(world, planetId) is { } skyhook)
+        {
+            var structure = skyhook.Structure;
+            var skyhookType = catalog.RequireItem(structure.TypeId);
+            return PlanetaryOrbitStore.SkyhookOnline(skyhook.Hook, now)
+                ? new(
+                    structure.Id,
+                    skyhookType.Id,
+                    skyhookType.GroupId,
+                    skyhookType.CategoryId,
+                    structure.CorporationId,
+                    new(structure.X, structure.Y, structure.Z),
+                    (float)(skyhookType.Radius ?? 0)
+                )
+                : null;
+        }
         if (world.Set<SavedPlanetaryOffice>().Find(planetId) is not { } office || !PlanetaryOrbitStore.OfficeOnline(office, now))
         {
             return null;
@@ -56,8 +72,10 @@ internal sealed partial class CapsuleerIndustry
         var planet = PlanetaryCatalogReader.Planet(catalog, job.PlanetId);
         var definitions = PlanetaryCatalogReader.Read(catalog);
         var policy = world.Settings.PlanetaryIndustry;
-        long officeId = PlanetaryRules.OfficeId(planet.Id);
-        if (planetary.OrbitalTransferTax(world, catalog, pilot, officeId, [], now) is null)
+        if (
+            PlanetaryOffice(world, catalog, planet.Id, now) is not { Id: var officeId }
+            || planetary.OrbitalTransferTax(world, catalog, pilot, officeId, [], now) is null
+        )
         {
             return new(null, null);
         }

@@ -303,7 +303,7 @@ internal sealed partial class PilotInformationStore(
         }
         else if (
             module.Effect == DogmaEffect.ShipScan
-            && StructureCombatTargets.Find(world, targetId, now)?.Structure is { } structure
+            && StructureCombatTargets.Find(world, catalog, targetId, now) is { Silo: null, Structure: { } structure }
             && structure.SystemId == system
             && StructureCombatRules.Vulnerable(structure.State)
             && StructureCatalog.Read(catalog, structure.TypeId) is { CategoryId: StructureRules.CategoryId } profile

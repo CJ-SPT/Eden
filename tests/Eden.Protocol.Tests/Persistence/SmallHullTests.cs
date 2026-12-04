@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Combat;
@@ -31,7 +30,7 @@ public sealed class SmallHullTests
 {
     public static IEnumerable<object[]> Hulls()
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.TechOneHulls.json")!;
+        using var stream = JsonFixture.Open("TechOneHulls.json");
         using var document = JsonDocument.Parse(stream);
         return document
             .RootElement.GetProperty("hulls")

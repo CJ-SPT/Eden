@@ -49,7 +49,7 @@ internal static class WormholeCatalog
 
     private static WormholeRouteDefinitions LoadRoutes()
     {
-        using var input = typeof(WormholeRouteDefinitions).Assembly.GetManifestResourceStream("Eden.Data.WormholeRoutes.json")!;
+        using var input = ContentFiles.OpenRead("Catalog/Exploration/wormhole-routes-3662168.json");
         var result = JsonSerializer.Deserialize<WormholeRouteDefinitions>(input, JsonSerializerOptions.Web);
         return result is { Build: CatalogSources.PinnedBuild } ? result : throw new InvalidDataException("Invalid pinned wormhole routes.");
     }

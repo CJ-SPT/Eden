@@ -202,7 +202,7 @@ internal sealed record ShipContact(
         Warp is null && AlignTo is { } destination ? this with { AlignTo = null, Heading = (destination - Pilot.Position!).Unit } : this;
 }
 
-internal sealed record MotionOrder(long Sequence, long PreviousSequence, StampedDestinyUpdate Update);
+internal sealed record MotionOrder(long Sequence, long PreviousSequence, StampedDestinyUpdate Update, bool WarpExit);
 
 internal readonly record struct MotionOrderBatch(IReadOnlyList<MotionOrder> Orders)
 {
@@ -324,12 +324,12 @@ internal sealed partial class SharedSpace(
 
     internal MotionOrderBatch ReadOrders(long shipId) => new(_orders.GetValueOrDefault(shipId) ?? []);
 
-    public void RecordOrder(long shipId, StampedDestinyUpdate update)
+    public void RecordOrder(long shipId, StampedDestinyUpdate update, bool warpExit = false)
     {
-        RunMotion(SystemFor(shipId), () => RecordOrderOwned(shipId, update), nameof(RecordOrder));
+        RunMotion(SystemFor(shipId), () => RecordOrderOwned(shipId, update, warpExit), nameof(RecordOrder));
     }
 
-    private void RecordOrderOwned(long shipId, StampedDestinyUpdate update)
+    private void RecordOrderOwned(long shipId, StampedDestinyUpdate update, bool warpExit)
     {
         long? target = update.Command switch
         {
@@ -358,7 +358,7 @@ internal sealed partial class SharedSpace(
             // The previous order for this ship tells observers whether pruning lost a command.
             long sequence = Interlocked.Increment(ref _lastOrderSequence);
             _orders[shipId] = batch
-                .Orders.Append(new MotionOrder(sequence, batch.Sequence, update))
+                .Orders.Append(new MotionOrder(sequence, batch.Sequence, update, warpExit))
                 .Where(order => order.Update.Stamp >= update.Stamp - MovementHistoryTicks)
                 .ToArray();
         }
@@ -368,8 +368,9 @@ internal sealed partial class SharedSpace(
 
     internal sealed record Displacement(
         SpacePosition Position,
-        NavigationState? PriorNavigation = null,
-        DestinyCommand.MicroJumpVisual? Landing = null
+        int Stamp,
+        NavigationState? PriorNavigation,
+        DestinyCommand.MicroJumpVisual? Landing
     );
 
     private readonly ConcurrentDictionary<long, Displacement> _displacements = new();
@@ -489,6 +490,7 @@ internal sealed partial class SharedSpace(
             {
                 using var owned = EnterMotion(systemId: systemId);
                 NavigationState? navigation = null;
+                int? stamp = null;
                 if (_motion.TryGetValue(shipId, out var motion) && motion.SystemId == systemId)
                 {
                     if (preserveMotion)
@@ -503,7 +505,7 @@ internal sealed partial class SharedSpace(
                         Target = preserveMotion ? motion.Target : null,
                     };
                     _history.TryRemove(shipId, out _);
-                    _displacements[shipId] = new(position, navigation, landing);
+                    stamp = motion.Stamp;
                 }
                 if (_ships.TryGetValue(shipId, out var contact) && contact.Pilot.SystemId == systemId)
                 {
@@ -515,7 +517,7 @@ internal sealed partial class SharedSpace(
                         Warp = null,
                         Bumped = false,
                     };
-                    var displaced = preserveMotion
+                    var displaced = navigation is not null
                         ? moved
                         : moved with
                         {
@@ -524,10 +526,22 @@ internal sealed partial class SharedSpace(
                             SpeedFraction = 0,
                             FollowRange = null,
                             FollowTargetId = 0,
+                            DestinationPoint = null,
                         };
                     _ships[shipId] = displaced;
                     PublishMilitiaPresence(displaced);
-                    _displacements[shipId] = new(position, navigation, landing);
+                    stamp ??= contact.Stamp;
+                }
+                if (stamp is int tick)
+                {
+                    var visual = landing ?? (navigation is null ? null : new DestinyCommand.MicroJumpVisual(shipId, position));
+                    // The pose belongs to the same tick as the displaced motion, even if its owner refreshes later.
+                    RecordPositionChange(shipId, position, navigation?.Velocity ?? SpacePosition.Zero, tick, stop: navigation is null);
+                    if (visual is not null)
+                    {
+                        RecordOrder(shipId, new(tick, visual));
+                    }
+                    _displacements[shipId] = new(position, tick, navigation, visual);
                 }
             },
             nameof(Displace)
@@ -605,6 +619,9 @@ internal sealed partial class SharedSpace(
                     {
                         switch (change)
                         {
+                            case NavigationChange.WarpExited:
+                                RecordWarpExit(ship.Id, stamp);
+                                break;
                             case NavigationChange.Heading heading:
                                 RecordOrder(
                                     ship.Id,
@@ -626,12 +643,7 @@ internal sealed partial class SharedSpace(
                     }
                     if (result.ShieldCorrected)
                     {
-                        RecordOrder(
-                            ship.Id,
-                            new(stamp, new DestinyCommand.SetBallPosition(ship.Id, ship.Position.X, ship.Position.Y, ship.Position.Z))
-                        );
-                        var velocity = ship.Navigation.Velocity;
-                        RecordOrder(ship.Id, new(stamp, new DestinyCommand.SetBallVelocity(ship.Id, velocity.X, velocity.Y, velocity.Z)));
+                        RecordPositionChange(ship.Id, ship.Position, ship.Navigation.Velocity, stamp, stop: false);
                     }
                     _motion[ship.Id] = ship;
                     _history[ship.Id] = (_history.GetValueOrDefault(ship.Id) ?? [])
@@ -665,6 +677,17 @@ internal sealed partial class SharedSpace(
             return _history.GetValueOrDefault(own.Id)?.Where(t => t.Ship.Stamp > own.Stamp).ToArray() ?? [];
         }
     }
+
+    private void RecordPositionChange(long ship, SpacePosition position, SpacePosition velocity, int stamp, bool stop)
+    {
+        FlightEffects.CorrectPosition(update => RecordOrder(ship, update), ship, position, velocity, stamp);
+        if (stop)
+        {
+            RecordOrder(ship, new(stamp, new DestinyCommand.Stop(ship)));
+        }
+    }
+
+    internal void RecordWarpExit(long ship, int stamp) => RecordOrder(ship, new(stamp, new DestinyCommand.Stop(ship)), warpExit: true);
 
     private long _epoch = long.MinValue;
     private TimeProvider? _stampClock;

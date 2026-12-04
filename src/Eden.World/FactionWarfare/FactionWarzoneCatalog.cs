@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using System.Text.Json;
 using Eden.Data.Catalog.FactionWarfare;
 using Eden.Gameplay.FactionWarfare;
+using Eden.World.Catalog;
 
 namespace Eden.World.FactionWarfare;
 
@@ -35,9 +36,7 @@ internal static class FactionWarzoneCatalog
 
     private static ImmutableArray<WarzoneSeed> ReadRoster()
     {
-        using var stream =
-            typeof(WarzoneSeed).Assembly.GetManifestResourceStream("Eden.Data.WarzoneRoster.json")
-            ?? throw new InvalidDataException("The pinned faction warfare roster is missing.");
+        using var stream = ContentFiles.OpenRead("Catalog/FactionWarfare/warzone-roster-3662168.json");
         var roster = JsonSerializer.Deserialize<ImmutableArray<WarzoneSeed>>(stream, JsonSerializerOptions.Web);
         if (roster.IsDefaultOrEmpty)
         {

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Inventory;
@@ -19,9 +18,7 @@ public sealed class HullHoldTests
 
     public static IEnumerable<object[]> Hulls()
     {
-        using var stream = Assembly
-            .GetExecutingAssembly()
-            .GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.NativeShipInventory.json")!;
+        using var stream = JsonFixture.Open("NativeShipInventory.json");
         return JsonSerializer
             .Deserialize<NativeFixture>(stream, JsonSerializerOptions.Web)!
             .Volumes.Where(h =>

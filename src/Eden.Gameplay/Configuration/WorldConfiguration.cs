@@ -142,7 +142,10 @@ public sealed record CapsuleerPopulationPolicy(
     public CapsuleerFreightPolicy Freight { get; init; } = CapsuleerFreightPolicy.Default;
 }
 
-public sealed record SimulationPolicy(int CheckpointSeconds = 15, int MarketPollMilliseconds = 1000, int ResourceCheckSeconds = 60);
+public sealed record SimulationPolicy(int CheckpointSeconds = 15, int MarketPollMilliseconds = 1000, int ResourceCheckSeconds = 60)
+{
+    public bool? DiskBackedWorld { get; init; }
+}
 
 public sealed record NavigationPolicy(
     int AutopilotGateLandingMeters = NavigationDefinitions.AutopilotLandingMeters,

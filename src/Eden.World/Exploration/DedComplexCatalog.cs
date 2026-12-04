@@ -45,7 +45,7 @@ internal static class DedComplexCatalog
 
     private static readonly Lazy<Content> s_content = new(() =>
     {
-        using var stream = typeof(DedComplexBinding).Assembly.GetManifestResourceStream("Eden.Data.DedComplexes.json")!;
+        using var stream = ContentFiles.OpenRead("Catalog/Exploration/ded-complexes-3662168.json");
         var content = JsonSerializer.Deserialize<Content>(stream, JsonSerializerOptions.Web)!;
         if (content.Build != CatalogSources.PinnedBuild)
         {

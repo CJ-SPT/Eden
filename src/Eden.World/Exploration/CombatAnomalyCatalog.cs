@@ -57,7 +57,7 @@ internal static class CombatAnomalyCatalog
 
     private static FrozenDictionary<string, AnomalyEncounterReport> LoadReports()
     {
-        using var stream = typeof(CombatAnomalyCatalog).Assembly.GetManifestResourceStream("Eden.World.AnomalyEncounters.json")!;
+        using var stream = ContentFiles.OpenRead("Exploration/combat-anomaly-encounters-3662168.json");
         var file = JsonSerializer.Deserialize<EncounterFile>(stream, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
         if (file.Build != CatalogSources.PinnedBuild)
         {

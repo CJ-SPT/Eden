@@ -1,7 +1,6 @@
-"""Build 3662168: use the native scene portrait queue for every Eden account.
+"""Build 3662168: use local portraits and logo defaults for Eden accounts.
 
-Installed by the signed login expression before character selection. No roles,
-client archives, saved appearances, or unrelated photo methods are changed.
+Installed by the signed login expression before character selection.
 """
 from os.path import exists
 from blue import paths
@@ -52,6 +51,28 @@ def get_portrait(self, charID, size, sprite=None, orderIfMissing=True,
     return self.GetPortraitDefaultIcon(size)
 
 
+def load_default_owner_logo(sprite, path):
+    if sprite is not None and not sprite.destroyed:
+        sprite.LoadTexture(path)
+    return path
+
+
+def get_corporation_logo(self, corpID, size, sprite=None, orderIfMissing=True, callback=False):
+    if self.GetImageServerURL('imageserverurl', self.defaultImageServerForUser) is None:
+        return load_default_owner_logo(sprite, 'res:/UI/Texture/defaultCorporation.dds')
+    return native_corporation_logo(self, corpID, size, sprite, orderIfMissing, callback)
+
+
+def get_alliance_logo(self, allianceID, size, sprite=None, orderIfMissing=True, callback=False):
+    if self.GetImageServerURL('imageserverurl', self.defaultImageServerForUser) is None:
+        return load_default_owner_logo(sprite, 'res:/UI/Texture/defaultAlliance.dds')
+    return native_alliance_logo(self, allianceID, size, sprite, orderIfMissing, callback)
+
+
 if not getattr(EvePhoto.GetPortrait, '_eden_local_portrait', False):
+    native_corporation_logo = EvePhoto.GetCorporationLogo
+    native_alliance_logo = EvePhoto.GetAllianceLogo
+    EvePhoto.GetCorporationLogo = get_corporation_logo
+    EvePhoto.GetAllianceLogo = get_alliance_logo
     get_portrait._eden_local_portrait = True
     EvePhoto.GetPortrait = get_portrait

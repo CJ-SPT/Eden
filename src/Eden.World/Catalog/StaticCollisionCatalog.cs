@@ -12,7 +12,6 @@ namespace Eden.World.Catalog;
 internal static class StaticCollisionCatalog
 {
     private const int ClientBuild = 3662168;
-    private const string ResourceName = "Eden.Data.StaticCollision.json.gz";
 
     private sealed record Payload(
         FrozenDictionary<int, StaticCollisionTypeBinding> Types,
@@ -55,9 +54,7 @@ internal static class StaticCollisionCatalog
 
     private static Payload LoadPayload()
     {
-        using var source =
-            typeof(StaticCollisionPayload).Assembly.GetManifestResourceStream(ResourceName)
-            ?? throw new InvalidDataException("The pinned static collision catalog is missing.");
+        using var source = ContentFiles.OpenRead("Catalog/Flight/static-collision-3662168.json.gz");
         using GZipStream decoded = new(source, CompressionMode.Decompress);
         var data =
             JsonSerializer.Deserialize(decoded, StaticCollisionJsonContext.Default.StaticCollisionPayload)

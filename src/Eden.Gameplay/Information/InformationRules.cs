@@ -134,7 +134,7 @@ public static class InformationRules
         return module;
     }
 
-    public static double DirectionalRange(double requested, double shipMaximum)
+    public static double DirectionalRange(double requested, double shipMaximum, double systemMaximum = MaximumDirectionalRange)
     {
         if (!double.IsFinite(requested) || requested < 0 || !double.IsFinite(shipMaximum) || shipMaximum < 0)
         {
@@ -143,10 +143,17 @@ public static class InformationRules
         // Build 3662168's unset dir_scanrange default is already in metres, but
         // GetScanRangeInMeters multiplies it by 1000 again. Cap oversized requests
         // without allowing that client default to expand authoritative visibility.
-        return Math.Min(requested, Math.Min(shipMaximum, MaximumDirectionalRange));
+        return Math.Min(requested, Math.Min(shipMaximum, systemMaximum));
     }
 
-    public static bool InCone(SpacePosition origin, SpacePosition position, SpacePosition direction, double angle, double range)
+    public static bool InCone(
+        SpacePosition origin,
+        SpacePosition position,
+        SpacePosition direction,
+        double angle,
+        double range,
+        double maximum = MaximumDirectionalRange
+    )
     {
         double length = direction.DistanceTo(SpacePosition.Zero);
         if (
@@ -155,7 +162,7 @@ public static class InformationRules
             || angle > Math.Tau
             || !double.IsFinite(range)
             || range < 0
-            || range > MaximumDirectionalRange
+            || range > maximum
             || !double.IsFinite(direction.X)
             || !double.IsFinite(direction.Y)
             || !double.IsFinite(direction.Z)

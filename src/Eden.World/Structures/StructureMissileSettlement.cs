@@ -38,7 +38,7 @@ internal static class StructureMissileSettlement
         }
         MissilePayload Step(WorldMissile row)
         {
-            var structure = StructureCombatTargets.Find(world, row.TargetId, row.UpdatedAt);
+            var structure = StructureCombatTargets.Find(world, catalog, row.TargetId, row.UpdatedAt);
             MissileTarget? target =
                 structure is not null
                 && structure.SystemId == system
@@ -63,7 +63,7 @@ internal static class StructureMissileSettlement
             if (
                 row.Status != MissileFlightStatus.Impact
                 || MissileDefinitions.IsFestivalCharge(row.GroupId)
-                || StructureCombatTargets.Find(world, row.TargetId, time) is not { } structure
+                || StructureCombatTargets.Find(world, catalog, row.TargetId, time) is not { } structure
                 || !StructureCombatTargets.Available(world, catalog, structure, time)
             )
             {

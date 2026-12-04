@@ -82,82 +82,19 @@
     <ProjectReference Include="../../src/Eden.Protocol/Eden.Protocol.csproj" />
     <ProjectReference Include="../../src/Eden.Server/Eden.Server.csproj" />
     <EmbeddedResource Include="Fixtures/LegacyWorldV3.sql" />
-    <EmbeddedResource Include="Fixtures/PassiveCatalog.json" />
-    <EmbeddedResource Include="Fixtures/ImplantCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CombatBoosterCatalog.json" />
-    <EmbeddedResource Include="Fixtures/AbyssalCatalog.json" />
-    <EmbeddedResource Include="Fixtures/ExpandedMutationCatalog.json" />
-    <EmbeddedResource Include="Fixtures/IncursionCatalog.json" />
-    <EmbeddedResource Include="Fixtures/IncursionSecurityCatalog.json" />
-    <EmbeddedResource Include="Fixtures/WormholeCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CommandBurstCatalog.json" />
-    <EmbeddedResource Include="Fixtures/InterdictionCatalog.json" />
-    <EmbeddedResource Include="Fixtures/SovereigntyCatalog.json" />
-    <EmbeddedResource Include="Fixtures/RigCatalog.json" />
-    <EmbeddedResource Include="Fixtures/PlayerEwarCatalog.json" />
-    <EmbeddedResource Include="Fixtures/RemoteRepairCatalog.json" />
-    <EmbeddedResource Include="Fixtures/MutadaptiveRemoteRepairCatalog.json" />
-    <EmbeddedResource Include="Fixtures/AncillaryRepairCatalog.json" />
-    <EmbeddedResource Include="Fixtures/AncillaryRemoteRepairCatalog.json" />
-    <EmbeddedResource Include="Fixtures/SignatureSuppressionCatalog.json" />
-    <EmbeddedResource Include="Fixtures/SpatialModuleCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CapitalTravelCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CapitalPropulsionMutations.json" />
-    <EmbeddedResource Include="Fixtures/TechTwoHullCatalog.json" />
-    <EmbeddedResource Include="Fixtures/TacticalStanceCatalog.json" />
-    <EmbeddedResource Include="Fixtures/StrategicCruiserCatalog.json" />
-    <EmbeddedResource Include="Fixtures/AssaultDamageControlCatalog.json" />
-    <EmbeddedResource Include="Fixtures/OverloadCatalog.json" />
-    <EmbeddedResource Include="Fixtures/ThermalModuleMatrix.json" />
-    <EmbeddedResource Include="Fixtures/HeatReferenceVectors.json" />
-    <EmbeddedResource Include="Fixtures/NaniteRepairReference.json" />
-    <EmbeddedResource Include="Fixtures/RemoteAssistanceCatalog.json" />
-    <EmbeddedResource Include="Fixtures/InformationCatalog.json" />
-    <EmbeddedResource Include="Fixtures/ProbeCatalog.json" />
-    <EmbeddedResource Include="Fixtures/MiningCatalog.json" />
-    <EmbeddedResource Include="Fixtures/StructureCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CompressionCatalog.json" />
-    <EmbeddedResource Include="Fixtures/HackingCatalog.json" />
-    <EmbeddedResource Include="Fixtures/RareExplorationCatalog.json" />
-    <EmbeddedResource Include="Fixtures/DedAndGhostCatalog.json" />
-    <EmbeddedResource Include="Fixtures/PlanetaryCatalog.json" />
-    <EmbeddedResource Include="Fixtures/NpcSupplyCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CapacitorModuleCatalog.json" />
-    <EmbeddedResource Include="Fixtures/SmartbombCatalog.json" />
-    <EmbeddedResource Include="Fixtures/AreaWeaponCatalog.json" />
-    <EmbeddedResource Include="Fixtures/AdvancedWeaponCatalog.json" />
-    <EmbeddedResource Include="Fixtures/StarterProductionCatalog.json" />
-    <EmbeddedResource Include="Fixtures/StarterMarketCatalog.json" />
-    <EmbeddedResource Include="../../docs/production-catalog.json" LogicalName="Eden.Protocol.Tests.Fixtures.ProductionCatalog.json" />
-    <EmbeddedResource Include="../../docs/starter-production.json" LogicalName="Eden.Protocol.Tests.Fixtures.StarterProductionAudit.json" />
-    <EmbeddedResource Include="Fixtures/PassiveTierCatalog.json" />
-    <EmbeddedResource Include="Fixtures/ActiveTierCatalog.json" />
-    <EmbeddedResource Include="Fixtures/HybridTierCatalog.json" />
-    <EmbeddedResource Include="Fixtures/ProjectileTierCatalog.json" />
-    <EmbeddedResource Include="Fixtures/EnergyTierCatalog.json" />
-    <EmbeddedResource Include="Fixtures/HullRepairTierCatalog.json" />
-    <EmbeddedResource Include="Fixtures/MissileTierCatalog.json" />
-    <EmbeddedResource Include="Fixtures/FestivalLauncherCatalog.json" />
-    <EmbeddedResource Include="Fixtures/SupportTierCatalog.json" />
-    <EmbeddedResource Include="Fixtures/TackleTierCatalog.json" />
-    <EmbeddedResource Include="Fixtures/FrigateHullCatalog.json" />
-    <EmbeddedResource Include="Fixtures/SmallHullCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CombatHullCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CombatDroneCatalog.json" />
-    <EmbeddedResource Include="Fixtures/UtilityDroneCatalog.json" />
-    <EmbeddedResource Include="Fixtures/DroneHullCatalog.json" />
-    <EmbeddedResource Include="Fixtures/DroneEquipmentCatalog.json" />
-    <EmbeddedResource Include="Fixtures/UtilityHullCatalog.json" />
-    <EmbeddedResource Include="Fixtures/NativeShipInventory.json" />
-    <EmbeddedResource Include="Fixtures/StationUndockCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CombatAnomalyCatalog.json" />
-    <EmbeddedResource Include="Fixtures/MissionCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CareerMissionCatalog.json" />
-    <EmbeddedResource Include="Fixtures/CombatAnomalyWorldCatalog.json" />
-    <EmbeddedResource Include="Fixtures/NpcPopulationCatalog.json" />
-    <EmbeddedResource Include="Fixtures/NpcConvoyCatalog.json" />
-    <EmbeddedResource Include="Fixtures/NpcMiningCatalog.json" />
-    <EmbeddedResource Include="Fixtures/TechOneHulls.json" />
+    <None Update="Fixtures/*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <None
+      Include="../../docs/production-catalog.json"
+      Link="Fixtures/ProductionCatalog.json"
+      CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest"
+    />
+    <None
+      Include="../../docs/starter-production.json"
+      Link="Fixtures/StarterProductionAudit.json"
+      CopyToOutputDirectory="PreserveNewest"
+      CopyToPublishDirectory="PreserveNewest"
+    />
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

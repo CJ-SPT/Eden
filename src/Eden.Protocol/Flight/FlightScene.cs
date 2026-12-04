@@ -10,6 +10,7 @@ using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
+using Eden.Gameplay.Sovereignty;
 using Eden.Protocol.Combat;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Targeting;
@@ -23,7 +24,8 @@ internal readonly record struct FlightSceneContext(
     bool CanTarget,
     int SimulatedStamp,
     StaticSpaceObject? Observer = null,
-    long ShieldHarmonic = -1
+    long ShieldHarmonic = -1,
+    long? SkyhookRaidLinkUntil = null
 )
 {
     internal SpacePosition? Position => Observer?.Position ?? Pilot.Position;
@@ -207,6 +209,7 @@ internal sealed class FlightScene(
                     o.Id == id
                     && (
                         o.Structure is { } structure && Eden.Gameplay.Structures.StructureCombatRules.Vulnerable(structure.State)
+                        || o.SkyhookSilo is { Vulnerable: true }
                         || MiningDefinitions.IsResource(o.CategoryId, o.GroupId)
                         || o.GroupId == Eden.Gameplay.Sovereignty.SovereigntyRules.HubGroupId
                         || o.GroupId == Eden.Gameplay.Sovereignty.SovereigntyWarfareRules.CommandNodeGroupId
@@ -665,7 +668,7 @@ internal sealed class FlightScene(
     }
 
     private static bool IsStructureContact(StaticSpaceObject body) =>
-        body.Structure is not null || body.StarbaseTower is not null || body.StarbaseForceField is not null;
+        body.Structure is not null || body.StarbaseTower is not null || body.StarbaseForceField is not null || body.SkyhookSilo is not null;
 
     internal void RefreshDoomsdayFields(FlightSceneContext context, IReadOnlyList<DoomsdayFieldContact> current)
     {
@@ -1013,7 +1016,8 @@ internal sealed class FlightScene(
         {
             _peerOrderSequences[peer.Pilot.ShipId] = space.ReadOrders(peer.Pilot.ShipId).Sequence;
         }
-        int stamp = space.Stamp(clock);
+        // Destiny applies the stream at its header tick. Keep the owner sample and snapshot on that tick.
+        int stamp = own?.Stamp ?? space.Stamp(clock);
         var visible = VisibleObjects(context);
         Npcs.Capture(context);
         _wrecks = ReadWrecks(context);
@@ -1034,9 +1038,13 @@ internal sealed class FlightScene(
             )
             : Ballpark.Snapshot(own, stamp, visible, peers, Npcs.Contacts, _wrecks, _missiles, Drones.Contacts, MoonSurveyProbes(now)) with
             {
-                Boosts = DbuffEntry.WithCloakStabilization(
-                    commandBursts?.Incoming(own.Pilot.ShipId, now) ?? [],
-                    space.SpatialStatus(own.Pilot.ShipId).CloakStabilizedUntil,
+                Boosts = SkyhookShipLinkRules.AppendEffects(
+                    DbuffEntry.WithCloakStabilization(
+                        commandBursts?.Incoming(own.Pilot.ShipId, now) ?? [],
+                        space.SpatialStatus(own.Pilot.ShipId).CloakStabilizedUntil,
+                        now
+                    ),
+                    context.SkyhookRaidLinkUntil,
                     now
                 ),
             };
@@ -1196,7 +1204,7 @@ internal sealed class FlightScene(
             if (previous is null)
             {
                 // AddBalls takes a single chunk. Replacing the entire park resets the observer's origin.
-                update(new DestinyCommand.AddBalls(Ballpark.AddShip(ship.ForObserver(), space.Stamp(clock))));
+                update(new DestinyCommand.AddBalls(Ballpark.AddShip(ship.ForObserver(), context.SimulatedStamp)));
                 if (_cloakedPeers.Remove(ship.Pilot.ShipId))
                 {
                     update(new DestinyCommand.UncloakBall(ship.Pilot.ShipId));
@@ -1279,13 +1287,17 @@ internal sealed class FlightScene(
                 missing
                 || orders.Restarted(after)
                 || changedWarp
-                || changedAlignment
-                    && orders.Orders.Any(order => order.Sequence > after && order.Update.Command is DestinyCommand.SetBallPosition);
+                // An observer that missed the whole warp still needs the current pose and course.
+                || after < latest
+                    && orders.Orders.Any(order =>
+                        order.Sequence > after
+                        && (order.WarpExit || changedAlignment && order.Update.Command is DestinyCommand.SetBallPosition)
+                    );
             bool refreshCourse = reconcileMotion || changedAlignment;
             if (refreshCourse && ship.Warp is not null)
             {
                 // Native AddBalls resynchronizes the existing ball with the authoritative warp stamp.
-                update(new DestinyCommand.AddBalls(Ballpark.AddShip(ship, space.Stamp(clock))));
+                update(new DestinyCommand.AddBalls(Ballpark.AddShip(ship, context.SimulatedStamp)));
             }
             else if (refreshCourse)
             {

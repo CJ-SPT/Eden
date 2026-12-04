@@ -2,6 +2,7 @@ using Eden.Data.Catalog;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Contracts;
+using Eden.Data.World.Drones;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Thermal;
 using Eden.Gameplay.Corporations;
@@ -196,18 +197,18 @@ internal sealed class PilotRepackagingStore(WorldDatabase database, TimeProvider
                 {
                     throw new CargoContainerRecentAuditException();
                 }
-                bool supported =
-                    container
-                    || (
-                        before.CategoryId == (int)InventoryCategory.Module
-                            ? FittingCatalog.Definition(catalog, item.TypeId) is not null
-                            : before.CategoryId == (int)InventoryCategory.Ship
-                                && HullCatalog.CanAssemble(
-                                    catalog,
-                                    catalog.FittingType(item.TypeId) ?? throw new InvalidDataException("Unknown ship type."),
-                                    before.CategoryId
-                                )
-                    );
+                var drone = before.CategoryId == (int)InventoryCategory.Drone ? world.Set<WorldDrone>().Find(item.Id) : null;
+                bool supported = before.CategoryId switch
+                {
+                    (int)InventoryCategory.Drone => drone?.SystemId is null && !MutationCatalog.IsResult(catalog, item.TypeId),
+                    (int)InventoryCategory.Module => FittingCatalog.Definition(catalog, item.TypeId) is not null,
+                    (int)InventoryCategory.Ship => HullCatalog.CanAssemble(
+                        catalog,
+                        catalog.FittingType(item.TypeId) ?? throw new InvalidDataException("Unknown ship type."),
+                        before.CategoryId
+                    ),
+                    _ => container,
+                };
                 RepackagingRules.Check(
                     new(
                         before,
@@ -215,13 +216,17 @@ internal sealed class PilotRepackagingStore(WorldDatabase database, TimeProvider
                         false,
                         world.ContainedInventoryIds(item.Id).Count > 0,
                         PilotIndustryStore.IsInstalled(world, item.Id),
-                        0,
-                        world.Set<SavedModuleCondition>().Find(item.Id)?.Damage ?? 0
+                        drone?.ArmorDamage ?? 0,
+                        drone?.StructureDamage ?? world.Set<SavedModuleCondition>().Find(item.Id)?.Damage ?? 0
                     )
                 );
                 if (item.Singleton)
                 {
                     item.Singleton = false;
+                    if (drone is not null)
+                    {
+                        world.Remove(drone);
+                    }
                     if (container && world.Set<SavedCargoContainer>().Find(item.Id) is { } settings)
                     {
                         world.Remove(settings);

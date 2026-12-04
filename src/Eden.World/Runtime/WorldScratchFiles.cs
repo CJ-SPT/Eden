@@ -1,14 +1,21 @@
+using System.Data.Common;
+
 namespace Eden.World.Runtime;
 
-internal static class CheckpointCaptureFile
+internal static class WorldScratchFiles
 {
     private const string CaptureSuffix = ".checkpoint-capture-";
+    private const string LiveSqliteSuffix = ".live-sqlite-";
     private const string StagingSuffix = ".save-";
     private const string Journal = "-journal";
 
-    internal static string Create(string worldPath)
+    internal static string CreateCapture(string worldPath) => Create(worldPath + CaptureSuffix);
+
+    internal static string CreateLiveSqlite(string worldPath) => Create(worldPath + LiveSqliteSuffix);
+
+    private static string Create(string prefix)
     {
-        string path = worldPath + CaptureSuffix + Guid.NewGuid().ToString("N");
+        string path = prefix + Guid.NewGuid().ToString("N");
         FileStreamOptions create = new()
         {
             Mode = FileMode.CreateNew,
@@ -29,6 +36,7 @@ internal static class CheckpointCaptureFile
     {
         string worldName = Path.GetFileName(worldPath);
         string capturePrefix = worldName + CaptureSuffix;
+        string liveSqlitePrefix = worldName + LiveSqliteSuffix;
         string stagingPrefix = worldName + StagingSuffix;
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         EnumerationOptions options = new() { AttributesToSkip = 0, IgnoreInaccessible = true };
@@ -38,6 +46,10 @@ internal static class CheckpointCaptureFile
             if (name.StartsWith(capturePrefix, comparison))
             {
                 name = name[capturePrefix.Length..];
+            }
+            else if (name.StartsWith(liveSqlitePrefix, comparison))
+            {
+                name = name[liveSqlitePrefix.Length..];
             }
             else if (name.StartsWith(stagingPrefix, comparison))
             {
@@ -54,6 +66,21 @@ internal static class CheckpointCaptureFile
             if (name.Length == 32 && Guid.TryParseExact(name, "N", out _))
             {
                 TryDelete(path);
+            }
+        }
+    }
+
+    internal static void Close(DbConnection? image, string? path)
+    {
+        try
+        {
+            image?.Dispose();
+        }
+        finally
+        {
+            if (path is not null)
+            {
+                Delete(path);
             }
         }
     }

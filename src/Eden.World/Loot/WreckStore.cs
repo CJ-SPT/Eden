@@ -12,6 +12,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
+using Eden.Gameplay.Planetary;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Characters;
@@ -22,6 +23,7 @@ using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Market;
 using Eden.World.Mining;
+using Eden.World.Planetary;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -375,29 +377,16 @@ internal sealed partial class WreckStore(WorldDatabase database, IPilotCombatPre
         }
         if (Eden.Gameplay.Planetary.PlanetaryRules.IsOffice(wreckId) || Eden.Gameplay.Planetary.PlanetaryRules.IsLaunch(wreckId))
         {
-            var orbit = WorldActionScope.Inspect(
-                database,
-                world => Eden.World.Planetary.PlanetaryOrbitStore.Read(world, catalog, pilotId, wreckId, now)
-            );
-            if (orbit.Container.TypeId == Eden.Gameplay.Planetary.PlanetaryCustomsRules.GantryType)
-            {
-                double capacity = Eden.Gameplay.Planetary.PlanetaryCustomsRules.UpgradeMaterials.Sum(row =>
-                    PilotInventoryStore.Volume(catalog, row.TypeId) * row.Quantity
-                );
-                return new(orbit.Container, orbit.Items, capacity);
-            }
-            return new(
-                orbit.Container,
-                orbit.Items,
-                Eden.Gameplay.Planetary.PlanetaryRules.IsOffice(wreckId)
-                    ? Eden.Gameplay.Planetary.PlanetaryRules.CustomsOfficeCapacity(database.Settings.PlanetaryIndustry)
-                    : null
-            );
+            return WorldActionScope.Inspect(database, world => PlanetaryInventory(world, catalog, pilotId, wreckId, now));
         }
         if (LiveWorld.Find(database.Path) is { } resident)
         {
             return resident.Economy.Inspect(world =>
             {
+                if (PlanetaryOrbitStore.Skyhook(world, wreckId) is not null)
+                {
+                    return PlanetaryInventory(world, catalog, pilotId, wreckId, now);
+                }
                 var (_, wreck) = Access(world, catalog, pilotId, wreckId, now);
                 return new WreckInventory(WreckItem(catalog, wreck), PilotInventoryStore.List(world, catalog, wreck.OwnerId, wreckId));
             });
@@ -405,6 +394,20 @@ internal sealed partial class WreckStore(WorldDatabase database, IPilotCombatPre
         using WorldDbContext world = new(database.Path);
         var (_, wreck) = Access(new SqlWorldAction(world), catalog, pilotId, wreckId, now);
         return new(WreckItem(catalog, wreck), PilotInventoryStore.List(world, catalog, wreck.OwnerId, wreckId));
+    }
+
+    private WreckInventory PlanetaryInventory(WorldAction world, CatalogDbContext catalog, long pilotId, long id, long now)
+    {
+        var orbit = PlanetaryOrbitStore.Read(world, catalog, pilotId, id, now);
+        double? capacity = orbit.Container.TypeId switch
+        {
+            PlanetaryCustomsRules.GantryType => PlanetaryCustomsRules.UpgradeMaterials.Sum(row =>
+                PilotInventoryStore.Volume(catalog, row.TypeId) * row.Quantity
+            ),
+            PlanetaryRules.LaunchContainerType => null,
+            _ => PlanetaryRules.CustomsOfficeCapacity(database.Settings.PlanetaryIndustry),
+        };
+        return new(orbit.Container, orbit.Items, capacity);
     }
 
     private static InventoryItem WreckItem(CatalogDbContext catalog, WorldWreck wreck)

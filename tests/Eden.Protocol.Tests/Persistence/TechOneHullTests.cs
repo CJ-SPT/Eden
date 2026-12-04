@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Repair;
@@ -122,7 +121,7 @@ public sealed class TechOneHullTests
     [Fact]
     public void PinnedInventoryContainsAllPublishedTechOneHullIdsIncludingExceptions()
     {
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.TechOneHulls.json")!;
+        using var stream = JsonFixture.Open("TechOneHulls.json");
         using var document = JsonDocument.Parse(stream);
         var hulls = document.RootElement.GetProperty("hulls").EnumerateArray().ToArray();
         Assert.Equal(3662168, document.RootElement.GetProperty("build").GetInt32());

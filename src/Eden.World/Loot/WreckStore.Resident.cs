@@ -23,6 +23,7 @@ using Eden.World.Corporations;
 using Eden.World.Inventory;
 using Eden.World.Market;
 using Eden.World.Mining;
+using Eden.World.Planetary;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Storage;
@@ -64,6 +65,22 @@ internal sealed partial class WreckStore
         if (JetcanRules.IsJetcan(wreckId))
         {
             return JetcanStore.Take(world, catalog, pilotId, shipId, wreckId, itemIds, quantity, now, destinationFlag);
+        }
+        if (PlanetaryOrbitStore.Skyhook(world, wreckId) is not null)
+        {
+            if (world.Pilots.Find(pilotId)?.ActiveShipId != shipId)
+            {
+                throw new InvalidDataException("Transfer orbital cargo into your active ship.");
+            }
+            return PlanetaryOrbitStore.Move(
+                world,
+                catalog,
+                pilotId,
+                wreckId,
+                false,
+                new(itemIds, wreckId, (int)destinationFlag, quantity),
+                now
+            );
         }
         var (pilot, wreck) = Access(world, catalog, pilotId, wreckId, now);
         bool theft = SpaceLootRights.CheckTake(
