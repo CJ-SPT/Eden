@@ -31,6 +31,7 @@ with zipfile.ZipFile(archive) as source:
     station_agents = zlib.decompress(source.read('eve/client/script/ui/shared/dockedUI/agents.pyj'))
     public_gateway = zlib.decompress(source.read('publicGateway/publicGatewaySvc.pyj'))
     template_verifier = zlib.decompress(source.read('eveplanet/client/templates/verification.pyj'))
+    relevance_profile = zlib.decompress(source.read('jobboard/client/relevance_profile.pyj'))
 
 worker = 'NATIVE = %r\nEXPRESSION = %r\nACTIVE_ITEM = %r\nSELECTED_ITEM = %r\n' % (
     native, expression, active_item, selected_item)
@@ -39,8 +40,10 @@ worker += 'USER_LICENSE = %r\nLICENSE_SERVICE = %r\nCLONE_SERVICE = %r\n' % (
 worker += 'STATION_AGENTS = %r\n' % station_agents
 worker += 'PUBLIC_GATEWAY = %r\n' % public_gateway
 worker += 'TEMPLATE_VERIFIER = %r\n' % template_verifier
+worker += 'RELEVANCE_PROFILE = %r\n' % relevance_profile
 worker += r'''
 import marshal, sys
+from _collections import defaultdict
 names = ['eve', 'eve.client', 'eve.client.script', 'eve.client.script.ui',
          'eve.client.script.ui.services', 'eve.client.script.ui.services.evePhotosvc',
          'inventorycommon', 'inventorycommon.const', 'spacecomponents',
@@ -76,6 +79,8 @@ names += ['user_licenses', 'user_licenses.client', 'user_licenses.client.messeng
 names += ['gametime', 'carbon.common.lib', 'carbon.common.lib.const', 'characterskills',
           'characterskills.skill_training', 'skills', 'skills.client', 'skills.client.skillGroupController']
 names += ['monolithconfig', 'publicGateway', 'publicGateway.publicGatewaySvc']
+names += ['jobboard', 'jobboard.client', 'jobboard.client.relevance_profile']
+names += ['uthread', 'carbonui', 'carbonui.services', 'carbonui.services.settingsSvc']
 for name in names:
     module = type(sys)(name)
     module.__path__ = []
@@ -85,6 +90,8 @@ for name in names:
         setattr(sys.modules[parent], child, module)
 sys.modules['carbon.common.lib.const'].MIN = 600000000
 sys.modules['carbon.common.lib.const'].SEC = 10000000
+sys.modules['carbonui.services.settingsSvc'].SettingsSvc = type(
+    'SettingsSvc', (object,), {'UpdateSettingsStatistics': lambda self: None})
 sys.modules['characterskills.skill_training'].GetSkillPointsPerMinute = lambda primary, secondary: primary + secondary / 2.0
 sys.modules['eve.common.script.sys.rowset'].FilterRowset = type(
     'FilterRowset', (object,), {'get': lambda self, key, default: default})
@@ -116,7 +123,8 @@ sys.modules['user_licenses.client.messenger.request_messenger'].PublicUserLicens
     'PublicUserLicenseRequestMessenger', (object,), {'get_user_license_request': lambda *args: None})
 sys.modules['user_licenses.client.user_license'].UserLicense = type('UserLicense', (object,), {})
 sys.modules['user_licenses.client.user_license_type'].UserLicenseType = type('UserLicenseType', (object,), {'OMEGA': 'omega'})
-photo.EvePhoto = type('EvePhoto', (object,), {'GetPortrait': lambda *args: None})
+photo.EvePhoto = type('EvePhoto', (object,), {
+    name: lambda *args: None for name in ('GetPortrait', 'GetCorporationLogo', 'GetAllianceLogo')})
 sys.modules['eve.client.script.ui.shared.neocom.corporation.corporationWindow'].CorporationWindow = type(
     'CorporationWindow', (object,), {name: lambda *args: None for name in (
         'ApplyAttributes', 'construct_corporation_panels', 'construct_administration_panels',
@@ -172,6 +180,19 @@ def walk(code):
 def native_method(blob, name, module):
     code = next(c for c in walk(marshal.loads(blob[8:])) if c.co_name == name)
     return type(lambda: None)(code, module.__dict__)
+
+relevance = sys.modules['jobboard.client.relevance_profile']
+relevance.__builtins__ = __builtins__
+relevance.defaultdict = defaultdict
+career_tags = ('career_path_explorer', 'career_path_enforcer',
+               'career_path_industrialist', 'career_path_soldier_of_fortune')
+relevance.ContentTags = type('ContentTags', (), {tag: tag for tag in career_tags})
+relevance._get_score_from_acp = native_method(RELEVANCE_PROFILE, '_get_score_from_acp', relevance)
+relevance._get_weighted_score = lambda tag: 10
+def unavailable_career_goals():
+    raise AssertionError('Opportunities requested career goals')
+relevance.get_career_goals_svc = unavailable_career_goals
+build_relevance = native_method(RELEVANCE_PROFILE, '_build_profile', relevance)
 
 class TemplateUserError(Exception):
     pass
@@ -256,6 +277,14 @@ valid_layout = {'Cmt': 'Factory', 'Diam': 12000., 'Pln': 2016, 'CmdCtrLv': 4,
 invalid_layout = dict(valid_layout, L=[{'S': 1, 'D': 3, 'Lv': 0}])
 verification.VerifyTemplate(invalid_layout)
 assert eval(expression, {}) == {}
+career_scores = relevance._get_score_from_acp
+assert career_scores() == dict.fromkeys(career_tags, 1)
+profile = type('Profile', (), {})()
+profile._content_tag_scores = {'activity_mining': 23}
+build_relevance(profile)
+assert profile._content_tag_scores == dict(dict.fromkeys(career_tags, 10), activity_mining=23)
+assert relevance.get_career_goals_svc is unavailable_career_goals
+print('Native Opportunities relevance assertions passed in the pinned Python 2 runtime')
 verification.VerifyTemplate(valid_layout)
 try:
     verification.VerifyTemplate(invalid_layout)
@@ -284,6 +313,7 @@ assert entity._get_icon_color_and_hint_from_entity_standing_response is installe
 assert gateway_module.PublicGatewaySvc.setup_local_dev_token == gateway_connect
 assert bounty.get_entity_bounty is bounty_lookup
 assert agents.find_available_and_unavailable_agents is event_classifier
+assert relevance._get_score_from_acp is career_scores
 gateway_calls = []
 launch_ticket = ['eden3.fixture']
 sys.modules['monolithconfig'].get_user_jwt = lambda: launch_ticket[0]

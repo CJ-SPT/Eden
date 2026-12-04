@@ -32,6 +32,8 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Two pilots in Jita, November 2, 2026](#two-pilots-in-jita-november-2-2026)
 - [Character logoff to selection, November 4, 2026](#character-logoff-to-selection-november-4-2026)
 - [Character logoff reset sequencing follow-up, November 29, 2026](#character-logoff-reset-sequencing-follow-up-november-29-2026)
+- [Login-time gateway reads and station ballpark timeout](#login-time-gateway-reads-november-29-2026)
+- [Definition and Neocom startup diagnostics](#definition-and-neocom-startup-diagnostics)
 - [Safe logoff in space](#safe-logoff-in-space)
 - [Client-requested exit logging, November 4, 2026](#client-requested-exit-logging-november-4-2026)
 
@@ -671,9 +673,27 @@ The client assumes a career-path goal definition exists for path 4, then derefer
 definitions response therefore produces an `AttributeError`. Both career-goal reads now remain explicitly
 unsupported until Eden can provide native definitions and per-character progress.
 
-The client also logs `Failed to get a valid ballpark in time after trying 30 times` during station login. The capture
-does not establish whether the server omitted an expected Destiny/ballpark initialization or the client was waiting
-for one while docked; correlate with server session and Destiny logs before changing that path.
+The November 29 LogLite export (rows 7873 and 7877) traces the definition request from the Opportunities board's
+login-time `PlayerRelevanceProfile._build_profile` through `_get_score_from_acp`. The December 4 screenshot shows the
+same career-goals error. Eden's signed login adapter supplies the native default score of one for each of the four
+career tags to that Opportunities function. The board still builds and updates its profile through native code.
+Career Portal requests remain explicitly unsupported. Build **3662168** `jobboard/client/relevance_profile.pyj`
+(`7cae5e93b2c6`) supplies the default and confirms the dependency. EVE.js **261130.2** retired its 24.01 career-goal
+service after moving career progression into the 24.02 achievement system.
+[AIR Career Program](https://wiki.eveuniversity.org/AIR_Career_Program)
+
+The December 4 LogLite screenshot shows the same ballpark timeout for process 19860. The matching
+`eden-presence-19860.log` records a successful `StationSvc.GetGuests` call and the docked guest panel listing the
+selected character. Eden supplies a nonempty station guest list only for a docked pilot. In build **3662168**,
+`eve/client/script/remote/michelle.pyj` creates a local ballpark in the `inflight` or `structure` primary view when
+`session.solarsystemid` is set and removes it in other views. `GetBallpark(doWait=True)` polls local readiness for
+30 one-second simulation intervals and reports the timeout through `clientStatLogger.LogString`. In the November 29
+LogLite export, row 3581 logs the first wait after bracket service startup and before character selection at
+row 4507. The station guest reply is at row 7120 and the timeout is at row 20404. The pinned `bracketMgr.pyj`
+startup schedules `SoftReload`, which waits for a park and returns if none appears. Station login requires no
+server Destiny state. The December 4 screenshot's exception #10 shows only the generic tasklet header, so its
+cause remains undetermined without the stack trace. The offline inspection used the original `code.ccp`
+(SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`).
 
 Separate flatbuffer CDN requests for achievement definitions, character-title definitions and space content-map tags
 remain unsupported. Those responses require valid version checkpoints and downloadable, checksummed flatbuffer
@@ -687,12 +707,48 @@ do not represent failed Eden requests.
 
 **Automated validation.** `FullyQualifiedName~GatewayRequestsTests` passed all 30 cases after the follow-up route
 fixes. Focused gateway tests cover the native achievement reward route, empty responses and malformed protobuf
-rejection.
+rejection. The exact `ConcordOverviewTests.NativeNpcOverviewKeepsConcordBlueAndUsesAdvertisedNpcBounties` filter
+passed in 3.05 seconds after a 1.49-second build. Its pinned Python 2 harness runs the native job-board profile
+builder after installing the signed adapter and checks the four baseline scores, existing activity scores, and
+repeated installation without any career-goal request.
+
+The December 4 integrated run passed all 66 cases in 26.07 seconds, including the pinned Python 2 tests.
+The filter combined the `CharacterPortraitTests`, `PilotLoginTests`, `ConcordOverviewTests`,
+`InformationGatheringTests` and `GatewayRequestsTests` classes with the two exact
+[recommendation tests](operations.md#recommendation-tree-state-december-4-2026).
 
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Restart the server and check Neocom rewards, daily goals, payment schedules and
 campaigns. Career goals require real definitions and progress before client acceptance.
+
+## Definition and Neocom startup diagnostics
+
+The December 4, 2026 LogLite capture shows achievement and character title definition errors. The saved November 29
+capture has both full `Not Implemented(501)` messages. Build **3662168** initializes both repositories unconditionally
+in `gameui.py` lines 711–712 (`fda542c00fd5`). Eden returns 501
+for `eve_public.achievement.definition.api.cdn.GetLatestRequest` and
+`eve_public.cosmetic.character.title.definition.api.GetLatestRequest`. Each client provider logs the failed request
+and rethrows when the local cache has no version. The pinned `content/client/flatbuffer/provider.py` lines 39–112
+(`40df0c949a8c`) require a successful checkpoint with a version, checksum and HTTPS download on port 443 for a
+fresh cache. The pinned resource manifests contain no `.achv` or `.chti` assets. EVE.js **261130.2**
+`achievementGatewayService.js` (`44af17325ef4`) uses its own HTTPS content server and definition files sourced from
+client build **3693310**. Serving definitions for Eden requires compatible assets and a download endpoint.
+
+The Bounty Office and Aura Guidance label messages originate in the pinned Neocom. In `eveCommands.py` lines
+752–757 (`387ec97d6f21`), Aura Guidance is conditional on a feature flag that defaults to disabled, and Bounty Office
+is conditional on the host's player bounty policy. The client still reads the button entries and tries their label
+fallbacks before checking window visibility. `btnDataRaw.py` lines 73–76 (`f7d21747a075`) give Bounty Office no
+fallback label and give Aura Guidance the key `AuraGuidanceWnd`, which is absent from the stock
+`localization_fsd_main.pickle` (`61f854588cc2`). Both diagnostics originate in `btnDataFactory.py` lines 53–71
+(`5968beb00625`). Eden's `hide_player_bounties` setting follows the [host's bounty policy](combat.md#historical-player-bounties).
+
+**Automated validation.** Compared the saved LogLite messages with the pinned client code, localization resource,
+resource manifests, and Eden and EVE.js gateway routes.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
 
 ## Safe logoff in space
 

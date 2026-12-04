@@ -44,7 +44,7 @@ public sealed class ReprocessingTests
             Assert.Equal(21L, Reply(Call(player, "get_category_state", (long)category)));
             Assert.Equal(20L, Reply(Call(player, "get_category_state", 2113L)));
             Assert.Null(Reply(Call(player, "get_active_category_id")));
-            Assert.Equal(new object?[] { (long)task, 10L, 0L }, Task(player));
+            Assert.Equal(new object?[] { (long)task, 10L, 0L }, Task(player, HostedOperationStatus.Locked));
             Assert.IsType<PilotCallResult.Failure>(Call(player, "activate_operation_in_solar_system", (long)category, 2397L));
             Assert.Equal(true, Reply(Call(player, "activate_operation_in_solar_system", (long)category, (long)operation)));
             var notice = Assert.Single(player.Context.Notifications.OfType<HostedOperationActivated>());
@@ -57,20 +57,20 @@ public sealed class ReprocessingTests
             Assert.Equal(true, Reply(Call(player, "activate_operation_in_solar_system", (long)category, (long)operation)));
             Assert.Single(player.Context.Notifications.OfType<HostedOperationActivated>());
             fixture.Run(OreId);
-            Assert.Equal(new object?[] { (long)task, 13L, 0L }, Task(player));
+            Assert.Equal(new object?[] { (long)task, 13L, 0L }, Task(player, HostedOperationStatus.Active));
             Assert.Same(PilotCallResult.None, Call(player, "unblock_task", (long)category, (long)operation, (long)task));
             fixture.Run(OreId + 1);
             Assert.Throws<InvalidDataException>(() => fixture.Run(OreId + 1));
             Assert.Equal(true, Reply(Call(player, "activate_operation_in_solar_system", (long)category, (long)operation)));
             Assert.Single(player.Context.Notifications.OfType<HostedOperationActivated>());
-            Assert.Equal(new object?[] { (long)task, 11L, 100L }, Task(player));
+            Assert.Equal(new object?[] { (long)task, 11L, 100L }, Task(player, HostedOperationStatus.Active));
             Assert.Empty(Assert.IsType<List<object?>>(Reply(Call(player, "get_operations_completed_at_least_once", (long)category))));
             await live.FlushAsync();
         }
 
         using var reopened = ServerServices.Build(database, clock, liveWorld: true);
         using CorporationTestClient restored = new(reopened, 1000001);
-        Assert.Equal(new object?[] { (long)task, 11L, 100L }, Task(restored));
+        Assert.Equal(new object?[] { (long)task, 11L, 100L }, Task(restored, HostedOperationStatus.Active));
         var pilot = restored.Context.Pilot;
         var refinery = restored.Services.GetRequiredService<IPilotReprocessing>();
         Refine(OreId + 2);
@@ -80,14 +80,14 @@ public sealed class ReprocessingTests
         Assert.Single(restored.Context.Notifications.OfType<HostedOperationTaskCompleted>());
         Assert.Single(restored.Context.Notifications.OfType<HostedOperationCategoryCompleted>());
         Assert.Single(restored.Context.Notifications.OfType<HostedOperationDeactivated>());
-        Assert.Equal(new object?[] { (long)task, 12L, 200L }, Task(restored));
+        Assert.Equal(new object?[] { (long)task, 12L, 200L }, Task(restored, HostedOperationStatus.Complete));
         Assert.Equal(
             (long)operation,
             Assert.Single(Assert.IsType<List<object?>>(Reply(Call(restored, "get_operations_completed_at_least_once", (long)category))))
         );
         Assert.Equal(true, Reply(Call(restored, "is_category_complete", (long)category)));
         Assert.Equal(true, Reply(Call(restored, "activate_operation_in_solar_system", (long)category, (long)operation)));
-        Assert.Equal(new object?[] { (long)task, 11L, 0L }, Task(restored));
+        Assert.Equal(new object?[] { (long)task, 11L, 0L }, Task(restored, HostedOperationStatus.Reactivated));
         Refine(OreId + 3, OreId + 4);
         monitor.Publish(restored.Context);
         Assert.Equal(2, restored.Context.Notifications.OfType<HostedOperationTaskCompleted>().Count());
@@ -110,12 +110,13 @@ public sealed class ReprocessingTests
         static object? Reply(PilotCallResult result) =>
             BlueMarshal.Decode(BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(result).Reply));
 
-        static object?[] Task(CorporationTestClient client)
+        static object?[] Task(CorporationTestClient client, HostedOperationStatus status)
         {
             var categories = Assert.IsType<Dictionary<long, object?>>(Reply(Call(client, "get_character_progress")));
             Assert.DoesNotContain(2113L, categories.Keys);
             var rows = Assert.IsType<List<object?>>(categories[category]);
             var row = rows.Cast<object?[]>().Single(item => Equals(item[0], (long)operation));
+            Assert.Equal((long)status, row[1]);
             return Assert.IsType<object?[]>(Assert.Single(Assert.IsType<List<object?>>(row[2])));
         }
     }

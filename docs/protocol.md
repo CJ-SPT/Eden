@@ -402,6 +402,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Player corporation banners in Character Show Info, November 13, 2026](protocol/characters.md#player-corporation-banners-in-character-show-info-november-13-2026)
 - [Mining skill bonus configuration and search, November 9, 2026](protocol/characters.md#mining-skill-bonus-configuration-and-search--november-9-2026)
 - [Character portraits across the client, November 9, 2026](protocol/characters.md#character-portraits-across-the-client--november-9-2026)
+- [Owner logo fallback, December 4, 2026](protocol/characters.md#owner-logo-fallback-december-4-2026)
 - [Skill editor and signed client packages, November 9, 2026](protocol/characters.md#skill-editor-and-signed-client-packages--november-9-2026)
 - [Native redemption pairs and batched training queues, November 9, 2026](protocol/characters.md#native-redemption-pairs-and-batched-training-queues-november-9-2026)
 - [Personalization SKIN license reads, November 8, 2026](protocol/characters.md#personalization-skin-license-reads-november-8-2026)
@@ -590,6 +591,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Tournament controls, tower fuel and player services](protocol/compatibility.md#tournament-controls-tower-fuel-and-player-services)
 - [Force-field access, tournament telemetry and private notices](protocol/compatibility.md#force-field-access-tournament-telemetry-and-private-notices)
 - [Recommended operations, tower access and vector travel](protocol/compatibility.md#recommended-operations-tower-access-and-vector-travel)
+- [Recommendation tree state, December 4, 2026](protocol/operations.md#recommendation-tree-state-december-4-2026)
 - [System security, market recommendations and staff repairs](protocol/compatibility.md#system-security-market-recommendations-and-staff-repairs)
 - [Cluster admissions, QA Void Space and opt-in diagnostics](protocol/compatibility.md#cluster-admissions-qa-void-space-and-opt-in-diagnostics)
 - [Grouped login, QA presentation and tower sentries](protocol/compatibility.md#grouped-login-qa-presentation-and-tower-sentries)
@@ -1425,6 +1427,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Startup and authentication
 
+- [Definition and Neocom startup diagnostics](protocol/startup.md#definition-and-neocom-startup-diagnostics)
 - [Launcher account management](protocol/startup.md#launcher-account-management)
 - [Grouped Alpha login admission](protocol/startup.md#grouped-alpha-login-admission)
 - [Timed Omega at character selection](protocol/startup.md#timed-omega-at-character-selection)
@@ -1460,6 +1463,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - <a id="two-pilots-in-jita-november-2-2026"></a>[Two pilots in Jita, November 2, 2026](protocol/startup.md#two-pilots-in-jita-november-2-2026)
 - <a id="character-logoff-to-selection-november-4-2026"></a>[Character logoff to selection, November 4, 2026](protocol/startup.md#character-logoff-to-selection-november-4-2026)
 - [Character logoff reset sequencing follow-up, November 29, 2026](protocol/startup.md#character-logoff-reset-sequencing-follow-up-november-29-2026)
+- [Login-time gateway reads and station ballpark timeout](protocol/startup.md#login-time-gateway-reads-november-29-2026)
 - [Safe logoff in space](protocol/startup.md#safe-logoff-in-space)
 - <a id="client-requested-exit-logging-november-4-2026"></a>[Client-requested exit logging, November 4, 2026](protocol/startup.md#client-requested-exit-logging-november-4-2026)
 - [Resident launcher authentication](protocol/startup.md#resident-launcher-authentication-november-14-2026)
