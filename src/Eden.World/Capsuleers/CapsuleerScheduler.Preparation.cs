@@ -71,7 +71,13 @@ internal sealed partial class CapsuleerScheduler
     {
         using var phase = SessionPerformance.Phase("traffic.prepareCapture");
         var job = _queue.NextJob;
-        if (!activity.Active || job is null || _resuming.ContainsKey(job.PilotId) || _queue.NextDueTicks > activity.ElapsedTicks)
+        if (
+            !activity.Active
+            || job is null
+            || _queue.NextIsSafetyCheck
+            || _resuming.ContainsKey(job.PilotId)
+            || _queue.NextDueTicks > activity.ElapsedTicks
+        )
         {
             return null;
         }
@@ -320,6 +326,12 @@ internal sealed partial class CapsuleerScheduler
         using (synchronization.Enter("traffic maintenance"))
         {
             var activity = PrepareMembership();
+            if (_queue.NextIsSafetyCheck && _queue.NextDueTicks <= activity.ElapsedTicks)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                // A check may expose a different or cold action. Re-enter preparation before settling it.
+                return RunCore(destinyStamp, maximumActions, activity, turnStarted: started, mayExecute: static _ => false);
+            }
             input = CapturePreparation(activity, true, cancellationToken);
             if (input is null)
             {

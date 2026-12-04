@@ -24,7 +24,17 @@ internal sealed class LiveTrafficGeometry
     private long _staticCatalog;
     private int _staticObjects;
     private readonly Dictionary<long, int> _belts = [];
+    private readonly Dictionary<int, long> _systemRevisions = [];
+    private long _sharedRevision;
     internal long Revision { get; private set; }
+
+    internal long RevisionFor(int system)
+    {
+        lock (_gate)
+        {
+            return Math.Max(_sharedRevision, _systemRevisions.GetValueOrDefault(system));
+        }
+    }
 
     internal IReadOnlyList<StaticSpaceObject> StaticObjects(CatalogDbContext catalog, int system)
     {
@@ -148,6 +158,8 @@ internal sealed class LiveTrafficGeometry
     {
         _systems.Clear();
         _systemOrder.Clear();
+        _systemRevisions.Clear();
+        _sharedRevision = Revision;
     }
 
     internal void Observe(IReadOnlyCollection<CombatRowChange> changes)
@@ -169,6 +181,7 @@ internal sealed class LiveTrafficGeometry
                 )
                 {
                     Revision++;
+                    _systemRevisions[changedSystem] = Revision;
                     RemoveSystem(changedSystem);
                 }
                 else if (
@@ -183,6 +196,7 @@ internal sealed class LiveTrafficGeometry
                             : (change.Id - AsteroidDefinitions.FirstAsteroidId) / AsteroidDefinitions.IdsPerBelt;
                     if (_belts.TryGetValue(belt, out int system))
                     {
+                        _systemRevisions[system] = Revision;
                         RemoveSystem(system);
                     }
                     else

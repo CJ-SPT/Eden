@@ -63,6 +63,10 @@ public sealed record MinerProgress(
     public long[]? ReplacementOrderIds { get; init; }
     public TrafficJourney? ReplacementJourney { get; init; }
     public long WarpReadyAt { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long SubwarpUntilTicks { get; init; }
+
     public int LastMotionStamp { get; init; } = int.MinValue;
     public bool DeepCoreProvisioned { get; init; }
     public MercoxitExpedition? Mercoxit { get; init; }

@@ -658,9 +658,9 @@ internal sealed partial class CapsuleerScheduler(
                 check: (job, at) =>
                 {
                     executing = job;
-                    CheckMiningBelt(job, at, activity);
+                    CheckMinerSafety(job, at, activity);
                 },
-                firstCheck: job => FirstMiningCheck(job, activity),
+                firstCheck: job => FirstMinerSafetyCheck(job, activity),
                 mayExecute: mayExecute
             );
             executing = null;
@@ -703,14 +703,19 @@ internal sealed partial class CapsuleerScheduler(
     internal long QuietMiningChecks { get; private set; }
     internal long PaidCollections { get; private set; }
 
-    private long? FirstMiningCheck(CapsuleerJob job, HumanActivitySnapshot activity)
+    private long? FirstMinerSafetyCheck(CapsuleerJob job, HumanActivitySnapshot activity)
     {
         if (
-            job.Action != CapsuleerAction.Collect
+            job.Action is not (CapsuleerAction.Collect or CapsuleerAction.Arrival)
             || !_miners.TryGetValue(job.PilotId, out var miner)
-            || !miner.WatchesPaidCycle(job, out long started)
             || activity.ActiveSystems.Contains(_locations[job.PilotId])
         )
+        {
+            return null;
+        }
+        bool watching =
+            job.Action == CapsuleerAction.Collect ? miner.WatchesPaidCycle(job, out long started) : miner.WatchesSubwarp(job, out started);
+        if (!watching)
         {
             return null;
         }
@@ -718,14 +723,25 @@ internal sealed partial class CapsuleerScheduler(
         return at < job.DueTicks ? at : null;
     }
 
-    private void CheckMiningBelt(CapsuleerJob job, long at, HumanActivitySnapshot activity)
+    private void CheckMinerSafety(CapsuleerJob job, long at, HumanActivitySnapshot activity)
     {
-        EarlyMiningChecks++;
         int system = _locations[job.PilotId];
         using var context = Live?.UseSystem(system);
-        if (!activity.ActiveSystems.Contains(system) && _miners.TryGetValue(job.PilotId, out var miner) && miner.BeltIsQuiet(at))
+        bool paidCycle = job.Action == CapsuleerAction.Collect;
+        if (paidCycle)
         {
-            QuietMiningChecks++;
+            EarlyMiningChecks++;
+        }
+        if (
+            !activity.ActiveSystems.Contains(system)
+            && _miners.TryGetValue(job.PilotId, out var miner)
+            && (paidCycle ? miner.BeltIsQuiet(at) : miner.SubwarpIsQuiet(at) && miner.Sample(at))
+        )
+        {
+            if (paidCycle)
+            {
+                QuietMiningChecks++;
+            }
             _queue.ScheduleCheck(job, checked(at + TimeSpan.TicksPerSecond));
         }
         else

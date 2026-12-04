@@ -619,14 +619,23 @@ internal sealed partial class LiveCombatRuntime
         return npcs;
     }
 
-    private sealed record BeltClearance(long[] Members, long Contacts, long Geometry, SpacePosition Center, double Range);
+    private sealed record BeltClearance(long[] Members, long Contacts, long Geometry, SpacePosition Center, double Range, bool Stationary);
 
-    private readonly ResidentMap<int, BeltClearance> _beltClearances = [];
+    private readonly ResidentMap<int, ResidentMap<long, BeltClearance>> _beltClearances = [];
     private long _miningGeometry;
 
     // The encounter owner invalidates these membership and population snapshots on changes.
     // Cold, mobile and contested scenes return to the ordinary NPC and defense owners.
-    internal bool QuietMiningBelt(int system, long ship, SpacePosition position, double radius, long now, out bool populationDue)
+    internal bool QuietMiningBelt(
+        int system,
+        long ship,
+        SpacePosition position,
+        double radius,
+        long now,
+        out bool populationDue,
+        long? belt = null,
+        long? quietThrough = null
+    )
     {
         using var ownership = owner.Enter();
         if (
@@ -640,6 +649,18 @@ internal sealed partial class LiveCombatRuntime
             return false;
         }
         populationDue = false;
+        // A future window also requires stationary contacts and must end before population or incursion work becomes due.
+        if (
+            quietThrough is long through
+            && (
+                deadline.Due <= through
+                || IncursionStore.NextPopulationOpening(system, now) <= through
+                || deadline.IncursionTale != owner.IncursionEffectForSystem(system, through)?.TaleId
+            )
+        )
+        {
+            return false;
+        }
         if (
             !simulationObjects
             || !CanRun
@@ -667,18 +688,22 @@ internal sealed partial class LiveCombatRuntime
         {
             return false;
         }
+        long area = belt.GetValueOrDefault();
+        _beltClearances.TryGetValue(system, out var clearances);
         if (
             _staleNpcs.Count == 0
-            && _beltClearances.TryGetValue(system, out var cleared)
+            && clearances is not null
+            && clearances.TryGetValue(area, out var cleared)
             && ReferenceEquals(cleared.Members, members)
             && cleared.Contacts == _contactEpoch
             && cleared.Geometry == _miningGeometry
             && cleared.Center.DistanceTo(position) + radius < cleared.Range
         )
         {
-            return true;
+            return quietThrough is null || cleared.Stationary;
         }
         double clearance = double.PositiveInfinity;
+        bool stationary = true;
         foreach (long id in members)
         {
             if (
@@ -690,6 +715,7 @@ internal sealed partial class LiveCombatRuntime
             {
                 return false;
             }
+            stationary &= npc.Navigation == NpcNavigationState.Idle;
             // Ambient stationary traffic cannot acquire a miner. A previously acquired target,
             // including guard retaliation, was checked against the aggression owner above.
             if (npc.Role == NpcRole.Pirate)
@@ -701,8 +727,13 @@ internal sealed partial class LiveCombatRuntime
                 return false;
             }
         }
-        _beltClearances[system] = new(members, _contactEpoch, _miningGeometry, position, clearance);
-        return true;
+        if (clearances is null)
+        {
+            clearances = [];
+            _beltClearances[system] = clearances;
+        }
+        clearances[area] = new(members, _contactEpoch, _miningGeometry, position, clearance, stationary);
+        return quietThrough is null || stationary;
     }
 
     internal IReadOnlyList<NpcSimulationContact>? Simulate(int system, long now, Func<bool, long> refreshPopulation)

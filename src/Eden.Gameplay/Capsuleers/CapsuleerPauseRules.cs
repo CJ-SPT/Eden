@@ -11,6 +11,7 @@ public static class CapsuleerPauseRules
             ClockOffsetTicks = checked(work.ClockOffsetTicks + delay),
             DueTicks = work.DueTicks == 0 ? 0 : checked(work.DueTicks + delay),
             WarpReadyAt = work.WarpReadyAt == 0 ? 0 : checked(work.WarpReadyAt + delay),
+            SubwarpUntilTicks = work.SubwarpUntilTicks == 0 ? 0 : checked(work.SubwarpUntilTicks + delay),
         };
 
     public static HaulerProgress Resume(HaulerProgress work, long delay, long now)

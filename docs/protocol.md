@@ -1116,6 +1116,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Dynamic and scan-result bookmarks](protocol/navigation.md#dynamic-and-scan-result-bookmarks--november-11-2026)
 - [Star map statistics](protocol/navigation.md#star-map-statistics-november-20-2026)
 - [Disk backing for the live SQLite image](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
+- [Offscreen miner travel deadlines](protocol/performance.md#offscreen-miner-travel-deadlines)
 - [Traffic checksum, skill storage, and refinery route memory](protocol/performance.md#traffic-checksum-skill-storage-and-refinery-route-memory)
 - [Memory reclamation after runtime churn](protocol/performance.md#memory-reclamation-after-runtime-churn)
 - [QA host performance metrics](protocol/performance.md#qa-host-performance-metrics)

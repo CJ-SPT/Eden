@@ -367,6 +367,8 @@ public sealed class TrafficPreparationTests(ITestOutputHelper output)
         var local = field.List(SourceSystem);
         long rock = local.First().Id;
         var remote = field.List(SourceSystem + 1);
+        long localRevision = live.TrafficGeometry.RevisionFor(SourceSystem);
+        long remoteRevision = live.TrafficGeometry.RevisionFor(SourceSystem + 1);
         void SetQuantity(long quantity)
         {
             using var work = live.Economy.Begin(new(systems: [SourceSystem]));
@@ -375,9 +377,12 @@ public sealed class TrafficPreparationTests(ITestOutputHelper output)
         }
         SetQuantity(1);
         Assert.Same(local, field.List(SourceSystem));
+        Assert.Equal(localRevision, live.TrafficGeometry.RevisionFor(SourceSystem));
         SetQuantity(0);
         Assert.DoesNotContain(field.List(SourceSystem), item => item.Id == rock);
         Assert.Same(remote, field.List(SourceSystem + 1));
+        Assert.True(live.TrafficGeometry.RevisionFor(SourceSystem) > localRevision);
+        Assert.Equal(remoteRevision, live.TrafficGeometry.RevisionFor(SourceSystem + 1));
         SetQuantity(2);
         Assert.Contains(field.List(SourceSystem), item => item.Id == rock);
     }

@@ -197,6 +197,8 @@ public sealed partial class NpcMiningTests
         using (live.EnterShared())
         using (live.UseSystem(SystemId))
         {
+            Assert.False(runtime.QuietMiningBelt(SystemId, ShipId, position, 10, due - 1, out bool beforeDue, quietThrough: due));
+            Assert.False(beforeDue);
             Assert.False(runtime.QuietMiningBelt(SystemId, ShipId, position, 10, due, out bool populationDue));
             Assert.True(populationDue);
         }

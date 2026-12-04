@@ -54,6 +54,7 @@ public sealed class CapsuleerJobQueue
 
     public long? NextDueTicks => _queue.Min?.DueTicks;
     public CapsuleerJob? NextJob => _queue.Min?.Job;
+    public bool NextIsSafetyCheck => _queue.Min?.CheckAt is not null;
 
     public void Restore(IEnumerable<CapsuleerJob> jobs)
     {

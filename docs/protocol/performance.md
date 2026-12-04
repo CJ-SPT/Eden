@@ -6,6 +6,67 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Offscreen miner travel deadlines
+
+Unobserved high-security miners can schedule stable subwarp approaches through several movement steps at a time.
+The world checks that the intervening steps cannot cross an arrival or collision boundary and that nearby NPC contacts
+are quiet through the proposed deadline. Lightweight intermediate checks keep the one-second safety and movement cadence.
+A changed guard or a new observer restores ordinary jobs, and the final step uses the normal movement, mining, or docking
+path. Saves retain the sampled position, navigation frame, and pending deadline.
+
+Quiet mining checks share stationary NPC clearance per belt, including when checks alternate between distant belts.
+The shared clearance is tied to NPC membership, contact revision, and geometry. Ship-specific danger and paid
+collection deadlines still use the existing checks.
+
+EVE.js 261130.2 keeps controller wake times in `npcBehaviorScheduler.js` and separates warp simulation in
+`server/src/space/destiny/simulation/warp.js`. Eden retains its existing discrete Destiny movement rules.
+[EVE University NPC mining operations](https://wiki.eveuniversity.org/NPC_Mining_Operations) ·
+[Carbon Destiny source](https://github.com/carbonengine/destiny)
+
+### Automated validation
+
+The Release solution build passed in 12.07 seconds with zero warnings or errors.
+`CapsuleerMinerTests.OffscreenMinerSubwarpPreservesExactSamplesAndWakesOnChange` passed both cases in 10.04 seconds.
+It verifies intermediate positions and velocities, observer entry, geometry invalidation, and the collision on the
+first ordinary tick. The six-class Release selection passed 115 of 116 tests in 70 seconds. The remaining
+`TrafficPreparationTests.ResidentTradeLoadsSnapshotPvpFitsOutsideWorldOwnership` result was identical on
+unchanged `01896f14` and the candidate. Both Python policy suites passed all 18 checks.
+Changed C# files passed CSharpier and the 140-column check. The repository-wide checks flagged baseline-identical
+source and ignored package XML.
+
+```text
+FullyQualifiedName~.Capsuleers.CapsuleerMinerTests.|FullyQualifiedName~.Capsuleers.CapsuleerHandoffTests.
+|FullyQualifiedName~.Capsuleers.CapsuleerDeadlinePerformanceTests.|FullyQualifiedName~.Capsuleers.CapsuleerSchedulingTests.
+|FullyQualifiedName~.Capsuleers.TrafficPreparationTests.|FullyQualifiedName~.Mining.NpcMiningTests.
+```
+
+An untraced Release replay used the same frozen November 27 Standard-market save as control `01896f14`, with
+6,000 scheduled bots, 955 communities, one observer, file-backed SQLite, four logical processors, and a 3.85 GiB
+managed heap limit. Each run sampled 90.8 seconds and all 6,000 bots advanced with zero scheduler failures and one
+completed checkpoint. The exact filter was
+`FullyQualifiedName=Eden.Protocol.Tests.Combat.ServerPerformanceReplayTests.ReplaySustainedBotThroughput`.
+The candidate command took 148.59 seconds including setup and save.
+
+| Measurement | Control | Candidate |
+| --- | ---: | ---: |
+| Routine arrival passes | 109,934 | 107,249 |
+| Paid mining collections | 7,764 | 7,742 |
+| Process CPU time | 76.86 s | 73.31 s |
+| Allocated memory | 30,551 MiB | 30,283 MiB |
+| Final 30-second oldest-job age p95 | 83.37 ms | 80.10 ms |
+| Peak working set | 3.85 GiB | 3.90 GiB |
+
+Each build ran once. This window measures routine work and preserves paid activity. A sustained higher-cap run
+remains pending. Evidence is under ignored `artifacts/bot-capacity-review-20261204/`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Repeat the Standard-market replay at 10,000 scheduled pilots with native checkpoint cadence.
+
 ## Traffic checksum, skill storage, and refinery route memory
 
 The frozen November 27 save retained 256 MiB of character buffers after world initialization and a full collection.

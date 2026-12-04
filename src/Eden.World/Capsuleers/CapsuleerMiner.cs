@@ -218,6 +218,13 @@ internal sealed partial class CapsuleerMiner(
         {
             due = Math.Min(due, checked(elapsed + TimeSpan.TicksPerSecond));
         }
+        if (resumed.SubwarpUntilTicks > 0)
+        {
+            // The previous proof applied to the in-memory scene and its exact clock.
+            // Resume from the saved pose at the ordinary cadence and prove the next interval again.
+            due = Math.Max(earliest, Math.Min(due, checked(resumed.ActiveTicks + TimeSpan.TicksPerSecond)));
+            resumed = resumed with { SubwarpUntilTicks = 0 };
+        }
         var next = job.Next(due, job.Action);
         using CapsuleerOperation operation = new(database, job, marketSignal);
         if (
@@ -267,13 +274,19 @@ internal sealed partial class CapsuleerMiner(
         {
             throw new InvalidDataException("The scheduled capsuleer is missing.");
         }
-        if (Live is { } live && _hullRevision != live.CapsuleerHullRevisions.GetValueOrDefault(pilotId))
+        if (Live is { } live)
         {
-            _hullRevision = live.CapsuleerHullRevisions.GetValueOrDefault(pilotId);
-            if (!live.Economy.ActiveShip(pilotId, Pilot.ShipId))
+            long hull = live.CapsuleerHullRevisions.GetValueOrDefault(pilotId);
+            if (
+                _hullRevision != hull && !live.Economy.ActiveShip(pilotId, Pilot.ShipId)
+                || Work.SubwarpUntilTicks > 0 && _subwarp is { } plan && !CurrentSubwarpInputs(live, plan, Now)
+            )
             {
+                // Reload the fit and geometry before settling an invalidated subwarp tick.
+                // The resident action imports the last published ship position.
                 Load();
             }
+            _hullRevision = hull;
         }
         bool canWork = CanWorkHere;
         if (!canWork && !(_target?.DestinationGateId is not null && Work.Activity is MinerActivity.FlyingToGate or MinerActivity.Jumping))
@@ -283,6 +296,7 @@ internal sealed partial class CapsuleerMiner(
             _work = CapsuleerPauseRules.Resume(Work, Math.Max(0, job.DueTicks - Work.ActiveTicks)) with
             {
                 WaitingReason = CapsuleerWorkRegions.TransitOnlyReason,
+                SubwarpUntilTicks = 0,
             };
             hold.Commit(next, new MinerCheckpoint(pilotId, Work), null);
             return next;
@@ -371,7 +385,8 @@ internal sealed partial class CapsuleerMiner(
             var next = Commit(
                 job,
                 background && before.Activity is MinerActivity.Locking or MinerActivity.Mining,
-                background && before.Navigation.Warp is not null && Work.Defense is null && _navigation.Warp is not null
+                background && before.Navigation.Warp is not null && Work.Defense is null && _navigation.Warp is not null,
+                background && !defended.HoldsNavigation
             );
             _resumeCount = resumes;
             return next;
@@ -444,9 +459,10 @@ internal sealed partial class CapsuleerMiner(
         }
     }
 
-    private CapsuleerJob Commit(CapsuleerJob job, bool quietBackground = false, bool backgroundWarp = false)
+    private CapsuleerJob Commit(CapsuleerJob job, bool quietBackground = false, bool backgroundWarp = false, bool background = false)
     {
-        _work = Work with { Navigation = _navigation.Capture() };
+        _work = Work with { Navigation = _navigation.Capture(), SubwarpUntilTicks = 0 };
+        _subwarp = null;
         var schedule = Schedule(quietBackground);
         if (
             backgroundWarp
@@ -456,6 +472,11 @@ internal sealed partial class CapsuleerMiner(
             // Preserve the phase of the original one-second samples, including fractional lock deadlines.
             long steps = (exit - Work.ActiveTicks + TimeSpan.TicksPerSecond - 1) / TimeSpan.TicksPerSecond;
             schedule = schedule with { DueTicks = checked(Work.ActiveTicks + steps * TimeSpan.TicksPerSecond) };
+        }
+        else if (background && schedule.Action == CapsuleerAction.Arrival && BackgroundSubwarpDeadline() is { } subwarp)
+        {
+            schedule = schedule with { DueTicks = subwarp };
+            _work = Work with { SubwarpUntilTicks = subwarp };
         }
         var next = _operation.IncomingHauler is { } incoming
             ? job.Next(incoming.Work.DueTicks, CapsuleerAction.Trade)
@@ -507,7 +528,7 @@ internal sealed partial class CapsuleerMiner(
         int system = Pilot.SystemId;
         long ship = Pilot.ShipId;
         double radius = Pilot.Flight.ShipRadius;
-        bool quiet = combatSystem.QuietMiningBelt(system, ship, position, radius, now, out bool populationDue);
+        bool quiet = combatSystem.QuietMiningBelt(system, ship, position, radius, now, out bool populationDue, belt: Work.WorkingBelt);
         if (!populationDue)
         {
             return quiet;
@@ -515,11 +536,15 @@ internal sealed partial class CapsuleerMiner(
         // One due population refresh serves every miner in this system. A contact entering
         // the belt then wakes the affected pilots in canonical queue order.
         encounters.Advance(system, now);
-        return combatSystem.QuietMiningBelt(system, ship, position, radius, now, out _);
+        return combatSystem.QuietMiningBelt(system, ship, position, radius, now, out _, belt: Work.WorkingBelt);
     }
 
     internal bool Sample(long throughTicks)
     {
+        if (_work?.SubwarpUntilTicks > 0)
+        {
+            return SampleSubwarp(throughTicks);
+        }
         if (Live is not { } live || !_loaded || _pilot?.Position is null || _navigation.Warp is not { } warp)
         {
             return false;

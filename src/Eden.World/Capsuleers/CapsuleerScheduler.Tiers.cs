@@ -268,13 +268,21 @@ internal sealed partial class CapsuleerScheduler
                 if (
                     _running.Contains(pilot)
                     && !_resuming.ContainsKey(pilot)
-                    && live.MinerCheckpoints.GetValueOrDefault(pilot)?.Work.Navigation.Warp is not null
-                    && Current[pilot].DueTicks > elapsed
+                    && live.MinerCheckpoints.GetValueOrDefault(pilot)?.Work is { } sailing
+                    && (sailing.SubwarpUntilTicks > 0 || sailing.Navigation.Warp is not null && Current[pilot].DueTicks > elapsed)
                     && _miners.TryGetValue(pilot, out var traveler)
                 )
                 {
-                    traveler.Sample(elapsed);
-                    WakePilot(pilot, Math.Min(pulse, Current[pilot].DueTicks));
+                    if (sailing.SubwarpUntilTicks > 0)
+                    {
+                        // A newly observed system resumes at its first unsampled tick.
+                        WakePilot(pilot, checked(sailing.ActiveTicks + TimeSpan.TicksPerSecond));
+                    }
+                    else
+                    {
+                        traveler.Sample(elapsed);
+                        WakePilot(pilot, Math.Min(pulse, Current[pilot].DueTicks));
+                    }
                 }
                 if (
                     _running.Contains(pilot)

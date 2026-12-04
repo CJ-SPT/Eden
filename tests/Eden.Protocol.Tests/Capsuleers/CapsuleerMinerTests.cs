@@ -14,6 +14,7 @@ using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Gameplay.Mining;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
@@ -445,6 +446,134 @@ public sealed class CapsuleerMinerTests(ITestOutputHelper output)
             Assert.Equal(MinerActivity.Returning, live.MinerCheckpoints[pilot].Work.Activity);
             Assert.Equal(paid.Cycles, live.MinerCheckpoints[pilot].Work.Cycles);
             Assert.Equal(quantity, live.Economy.Read(world => world.Set<WorldAsteroid>().Find(paid.TargetId)!.Quantity));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OffscreenMinerSubwarpPreservesExactSamplesAndWakesOnChange(bool changeGeometry)
+    {
+        const int remote = 31000001;
+        var directory = TestDirectory.Create("capsuleer-subwarp-handoff-");
+        WorldDatabase database = new(Path.Combine(directory.FullName, "world.sqlite"));
+        TestClock clock = new();
+        try
+        {
+            CreateWorld(
+                database,
+                clock,
+                additionalCatalogData: path =>
+                {
+                    using CatalogDbContext catalog = new(path, writable: true);
+                    catalog.Database.ExecuteSqlRaw(
+                        """
+                        INSERT INTO SolarSystem(Id,ConstellationId,Name) VALUES (31000001,20000020,'Observer');
+                        INSERT OR REPLACE INTO SourceRecord VALUES ('client/systems','30000141','{{"securityStatus":1.0}}');
+                        """
+                    );
+                }
+            );
+            using var host = ServerServices.Build(database, clock, liveWorld: true);
+            var live = host.GetRequiredService<LiveWorld>();
+            long pilotId;
+            using (var setup = live.Economy.Begin(TransactionParticipants.None))
+            {
+                var agents = setup.Set<SavedCapsuleerAgent>().ToArray();
+                pilotId = agents.Single(agent => agent.Career == CapsuleerCareer.Mining).PilotId;
+                foreach (var peer in agents.Where(agent => agent.PilotId != pilotId))
+                {
+                    setup.Add(new SavedCapsuleerSuspension { PilotId = peer.PilotId });
+                }
+                setup.Commit();
+            }
+            var presence = host.GetRequiredService<IHumanPresence>();
+            using var observer = presence.Select(1000001, remote);
+            var scheduler = host.GetRequiredService<ICapsuleerScheduler>();
+            MinerProgress? before;
+            for (int turns = 0; ; turns++)
+            {
+                Assert.True(turns < 400, "The miner never scheduled a quiet subwarp interval.");
+                clock.Seconds++;
+                scheduler.Run(0, maximumActions: 1);
+                before = live.MinerCheckpoints.GetValueOrDefault(pilotId)?.Work;
+                if (before is not null && before.SubwarpUntilTicks > presence.Read().ElapsedTicks + TimeSpan.TicksPerSecond)
+                {
+                    break;
+                }
+            }
+            var pilot = scheduler.Miner(pilotId)!.Pilot;
+            SpacePosition expected = pilot.Position!;
+            var nav = NavigationState.Restore(before.Navigation, pilot.Flight);
+            var target = Assert.IsType<StaticSpaceObject>(nav.FollowTarget);
+            var job = Assert.Single(scheduler.Jobs(), entry => entry.PilotId == pilotId);
+            Assert.Equal(before.SubwarpUntilTicks, job.DueTicks);
+            clock.Seconds++;
+            long samples = (presence.Read().ElapsedTicks - before.ActiveTicks) / TimeSpan.TicksPerSecond;
+            Assert.True(samples > 0);
+            if (changeGeometry)
+            {
+                long geometry = live.TrafficGeometry.RevisionFor(Kisogo);
+                long obstacle;
+                using (var change = live.Economy.Begin(new(systems: [Kisogo])))
+                {
+                    var asteroid = change
+                        .Set<WorldAsteroid>()
+                        .First(rock => rock.SystemId == Kisogo && rock.Quantity > 0 && rock.Id != target.Id);
+                    obstacle = asteroid.Id;
+                    asteroid.X = expected.X;
+                    asteroid.Y = expected.Y;
+                    asteroid.Z = expected.Z;
+                    change.Commit();
+                }
+                Assert.NotEqual(geometry, live.TrafficGeometry.RevisionFor(Kisogo));
+                var rock = Assert.Single(host.GetRequiredService<IAsteroidField>().List(Kisogo), body => body.Id == obstacle);
+                StaticSpaceObject? FindTarget(long id) => id == target.Id ? target : null;
+                int nextStamp = before.Stamp + 1;
+                var clear = nav.Copy().Advance(pilot.ShipId, nextStamp, pilot.Flight, expected, FindTarget, []).Position;
+                var bumped = nav.Advance(pilot.ShipId, nextStamp, pilot.Flight, expected, FindTarget, [rock]).Position;
+                Assert.NotEqual(clear, bumped);
+                var turn = scheduler.Run(0, maximumActions: 1).Turn;
+                Assert.Equal(0, turn.Completed);
+                Assert.Equal(1, turn.SafetyChecks);
+                var woken = Assert.Single(scheduler.Jobs(), entry => entry.PilotId == pilotId);
+                Assert.Equal(job.Sequence, woken.Sequence);
+                Assert.Equal(before.ActiveTicks + TimeSpan.TicksPerSecond, woken.DueTicks);
+                Assert.Equal(1, scheduler.Run(0, maximumActions: 1).Turn.Completed);
+                Assert.Equal(before.ActiveTicks + TimeSpan.TicksPerSecond, live.MinerCheckpoints[pilotId].Work.ActiveTicks);
+                Assert.Equal(bumped, scheduler.Miner(pilotId)!.Pilot.Position);
+                Assert.Equal(job.Sequence + 1, Assert.Single(scheduler.Jobs(), entry => entry.PilotId == pilotId).Sequence);
+                return;
+            }
+            for (int step = 1; step <= samples; step++)
+            {
+                int stamp = before.Stamp + step;
+                expected = nav.Advance(pilot.ShipId, stamp, pilot.Flight, expected, id => id == target.Id ? target : null, []).Position;
+                if (
+                    before.Activity != MinerActivity.ApproachingOre
+                    && before.ActiveTicks + step * TimeSpan.TicksPerSecond >= before.WarpReadyAt
+                )
+                {
+                    nav.Follow(pilot.ShipId, stamp, expected, pilot.Flight.ShipRadius, target, before.Navigation.FollowRange, false, true);
+                }
+            }
+            Assert.Equal(0, scheduler.Run(0, maximumActions: 1).Turn.Completed);
+            var sampled = live.MinerCheckpoints[pilotId].Work;
+            Assert.Equal(before.ActiveTicks + samples * TimeSpan.TicksPerSecond, sampled.ActiveTicks);
+            Assert.Equal(job, Assert.Single(scheduler.Jobs(), entry => entry.PilotId == pilotId));
+
+            observer.Transfer(Kisogo);
+            var after = scheduler.Miner(pilotId)!;
+            Assert.Equal(expected, after.Pilot.Position);
+            Assert.Equal(before.Stamp + samples, after.Work.Stamp);
+            Assert.Equal(nav.Capture(), after.Work.Navigation);
+            var next = Assert.Single(scheduler.Jobs(), entry => entry.PilotId == pilotId);
+            Assert.Equal(job.Sequence, next.Sequence);
+            Assert.Equal(Math.Min(job.DueTicks, after.Work.ActiveTicks + TimeSpan.TicksPerSecond), next.DueTicks);
         }
         finally
         {
