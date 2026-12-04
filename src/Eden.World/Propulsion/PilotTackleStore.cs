@@ -21,6 +21,7 @@ using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
+using Eden.World.Sovereignty;
 using Eden.World.Storage;
 using Eden.World.Thermal;
 using Microsoft.EntityFrameworkCore;
@@ -374,7 +375,13 @@ internal sealed partial class PilotTackleStore(WorldDatabase database, TimeProvi
 
     public IReadOnlyList<TackleEffect> Incoming(long shipId)
     {
+        var automatic =
+            LiveWorld
+                .Find(database.Path)
+                ?.Economy.Inspect(world => SkyhookAutomaticTackle.Incoming(world, shipId, Now), new(ships: [shipId]))
+            ?? [];
         return PlayerIncoming(shipId)
+            .Concat(automatic)
             .Concat(
                 (LiveReadModels.Find(database.Path)?.NpcEwarIncoming(shipId) ?? ReadNpcEwar(shipId))
                     .Where(e => e.Ability.Kind is NpcEwarKind.Webifying or NpcEwarKind.WarpDisruption)
@@ -430,6 +437,16 @@ internal sealed partial class PilotTackleStore(WorldDatabase database, TimeProvi
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         using CatalogDbContext catalog = new(database.CatalogPath);
         var result = PilotFittingStore.ShipAttributes(transaction.World, catalog, pilotId);
+        if (
+            transaction.World.Pilots.Find(pilotId) is { } pilot
+            && SkyhookAutomaticTackle.WarpStrength(transaction.World, pilot.ActiveShipId, Now) is > 0 and var strength
+        )
+        {
+            result = new Dictionary<DogmaAttributeId, double>(result)
+            {
+                [DogmaAttributeId.WarpScrambleStatus] = result.GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) + strength,
+            };
+        }
         transaction.Commit();
         return result;
     }

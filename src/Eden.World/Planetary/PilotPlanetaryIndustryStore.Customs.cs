@@ -15,6 +15,7 @@ using Eden.World.Corporations;
 using Eden.World.Inventory;
 using Eden.World.Runtime.Economy;
 using Eden.World.Skills;
+using Eden.World.Sovereignty;
 
 namespace Eden.World.Planetary;
 
@@ -59,9 +60,12 @@ internal sealed partial class PilotPlanetaryIndustryStore
                     throw new InvalidDataException("Launch the gantry near an eligible planetary orbit.");
                 }
                 var office = world.Set<SavedPlanetaryOffice>().Find(planet.Id);
-                if (office is not null && office.Stage != PlanetaryOfficeStage.Destroyed)
+                if (
+                    office is { Stage: not PlanetaryOfficeStage.Destroyed }
+                    || PlanetaryOrbitStore.SkyhookAtPlanet(world, planet.Id) is not null
+                )
                 {
-                    throw new InvalidDataException("This planet already has a customs office or gantry.");
+                    throw new InvalidDataException("This planet already has a customs office, gantry or Skyhook.");
                 }
                 office ??= world.Add(new SavedPlanetaryOffice { PlanetId = planet.Id, SystemId = system }).Entity;
                 office.CorporationId = pilot.CorporationId;
@@ -306,7 +310,7 @@ internal sealed partial class PilotPlanetaryIndustryStore
         bool import = false
     )
     {
-        var tariff = Tariff(world, catalog, pilotId, RequireOffice(world, officeId), now);
+        var tariff = Tariff(world, catalog, pilotId, officeId, now);
         if (tariff is not { } rate)
         {
             return null;
@@ -318,8 +322,22 @@ internal sealed partial class PilotPlanetaryIndustryStore
         );
     }
 
-    private CustomsTariff? Tariff(WorldAction world, CatalogDbContext catalog, long pilotId, SavedPlanetaryOffice office, long now)
+    private CustomsTariff? Tariff(WorldAction world, CatalogDbContext catalog, long pilotId, long officeId, long now)
     {
+        if (PlanetaryOrbitStore.Skyhook(world, officeId) is { } skyhook)
+        {
+            return PlanetaryOrbitStore.SkyhookOnline(skyhook.Hook, now)
+                ? CorporationTariff(
+                    world,
+                    catalog,
+                    pilotId,
+                    skyhook.Structure.CorporationId,
+                    skyhook.Structure.SystemId,
+                    SovereigntyResourceStore.ReadSkyhookOrbitalSettings(skyhook.Hook, skyhook.Structure)
+                )
+                : null;
+        }
+        var office = RequireOffice(world, officeId);
         if (!PlanetaryOrbitStore.OfficeOnline(office, now))
         {
             return null;
@@ -328,24 +346,31 @@ internal sealed partial class PilotPlanetaryIndustryStore
         {
             return new(PlanetaryOrbitStore.InterbusCorporation, PlanetaryRules.CustomsTaxRate(database.Settings.PlanetaryIndustry), 0);
         }
-        if (world.Set<SavedCorporation>().Find(office.CorporationId) is not { ClosedAt: null })
+        return CorporationTariff(world, catalog, pilotId, office.CorporationId, office.SystemId, ReadPolicy(office));
+    }
+
+    private static CustomsTariff? CorporationTariff(
+        WorldAction world,
+        CatalogDbContext catalog,
+        long pilotId,
+        int ownerCorporationId,
+        int systemId,
+        PlanetaryOfficeSettings settings
+    )
+    {
+        if (world.Set<SavedCorporation>().Find(ownerCorporationId) is not { ClosedAt: null })
         {
             return null;
         }
         var pilot = world.Pilots.Find(pilotId) ?? throw new InvalidDataException("Choose an active pilot.");
-        var settings = ReadPolicy(office);
-        int? ownerAlliance = world.Set<SavedAllianceMember>().Find(office.CorporationId)?.AllianceId;
+        int? ownerAlliance = world.Set<SavedAllianceMember>().Find(ownerCorporationId)?.AllianceId;
         int? pilotAlliance = world.Set<SavedAllianceMember>().Find(pilot.CorporationId)?.AllianceId;
         double standing =
-            (
-                pilotAlliance is int alliance
-                    ? world.Set<SavedCorporationContact>().Find(office.CorporationId, (long)alliance)?.Standing
-                    : null
-            )
-            ?? world.Set<SavedCorporationContact>().Find(office.CorporationId, (long)pilot.CorporationId)?.Standing
+            (pilotAlliance is int alliance ? world.Set<SavedCorporationContact>().Find(ownerCorporationId, (long)alliance)?.Standing : null)
+            ?? world.Set<SavedCorporationContact>().Find(ownerCorporationId, (long)pilot.CorporationId)?.Standing
             ?? 0;
         double? rate =
-            pilot.CorporationId == office.CorporationId ? settings.TaxRates.Corporation
+            pilot.CorporationId == ownerCorporationId ? settings.TaxRates.Corporation
             : settings.AllowAlliance && ownerAlliance is not null && ownerAlliance == pilotAlliance ? settings.TaxRates.Alliance
             : settings.AllowStandings && standing >= settings.MinimumStanding ? settings.TaxRates.AtStanding(standing)
             : null;
@@ -354,10 +379,10 @@ internal sealed partial class PilotPlanetaryIndustryStore
             return null;
         }
         double concordRate =
-            catalog.Definitions.SystemSecurity.GetValueOrDefault(office.SystemId) >= CrimewatchRules.HighSecurity
+            catalog.Definitions.SystemSecurity.GetValueOrDefault(systemId) >= CrimewatchRules.HighSecurity
                 ? (10 - Math.Clamp(PilotSkillReader.Level(world, catalog, pilotId, PlanetaryRules.CustomsExpertiseSkill), 0, 5)) / 100d
                 : 0;
-        return new(office.CorporationId, ownerRate, concordRate);
+        return new(ownerCorporationId, ownerRate, concordRate);
     }
 
     private static long PayTariff(

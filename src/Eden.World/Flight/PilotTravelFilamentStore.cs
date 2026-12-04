@@ -530,6 +530,7 @@ internal sealed class PilotTravelFilamentStore(
                 )
                 .Any()
             || NpcEwarStore.Active(world, ship).Any(effect => effect.ReadyAt > now && effect.Applied.WarpStrength > 0)
+            || SkyhookAutomaticTackle.WarpStrength(world, ship, now) > 0
             || PilotInterdictionStore.BlocksJump(world, catalog, source, Point(pilot), now)
         )
         {

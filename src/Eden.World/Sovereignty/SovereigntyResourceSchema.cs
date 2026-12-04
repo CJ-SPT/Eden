@@ -101,10 +101,56 @@ internal static class SovereigntyResourceSchema
         {
             world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntyResourceHub ADD COLUMN FuelAccessGroupId INTEGER");
         }
-        var hooks = world.Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldSovereigntySkyhook')");
-        if (!hooks.AsEnumerable().Contains(nameof(SavedSovereigntySkyhook.CollectionAccessGroupId)))
+        var hooks = world
+            .Database.SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('WorldSovereigntySkyhook')")
+            .ToHashSet();
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.CollectionAccessGroupId)))
         {
             world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN CollectionAccessGroupId INTEGER");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.SiloId)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN SiloId INTEGER");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.TheftStartsAt)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN TheftStartsAt INTEGER");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.SiloShield)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN SiloShield REAL");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.LinkedPilotId)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN LinkedPilotId INTEGER");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.LinkedShipId)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN LinkedShipId INTEGER");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.LinkStartedAt)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN LinkStartedAt INTEGER NOT NULL DEFAULT 0");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.LinkEndsAt)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN LinkEndsAt INTEGER NOT NULL DEFAULT 0");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.WindowAlertAt)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN WindowAlertAt INTEGER");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.OrbitalPolicy)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN OrbitalPolicy TEXT NOT NULL DEFAULT ''");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.NeedsOnlineNotice)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN NeedsOnlineNotice INTEGER NOT NULL DEFAULT 0");
+        }
+        if (!hooks.Contains(nameof(SavedSovereigntySkyhook.LinkAlertWave)))
+        {
+            world.Database.ExecuteSqlRaw("ALTER TABLE WorldSovereigntySkyhook ADD COLUMN LinkAlertWave INTEGER NOT NULL DEFAULT 0");
         }
     }
 }

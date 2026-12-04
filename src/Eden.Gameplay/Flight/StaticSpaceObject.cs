@@ -202,6 +202,12 @@ public sealed record StaticSpaceObject(
         init => _details = value is null && _details?.Skyhook is null ? _details : (Details with { Skyhook = value }).OrNull();
     }
 
+    public Sovereignty.SovereigntySkyhookSilo? SkyhookSilo
+    {
+        get => _details?.SkyhookSilo;
+        init => _details = value is null && _details?.SkyhookSilo is null ? _details : (Details with { SkyhookSilo = value }).OrNull();
+    }
+
     public FactionWarfare.ShipcasterContact? Shipcaster
     {
         get => _details?.Shipcaster;
@@ -234,6 +240,7 @@ public sealed record StaticSpaceObject(
         Sovereignty.SovereigntyHub? Sovereignty = null,
         Sovereignty.SovereigntyCommandNode? CommandNode = null,
         Sovereignty.SovereigntySkyhook? Skyhook = null,
+        Sovereignty.SovereigntySkyhookSilo? SkyhookSilo = null,
         SpaceRotation? Rotation = null,
         FactionWarfare.ShipcasterContact? Shipcaster = null
     )

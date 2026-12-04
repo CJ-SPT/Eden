@@ -36,7 +36,8 @@ internal sealed class PilotSessionTick(
     Eden.Protocol.Exploration.ProvingGroundsHandler? proving = null,
     Eden.Protocol.Exploration.VoidSpaceHandler? voidSpace = null,
     Eden.Protocol.Exploration.DungeonEditorHandler? dungeonEditor = null,
-    Eden.Protocol.Exploration.AbyssalPlaytestHandler? abyssalPlaytest = null
+    Eden.Protocol.Exploration.AbyssalPlaytestHandler? abyssalPlaytest = null,
+    FittingOperations? stabilityFitting = null
 )
 {
     public async Task AdvanceAsync(
@@ -166,7 +167,10 @@ internal sealed class PilotSessionTick(
                 abyss?.Advance(context);
             }
             filaments?.Advance(context);
-            environments?.Advance(context);
+            if (environments?.Advance(context) == true)
+            {
+                stabilityFitting?.NotifyShipAttributes(context);
+            }
             using (SessionLatency.Measure(SessionLatencyPhase.Contacts))
             using (SessionPerformance.Begin("contacts", diagnostics?.Trace ?? report))
             {

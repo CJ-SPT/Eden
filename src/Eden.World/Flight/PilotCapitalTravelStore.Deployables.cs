@@ -79,7 +79,7 @@ internal sealed partial class PilotCapitalTravelStore
         bool hasMobile = requested.Any(item => IsMobileDeployable(item.TypeId));
         if (hasMobile)
         {
-            RequireReady(world, catalog, pilot, now);
+            RequireReady(world, catalog, pilot, now, allowSkyhookRaidLink: true);
         }
         else
         {

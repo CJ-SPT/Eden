@@ -3,6 +3,7 @@ using Eden.Data.World.Corporations;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Mail;
+using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Flight;
@@ -14,6 +15,7 @@ using Eden.World.Corporations;
 using Eden.World.Mail;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
+using Eden.World.Sovereignty;
 using Eden.World.Storage;
 
 namespace Eden.World.Structures;
@@ -28,11 +30,13 @@ internal sealed partial class PilotStructureStore : IPilotStructureTransfers
             (world, catalog, now) =>
             {
                 var structure = Require(world, transfer.StructureId);
-                var pilot = Manage(world, structure, pilotId);
+                var skyhook = world.Set<SavedSovereigntySkyhook>().Find(structure.Id);
+                var pilot = skyhook is null ? Manage(world, structure, pilotId) : Pilot(world, pilotId);
                 int previous = transfer.PreviousCorporationId;
                 int receiving = transfer.ReceivingCorporationId;
                 if (
                     previous != structure.CorporationId
+                    || pilot.CorporationId != previous
                     || previous == receiving
                     || world.Set<SavedCorporation>().Find(previous) is not { ClosedAt: null } sender
                     || !CorporationRoleStore.Has(world, pilotId, sender, CorporationRole.Director)
@@ -65,6 +69,13 @@ internal sealed partial class PilotStructureStore : IPilotStructureTransfers
                 )
                 {
                     throw new InvalidDataException("This structure cannot leave its organization during a war.");
+                }
+
+                if (skyhook is not null)
+                {
+                    SovereigntyResourcePersistence.Advance(world, catalog, now);
+                    SovereigntyResourceStore.TransferSkyhook(world, skyhook, structure, receiving, null);
+                    SovereigntyResourcePersistence.Refresh(world, catalog, now);
                 }
 
                 TransferEquipment(world, structure.Id, previous, receiving);

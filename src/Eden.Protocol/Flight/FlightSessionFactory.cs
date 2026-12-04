@@ -10,6 +10,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Propulsion;
+using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Tournaments;
 using Eden.Infrastructure.Registration;
 
@@ -52,7 +53,8 @@ internal sealed class FlightSessionFactory(
     IResourceWarsExpeditions? resourceWars = null,
     IHostedTournaments? tournaments = null,
     Eden.Gameplay.Structures.IStarbaseShields? starbaseShields = null,
-    IAnalysisBeacons? analysisBeacons = null
+    IAnalysisBeacons? analysisBeacons = null,
+    ISkyhookRaidNavigation? skyhookRaids = null
 )
 {
     public FlightSession Create(DockedPilot pilot)
@@ -103,7 +105,8 @@ internal sealed class FlightSessionFactory(
                 resourceWars: resourceWars,
                 tournaments: tournaments?.Enabled == true ? tournaments : null,
                 starbaseShields: starbaseShields?.Enabled == true ? starbaseShields : null,
-                analysisBeacons: analysisBeacons?.Enabled == true ? analysisBeacons : null
+                analysisBeacons: analysisBeacons?.Enabled == true ? analysisBeacons : null,
+                skyhookRaids: skyhookRaids
             );
         }
         catch

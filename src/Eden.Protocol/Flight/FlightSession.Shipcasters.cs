@@ -36,7 +36,14 @@ internal sealed partial class FlightSession
     }
 
     internal bool CanStartSystemTravel =>
-        CanUseSelfModules && !InWarp && !PreparingWarp && !MicroJumpSpooling && !CapitalModuleActive && !EntosisActive && !Cloaked;
+        CanUseSelfModules
+        && !InWarp
+        && !PreparingWarp
+        && !MicroJumpSpooling
+        && !CapitalModuleActive
+        && !EntosisActive
+        && !SkyhookRaidLinkActive
+        && !Cloaked;
 
     private void StartShipcaster(Func<GateDestination> prepare)
     {

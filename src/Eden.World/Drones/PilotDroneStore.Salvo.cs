@@ -267,7 +267,7 @@ internal sealed partial class PilotDroneStore
                 Npc: npc
             );
         }
-        if (StructureCombatTargets.Find(world, target, now) is { } structure && structure.SystemId == system)
+        if (StructureCombatTargets.Find(world, catalog, target, now) is { } structure && structure.SystemId == system)
         {
             if (source is null)
             {

@@ -12,10 +12,40 @@ internal sealed partial class FlightSession
 
     internal void RefreshEntosis() => ApplyFlightProperties();
 
+    private long? _skyhookRaidLinkUntil;
+    internal bool SkyhookRaidLinkActive => _skyhookRaidLinkUntil > clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+
+    internal void RefreshSkyhookRaidLink()
+    {
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        long? until = InBallpark && Pilot.Position is not null ? skyhookRaids?.RestrictedUntil(Pilot.ShipId, now) : null;
+        if (_skyhookRaidLinkUntil == until)
+        {
+            return;
+        }
+        _skyhookRaidLinkUntil = until;
+        if (until.HasValue && _navigation.WarpDestination is not null)
+        {
+            _navigation.CancelAlignment();
+            _navigation.Stop();
+            WarpEffect(Pilot.ShipId, false);
+            Update(new DestinyCommand.Stop(Pilot.ShipId));
+            PublishMotion();
+        }
+        ApplyFlightProperties();
+        if (InBallpark)
+        {
+            NotifyCommandBursts(
+                DbuffEntry.WithCloakStabilization(commandBursts?.Incoming(Pilot.ShipId, now) ?? [], SpatialStatus.CloakStabilizedUntil, now)
+            );
+        }
+    }
+
     private long _cloakGraceUntil;
     private bool SubcapitalFieldSpooling => _microJump?.Module.Effect == DogmaEffect.MicroJumpField;
     internal bool MicroJumpBlocked =>
-        MicrowarpdriveBlocked
+        SkyhookRaidLinkActive
+        || MicrowarpdriveBlocked
         || ModuleEffects.IncomingTackle.Any(t => t.Module.Effect is DogmaEffect.FocusedWarpDisruption or DogmaEffect.FocusedWarpScrambling)
         || SpatialStatus.FieldScrambledUntil > clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
 

@@ -115,6 +115,44 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
         PublishResident(world);
     }
 
+    internal static void AddSkyhookNotice(
+        WorldAction world,
+        long sender,
+        long receiver,
+        long time,
+        InboxNotificationType type,
+        SkyhookNotificationContent content
+    ) => AddSkyhookNotification(world, sender, receiver, time, type, JsonSerializer.Serialize(content));
+
+    internal static void AddSkyhookRaidNotice(WorldAction world, long receiver, long time, SkyhookRaidNotificationContent content) =>
+        AddSkyhookNotification(
+            world,
+            content.CharacterId,
+            receiver,
+            time,
+            InboxNotificationType.SkyhookLinkStarted,
+            JsonSerializer.Serialize(content)
+        );
+
+    private static void AddSkyhookNotification(
+        WorldAction world,
+        long sender,
+        long receiver,
+        long time,
+        InboxNotificationType type,
+        string data
+    ) =>
+        world.Add(
+            new SavedInboxNotification
+            {
+                Type = type,
+                SenderId = sender,
+                ReceiverId = receiver,
+                Created = time,
+                Message = data,
+            }
+        );
+
     private static void CheckPilot(WorldAction world, long id)
     {
         if (!world.PilotExists(id))
@@ -167,6 +205,9 @@ internal sealed class PilotInboxStore(WorldDatabase database, InboxChangeSignal 
                 || n.Type == InboxNotificationType.OrbitalReinforced
                 || n.Type == InboxNotificationType.StructureOwnershipTransferred
                 || n.Type == InboxNotificationType.StructureReinforcementChanged
+                || n.Type >= InboxNotificationType.SkyhookOnline && n.Type <= InboxNotificationType.SkyhookDeployed
+                || n.Type == InboxNotificationType.SkyhookLinkStarted
+                || n.Type == InboxNotificationType.SkyhookTheftVulnerabilityStarted
             ),
             InboxGroup.Sovereignty => rows.Where(n =>
                 n.Type >= InboxNotificationType.SovereigntySelfDestructRequested

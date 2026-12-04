@@ -4,6 +4,8 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Planetary;
 using Eden.Data.World.Propulsion;
 using Eden.Data.World.Repair;
+using Eden.Data.World.Sovereignty;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Corporations;
@@ -11,6 +13,8 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Planetary;
+using Eden.Gameplay.Sovereignty;
+using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
 using Eden.World.Loot;
@@ -28,7 +32,7 @@ internal static class PlanetaryOrbitStore
 
     internal static void EnsureOffice(WorldAction world, PlanetaryPlanet planet)
     {
-        if (world.Set<SavedPlanetaryOffice>().Find(planet.Id) is not null)
+        if (world.Set<SavedPlanetaryOffice>().Find(planet.Id) is not null || SkyhookAtPlanet(world, planet.Id) is not null)
         {
             return;
         }
@@ -44,6 +48,22 @@ internal static class PlanetaryOrbitStore
             }
         );
     }
+
+    internal static (SavedSovereigntySkyhook Hook, SavedStructure Structure)? Skyhook(WorldAction world, long id) =>
+        id >= StructureRules.FirstStructureId
+        && world.Set<SavedSovereigntySkyhook>().Find(id) is { } hook
+        && world.Set<SavedStructure>().Find(id) is { State: not StructureState.Destroyed } structure
+            ? (hook, structure)
+            : null;
+
+    internal static (SavedSovereigntySkyhook Hook, SavedStructure Structure)? SkyhookAtPlanet(WorldAction world, int planetId) =>
+        world
+            .Filter<SavedSovereigntySkyhook>(hook => hook.PlanetId == planetId)
+            .AsEnumerable()
+            .Select(hook => Skyhook(world, hook.Id))
+            .FirstOrDefault(hook => hook is not null);
+
+    internal static bool SkyhookOnline(SavedSovereigntySkyhook hook, long now) => hook.Active && hook.OnlineAt <= now;
 
     internal static SpacePosition DefaultPosition(PlanetaryPlanet planet) =>
         planet.Position with
@@ -85,6 +105,8 @@ internal static class PlanetaryOrbitStore
     {
         var offices = world
             .Filter<SavedPlanetaryOffice>(o => o.SystemId == systemId && o.Stage != PlanetaryOfficeStage.Destroyed)
+            .AsEnumerable()
+            .Where(office => SkyhookAtPlanet(world, office.PlanetId) is null)
             .ToArray();
         var launches = world.Filter<SavedPlanetaryLaunch>(l => l.SystemId == systemId && l.ExpiresAt > now).ToArray();
         if (offices.Length == 0 && launches.Length == 0)
@@ -143,7 +165,7 @@ internal static class PlanetaryOrbitStore
             .ToArray();
     }
 
-    private static (Pilot Pilot, int SystemId, int TypeId, SpacePosition Position) Access(
+    private static (Pilot Pilot, int SystemId, int TypeId, bool Customs) Access(
         WorldAction world,
         CatalogDbContext catalog,
         long pilotId,
@@ -158,6 +180,7 @@ internal static class PlanetaryOrbitStore
         int systemId;
         int typeId;
         SpacePosition target;
+        bool customs = true;
         if (
             PlanetaryRules.IsOffice(containerId)
             && world.Set<SavedPlanetaryOffice>().Find(PlanetaryRules.OfficePlanet(containerId)) is { } office
@@ -167,6 +190,12 @@ internal static class PlanetaryOrbitStore
             systemId = office.SystemId;
             typeId = OfficeType(office, now);
             target = new(office.X, office.Y, office.Z);
+        }
+        else if (Skyhook(world, containerId) is { } skyhook && SkyhookOnline(skyhook.Hook, now))
+        {
+            systemId = skyhook.Structure.SystemId;
+            typeId = SovereigntyResourceRules.SkyhookTypeId;
+            target = new(skyhook.Structure.X, skyhook.Structure.Y, skyhook.Structure.Z);
         }
         else if (
             PlanetaryRules.IsLaunch(containerId)
@@ -178,6 +207,7 @@ internal static class PlanetaryOrbitStore
             systemId = launch.SystemId;
             typeId = PlanetaryRules.LaunchContainerType;
             target = new(launch.X, launch.Y, launch.Z);
+            customs = false;
         }
         else
         {
@@ -191,7 +221,7 @@ internal static class PlanetaryOrbitStore
         {
             throw new InvalidDataException("Approach the orbital container in an uncloaked ship in its solar system.");
         }
-        if (requireProximity)
+        if (requireProximity || !customs)
         {
             double distance =
                 new SpacePosition(position.X, position.Y, position.Z).DistanceTo(target)
@@ -202,16 +232,15 @@ internal static class PlanetaryOrbitStore
                 throw new InvalidDataException("Approach within 2,500 m of the orbital container.");
             }
         }
-        return (pilot, systemId, typeId, target);
+        return (pilot, systemId, typeId, customs);
     }
 
     internal static void RequireOfficePresence(WorldAction world, CatalogDbContext catalog, long pilotId, long officeId, long now)
     {
-        if (!PlanetaryRules.IsOffice(officeId))
+        if (!Access(world, catalog, pilotId, officeId, now, requireProximity: false).Customs)
         {
             throw new InvalidDataException("Choose a planetary customs office.");
         }
-        Access(world, catalog, pilotId, officeId, now, requireProximity: false);
     }
 
     internal static void RequireNearby(WorldAction world, CatalogDbContext catalog, long pilotId, long officeId, long now) =>
@@ -219,14 +248,7 @@ internal static class PlanetaryOrbitStore
 
     internal static PlanetaryOrbitInventory Read(WorldAction world, CatalogDbContext catalog, long pilotId, long containerId, long now)
     {
-        var (_, systemId, typeId, _) = Access(
-            world,
-            catalog,
-            pilotId,
-            containerId,
-            now,
-            requireProximity: !PlanetaryRules.IsOffice(containerId)
-        );
+        var (_, systemId, typeId, _) = Access(world, catalog, pilotId, containerId, now, requireProximity: false);
         var type = catalog.RequireItem(typeId);
         long owner = pilotId;
         if (PlanetaryRules.IsOffice(containerId))
@@ -282,7 +304,7 @@ internal static class PlanetaryOrbitStore
         PlanetaryPolicy? policy = null
     )
     {
-        var (pilot, _, type, _) = Access(world, catalog, pilotId, containerId, now);
+        var (pilot, _, type, customs) = Access(world, catalog, pilotId, containerId, now);
         var office = PlanetaryRules.IsOffice(containerId) ? PilotPlanetaryIndustryStore.RequireOffice(world, containerId) : null;
         bool gantry = type == PlanetaryCustomsRules.GantryType;
         if (gantry)
@@ -316,7 +338,7 @@ internal static class PlanetaryOrbitStore
             );
         }
         if (
-            !PlanetaryRules.IsOffice(containerId)
+            !customs
             || request.SourceId != pilot.ActiveShipId
             || request.FlagId != (int)InventoryFlag.Hangar
             || request.ItemIds.Count is < 1 or > 128

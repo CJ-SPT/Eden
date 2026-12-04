@@ -95,12 +95,17 @@ internal static class StructureBattlePersistence
     internal static StructureBattleContext Context(WorldAction world, CatalogDbContext catalog, SavedStructure structure, long now)
     {
         var profile = StructureCatalog.Require(catalog, structure.TypeId);
-        long jitterLimit = profile.Size switch
-        {
-            StructureSize.Medium => StructureCombatRules.MediumExitJitter,
-            StructureSize.Flex => StructureCombatRules.FlexExitJitter,
-            _ => StructureCombatRules.LargeExitJitter,
-        };
+        bool orbitalSkyhook =
+            profile.Family == StructureFamily.Skyhook
+            && world.Set<Eden.Data.World.Sovereignty.SavedSovereigntySkyhook>().Find(structure.Id) is not null;
+        long jitterLimit = orbitalSkyhook
+            ? StructureCombatRules.SkyhookExitJitter
+            : profile.Size switch
+            {
+                StructureSize.Medium => StructureCombatRules.MediumExitJitter,
+                StructureSize.Flex => StructureCombatRules.FlexExitJitter,
+                _ => StructureCombatRules.LargeExitJitter,
+            };
         // Stable identity/time mixing gives a reproducible exit offset; its saved deadline is authoritative thereafter.
         ulong seed = unchecked((ulong)structure.Id * JitterIdentityMultiplier ^ (ulong)now);
         long jitter = checked((long)(seed % (ulong)(2 * jitterLimit + 1))) - jitterLimit;
@@ -116,6 +121,7 @@ internal static class StructureBattlePersistence
         )
         {
             HasCore = structure.HasCore,
+            OrbitalSkyhook = orbitalSkyhook,
         };
     }
 

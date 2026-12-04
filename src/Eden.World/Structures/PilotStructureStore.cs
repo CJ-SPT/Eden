@@ -999,6 +999,16 @@ internal sealed partial class PilotStructureStore(
                         };
                     })
                     .ToArray();
+                if (world is EconomyTransaction)
+                {
+                    contacts = contacts
+                        .Concat(
+                            structures
+                                .Select(s => Eden.World.Sovereignty.SkyhookRaids.Contact(world, catalog, s, now))
+                                .OfType<StaticSpaceObject>()
+                        )
+                        .ToArray();
+                }
                 long deadline = structures
                     .SelectMany(s => new[] { s.StateEndsAt, s.UnanchorAt, s.DeployEndsAt, s.NextReinforceApply })
                     .Concat(modules.Values.SelectMany(values => values).Where(module => module.Online).Select(module => module.NextFuelAt))
@@ -1037,9 +1047,9 @@ internal sealed partial class PilotStructureStore(
                         deadline,
                         world
                             .Filter<Eden.Data.World.Sovereignty.SavedSovereigntySkyhook>(row => row.SystemId == systemId)
-                            .Select(row => row.OnlineAt)
-                            .Where(at => at > Now)
                             .AsEnumerable()
+                            .SelectMany(row => new[] { row.OnlineAt, Eden.World.Sovereignty.SkyhookRaids.Deadline(row, now) })
+                            .Where(at => at > Now)
                             .DefaultIfEmpty(long.MaxValue)
                             .Min()
                     );

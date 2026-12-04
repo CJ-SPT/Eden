@@ -27,7 +27,7 @@ internal sealed partial class PilotCapitalTravelStore
         using CatalogDbContext catalog = new(database.CatalogPath);
         long now = Now;
         var pilot = ActivePilot(action, pilotId, shipId);
-        RequireReady(action, catalog, pilot, now);
+        RequireReady(action, catalog, pilot, now, allowSkyhookRaidLink: true);
         var item = action.Set<OwnedItem>().Find(moduleId);
         int hull = catalog.RequireItem(pilot.ActiveShip.TypeId).GroupId;
         if (

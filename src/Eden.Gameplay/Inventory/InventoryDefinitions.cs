@@ -246,6 +246,7 @@ public enum DogmaEffect
     MissileGuidanceComputer = 6135,
     OmnidirectionalTrackingLink = 6557,
     StasisWebifier = 6426,
+    AutomaticStructureWarpScramble = 2481,
     WarpDisruptor = 39,
     WarpScrambler = 5934,
     WarpCoreStabilizer = 8121,

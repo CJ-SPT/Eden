@@ -10,7 +10,7 @@ internal static class TackleWire
         effect switch
         {
             DogmaEffect.StasisWebifier or DogmaEffect.StructureStasisWebifier => "webify",
-            DogmaEffect.WarpDisruptor or DogmaEffect.FocusedWarpDisruption => "warpScrambler",
+            DogmaEffect.WarpDisruptor or DogmaEffect.FocusedWarpDisruption or DogmaEffect.AutomaticStructureWarpScramble => "warpScrambler",
             DogmaEffect.WarpScrambler or DogmaEffect.FocusedWarpScrambling or DogmaEffect.StructureWarpDisruptor => "warpScramblerMWD",
             _ => throw new InvalidDataException("Unsupported incoming tackle effect."),
         };
@@ -30,7 +30,8 @@ internal static class TackleWire
         {
             DogmaEffect.StasisWebifier => "effects.ModifyTargetSpeed",
             DogmaEffect.WarpDisruptor or DogmaEffect.FocusedWarpDisruption => "effects.WarpDisrupt",
-            DogmaEffect.WarpScrambler or DogmaEffect.FocusedWarpScrambling => "effects.WarpScramble",
+            DogmaEffect.WarpScrambler or DogmaEffect.FocusedWarpScrambling or DogmaEffect.AutomaticStructureWarpScramble =>
+                "effects.WarpScramble",
             DogmaEffect.WarpCoreStabilizer => "effects.Invulnerability",
             _ => throw new InvalidDataException("Unsupported tackle graphic."),
         };

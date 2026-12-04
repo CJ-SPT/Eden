@@ -208,7 +208,7 @@ internal sealed partial class PilotPlanetaryIndustryStore(WorldDatabase database
     {
         using CatalogDbContext catalog = new(database.CatalogPath);
         long now = Now;
-        return WorldActionScope.Inspect(database, world => Tariff(world, catalog, pilotId, RequireOffice(world, officeId), now)?.Total);
+        return WorldActionScope.Inspect(database, world => Tariff(world, catalog, pilotId, officeId, now)?.Total);
     }
 
     public PlanetaryChange Update(long pilotId, int planetId, IReadOnlyList<PlanetaryCommand> commands) =>
@@ -557,7 +557,26 @@ internal sealed partial class PilotPlanetaryIndustryStore(WorldDatabase database
         Write(
             pilotId,
             (world, catalog, now) =>
-                PlanetaryOrbitStore.Move(world, catalog, pilotId, containerId, toOrbit, request, now, database.Settings.PlanetaryIndustry)
+            {
+                if (
+                    toOrbit
+                    && PlanetaryOrbitStore.Skyhook(world, containerId) is not null
+                    && Tariff(world, catalog, pilotId, containerId, now) is null
+                )
+                {
+                    throw new InvalidDataException("You have no access to this Skyhook's customs service.");
+                }
+                return PlanetaryOrbitStore.Move(
+                    world,
+                    catalog,
+                    pilotId,
+                    containerId,
+                    toOrbit,
+                    request,
+                    now,
+                    database.Settings.PlanetaryIndustry
+                );
+            }
         );
 
     public PlanetaryChange ImportExport(
@@ -589,7 +608,7 @@ internal sealed partial class PilotPlanetaryIndustryStore(WorldDatabase database
     {
         RequireOmega(world, pilotId, now);
         PlanetaryOrbitStore.RequireOfficePresence(world, catalog, pilotId, officeId, now);
-        var tariff = Tariff(world, catalog, pilotId, RequireOffice(world, officeId), now);
+        var tariff = Tariff(world, catalog, pilotId, officeId, now);
         if (
             quotedTaxRate is double quote
             && (tariff is null || !double.IsFinite(quote) || Math.Abs(quote - tariff.Value.Total) > CustomsTaxQuoteTolerance)
@@ -601,7 +620,9 @@ internal sealed partial class PilotPlanetaryIndustryStore(WorldDatabase database
         {
             throw new InvalidDataException("You have no access to this customs office.");
         }
-        int planetId = PlanetaryRules.OfficePlanet(officeId);
+        int planetId = PlanetaryOrbitStore.Skyhook(world, officeId) is { } skyhook
+            ? checked((int)skyhook.Hook.PlanetId)
+            : PlanetaryRules.OfficePlanet(officeId);
         var saved = Require(world, pilotId, planetId);
         var definitions = PlanetaryCatalogReader.Read(catalog);
         var colony = Advance(saved, definitions, now);

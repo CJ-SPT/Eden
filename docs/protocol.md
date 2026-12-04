@@ -1423,6 +1423,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Sovereignty Hub fuel access group lookup](protocol/sovereignty.md#sovereignty-hub-fuel-access-group-lookup)
 - [Sovereignty Hub fuel access group assignment](protocol/sovereignty.md#sovereignty-hub-fuel-access-group-assignment)
 - [Skyhook cleanup after a Sovereignty Hub claim](protocol/sovereignty.md#skyhook-cleanup-after-a-sovereignty-hub-claim)
+- [Skyhook raids, combat and transfer](protocol/sovereignty.md#skyhook-raids-combat-and-transfer)
+- [Stability generators](protocol/sovereignty.md#stability-generators)
 - [Sovereignty hub self-destruct](protocol/sovereignty.md#sovereignty-hub-self-destruct)
 
 ### Startup and authentication

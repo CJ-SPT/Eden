@@ -729,6 +729,17 @@ internal sealed partial record FittingCalculation(
             }
             modifiers.AddRange(OverloadRules.Modifiers(profile, module.Item.Id, true));
         }
+        if (ship.Position is not null)
+        {
+            SovereigntyStabilityStore.AddModifiers(
+                new SqlWorldAction(world),
+                catalog,
+                ship,
+                modules,
+                module => moduleAttributes[module.Item.TypeId],
+                modifiers
+            );
+        }
         var requested = modifiers
             .Select(m => m.Attribute)
             .Concat([DogmaAttributeId.ModuleRepairRate, DogmaAttributeId.ModuleRepairCostMultiplier])

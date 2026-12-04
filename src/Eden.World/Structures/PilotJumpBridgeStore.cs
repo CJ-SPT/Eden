@@ -291,6 +291,7 @@ internal sealed class PilotJumpBridgeStore(WorldDatabase database, SqliteWorld s
                 )
                 .Any()
             || NpcEwarStore.Active(world, shipId).Any(effect => effect.ReadyAt > now && effect.Applied.WarpStrength > 0)
+            || SkyhookAutomaticTackle.WarpStrength(world, shipId, now) > 0
             || PilotInterdictionStore.BlocksJump(world, catalog, system, point, now)
         )
         {

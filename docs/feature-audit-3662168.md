@@ -36,6 +36,7 @@ Subsequent updates revise the scores for
 [Fleets](#fleets-update-december-3-2026),
 [Corporations, alliances, and wars](#corporations-alliances-and-wars-update-december-2-2026),
 [Upwell structures](#upwell-structures-update-december-2-2026),
+[Nullsec sovereignty](#nullsec-sovereignty-update-december-4-2026),
 [published ships](#ships-marked-complete-update-december-2-2026),
 [published modules](#published-module-inventory-closure),
 [published charges](#published-charge-inventory-closure), and
@@ -81,7 +82,7 @@ the original audit revision.
 | Corporations, alliances, and wars | **100%** | Recruitment, roles and titles, shares and votes, wallets and assets, offices and impound, friendly-fire scheduling and transfer preferences, alliance governance and billing, wars, War HQs, allies and reports, automatic corporation goals with ISK rewards, and freelance jobs with Capsuleer Deliveries. | Eden-hosted scope complete. [Scope and validation](#corporations-alliances-and-wars-update-december-2-2026) · [Corporations](corporations.md) · [Alliances and wars](protocol/alliances.md) |
 | Upwell structures | **100%** | Pinned deployment, combat and reinforcement, cores and fuel, Access List profiles and service pricing, corporation transfers, Standup area weapons and fighters, tether and repair, economic and clone services, decommissioning and public recovery, and Asset Safety. | Eden-hosted scope complete. [Scope and validation](#upwell-structures-update-december-2-2026) · [Structures](protocol/structures.md) |
 | Legacy starbases (POS) | Unscored | Legacy control towers are a separate structure family. | Player-operated starbase gameplay remains open. |
-| Nullsec sovereignty | **85%** | Hubs, paid Entosis, capture and command-node campaigns, ADM and capital systems, custody and dissolution, power, workforce and reagent upgrades, navigation infrastructure, and Skyhook owner harvesting. | Skyhook theft, transfer and broader combat workflow, plus full stability-generator effects. [Sovereignty](protocol/sovereignty.md) · [Skyhook tests](../tests/Eden.Protocol.Tests/Sovereignty/SovereigntyResourceBoundaryTests.cs) |
+| Nullsec sovereignty | **100%** | Hubs, paid Entosis, command-node campaigns, ADM and capital systems, custody and dissolution, resource upgrades, navigation infrastructure, Skyhook harvesting, raids, reinforcement and transfers, and all four Stability Generators. | Eden-hosted scope complete. [Scope and validation](#nullsec-sovereignty-update-december-4-2026) · [Sovereignty](protocol/sovereignty.md) |
 
 ## Client features and emulator platform
 
@@ -1510,3 +1511,26 @@ Not performed; agent client testing is disabled.
 ### Optional maintainer checks
 
 None.
+
+## Nullsec sovereignty update, December 4, 2026
+
+The remaining audit items now have resident gameplay and native service routes. Skyhook owners can configure customs
+tariffs, secured-bay access and reinforcement timing, and transfer their orbital to an accepting corporation. Raiders
+can discover theft windows, attack and link to a reagent silo, and recover the released surplus. A parent Skyhook has
+one reinforcement cycle, and destroying it removes its resource contribution and its silo. Gamma, Plasma, Electric and
+Exotic Stability Generators apply their catalog effects to ships in the system while the upgrade is powered.
+
+This closes the pinned Eden-hosted sovereignty scope. Existing ship recharge ledgers use the current fit's curve over
+a charge interval that spans a generator transition.
+[Skyhook behavior and pinned evidence](protocol/sovereignty.md#skyhook-raids-combat-and-transfer) ·
+[Stability Generator behavior and pinned evidence](protocol/sovereignty.md#stability-generators)
+
+**Automated validation.** The final sovereignty and dependency filter passed **385/385** after an **11.68-second**
+build, with **110.61 seconds** of test runner time. It exercised the resident world through automated fixtures,
+including native discovery and raid linking, exact deadlines, alert timing, loot and checkpoint recovery, ownership
+changes and reinforcement, customs custody, and generator effects on owner and visiting ships.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Follow a raid from the Star Map into the pinned client's theft panel and check that the
+panel shows successful settlement.

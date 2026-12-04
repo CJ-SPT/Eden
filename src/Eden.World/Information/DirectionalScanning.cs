@@ -14,6 +14,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Planetary;
+using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Structures;
 using Eden.World.Catalog;
 using Eden.World.Docking;
@@ -22,11 +23,12 @@ using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
+using Eden.World.Sovereignty;
 using Eden.World.Storage;
 
 namespace Eden.World.Information;
 
-internal sealed record DirectionalObserver(long ShipId, int SystemId, SpacePosition Position, double MaximumRange);
+internal sealed record DirectionalObserver(long ShipId, int SystemId, SpacePosition Position, double MaximumRange, double SystemMaximum);
 
 internal sealed record DirectionalEntry(
     DirectionalScanContact Contact,
@@ -52,13 +54,13 @@ internal sealed partial class PilotInformationStore
         long now
     )
     {
-        range = InformationRules.DirectionalRange(range, InformationRules.MaximumDirectionalRange);
-        _ = InformationRules.InCone(SpacePosition.Zero, SpacePosition.Zero, direction, angle, range);
+        _ = InformationRules.InCone(SpacePosition.Zero, SpacePosition.Zero, direction, angle, 0);
+        _ = InformationRules.DirectionalRange(range, InformationRules.MaximumDirectionalRange);
         var live = LiveWorld.Find(database.Path);
         using var ownership = live?.Enter();
         var reads = live?.Reads;
         var observer = reads?.DirectionalObserver(pilotId, () => LoadObserver(pilotId)) ?? LoadObserver(pilotId);
-        range = InformationRules.DirectionalRange(range, observer.MaximumRange);
+        range = InformationRules.DirectionalRange(range, observer.MaximumRange, observer.SystemMaximum);
         int system = observer.SystemId;
         IEnumerable<DirectionalEntry> contacts = reads is null
             ? LoadDirectional(system, includeJetcans: live is null, includeProbes: true)
@@ -85,7 +87,7 @@ internal sealed partial class PilotInformationStore
         live?.Tractors.Advance(now);
         var origin = live?.Combat?.InformationPosition(observer.ShipId) ?? observer.Position;
         return ScanVisible(contacts, live, observer.ShipId, now)
-            .Where(contact => InformationRules.InCone(origin, contact.Position, direction, angle, range))
+            .Where(contact => InformationRules.InCone(origin, contact.Position, direction, angle, range, observer.SystemMaximum))
             .OrderBy(contact => contact.Id)
             .ToArray();
     }
@@ -99,7 +101,7 @@ internal sealed partial class PilotInformationStore
     )
     {
         var live = LiveWorld.Find(database.Path);
-        var maximum = catalog.Definitions.Definition(s_directionalRange, pilot.ShipTypeId);
+        var maximum = catalog.Definitions.Definition(s_directionalRange, pilot.ShipTypeId) * RangeMultiplier(world, pilot.SystemId);
         return ScanVisible(DirectionalShipEntries(world, catalog, pilot.SystemId), live, pilot.ShipId, now)
             .Where(contact => contact.Position.DistanceTo(pilot.Position!) <= maximum);
     }
@@ -193,13 +195,19 @@ internal sealed partial class PilotInformationStore
                 {
                     throw new InvalidDataException("Directional scan is unavailable inside Abyssal Deadspace.");
                 }
+                double systemMaximum = InformationRules.MaximumDirectionalRange * RangeMultiplier(world, system);
                 double maximum = PilotFittingStore
                     .ShipAttributes(world, catalog, pilot)
-                    .GetValueOrDefault(DogmaAttributeId.MaxDirectionalScanRange, InformationRules.MaximumDirectionalRange);
-                return new DirectionalObserver(pilot.ActiveShipId, system, position, maximum);
+                    .GetValueOrDefault(DogmaAttributeId.MaxDirectionalScanRange, systemMaximum);
+                return new DirectionalObserver(pilot.ActiveShipId, system, position, maximum, systemMaximum);
             }
         );
     }
+
+    private static double RangeMultiplier(WorldAction world, int system) =>
+        SovereigntyStabilityStore.At(world, system)?.Generator == SovereigntyStabilityGenerator.Electric
+            ? SovereigntyStabilityRules.ElectricDirectionalRangeMultiplier
+            : 1;
 
     private IReadOnlyList<DirectionalEntry> LoadDirectional(int system, bool includeJetcans = false, bool includeProbes = false)
     {

@@ -48,6 +48,7 @@ internal sealed class InventoryTransfers(
         long source = request.SourceId;
         int flag = request.FlagId;
         int? quantity = request.Quantity;
+        bool skyhookCustoms = context.Flight.LocalObject(source)?.Skyhook is not null;
         long shared = InventoryHandler.SharedShipContainer(service);
         bool qaVoidCargo = VoidSpaceHandler.CanEnter(context, voidSpace);
         long destination =
@@ -143,6 +144,7 @@ internal sealed class InventoryTransfers(
             }
             if (
                 structures is not null
+                && !skyhookCustoms
                 && source >= Eden.Gameplay.Structures.StructureRules.FirstStructureId
                 && structures.Read(context.Pilot.PilotId, source) is not null
                 && ids.Count == 1
@@ -202,6 +204,7 @@ internal sealed class InventoryTransfers(
                 && (
                     JetcanRules.IsJetcan(source)
                     || context.Flight.VisibleWrecks.Any(w => w.Id == source)
+                    || skyhookCustoms
                     || MissionContainerRules.IsContainer(source)
                     || IncursionObjectIds.IsCargo(source)
                     || Eden.Gameplay.Exploration.HackingRules.IsContainer(source)

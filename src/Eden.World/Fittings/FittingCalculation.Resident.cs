@@ -820,6 +820,7 @@ internal sealed partial record FittingCalculation
                 )
             );
         }
+        SovereigntyStabilityStore.AddModifiers(world, catalog, ship, modules, module => moduleAttributes[module.Item.Id], modifiers);
         var requested = modifiers
             .Select(m => m.Attribute)
             .Concat([DogmaAttributeId.ModuleRepairRate, DogmaAttributeId.ModuleRepairCostMultiplier])
