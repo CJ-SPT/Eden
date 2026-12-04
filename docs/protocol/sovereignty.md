@@ -1478,9 +1478,8 @@ policy makes one late callback equivalent to repeated complete cycles. Deactivat
 partial cycle. Capped stocks, cycle cursors, activation deadlines and partial withdrawals survive checkpoints.
 
 Managers can extract positive quantities from secured stock to fitted ship cargo, subject to available capacity,
-cloaking and edge-to-edge range (10 km). Surplus theft, theft vulnerability, Skyhook damage/ownership transfer and access
-lists belong to the next milestone. The current slim advertises the pinned shield-vulnerable state **210** and native
-activation fields; it does not imply that the theft/combat lifecycle is implemented.
+cloaking and edge-to-edge range (10 km). The initial slim advertises the pinned shield-vulnerable state **210** and
+activation fields. The later [Skyhook combat milestone](#skyhook-raids-combat-and-transfer) adds theft, settings and transfer.
 
 Workforce supports inactive, import, export and transit configurations. A destination explicitly accepts at most three
 source systems. Exports traverse alliance-owned stargates through transit-mode hubs and are limited to the source's
@@ -1515,10 +1514,10 @@ service. Exported distribution dogma identifiers are not dungeon identifiers and
 slots select supported regional minor/major profiles; ore mappings are Veldspar, Mordunium, Kylixium, Griemeer, Nocxite,
 Hezorime and Ueganite. The pinned catalog determines resource requirements and ore identities.
 
-[Ansiblex, Pharolux and Tenebrex](capital-logistics.md) consume their corresponding active upgrades. Supercapital
-construction upgrades and the four stability generators' ship bonuses remain downstream work. Skyhook theft,
-access lists, alliance departure/dissolution and ownership transitions
-also remain explicit milestone 6 boundaries. Native UI input, rendering and live relay authentication remain unverified.
+[Ansiblex, Pharolux and Tenebrex](capital-logistics.md) consume their corresponding active upgrades. Later milestones
+connect upgrades to [supercapital construction](industry.md) and [stability generators](#stability-generators),
+and add alliance lifecycle and [Skyhook custody and combat](#skyhook-raids-combat-and-transfer).
+Native UI input, rendering and live relay authentication remain unverified.
 
 ### Native contracts and evidence
 
@@ -1671,3 +1670,114 @@ FullyQualifiedName~SovereigntyHubSelfDestructTests|FullyQualifiedName~Sovereignt
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+## Stability generators
+
+The claimed Sovereignty Hub's online System Effect Generator applies to in-space capsuleer ships throughout the system,
+including visitors. Startup fuel, upkeep, resource availability and mutual exclusion use the existing upgrade allocation.
+Entering or leaving an affected system refreshes the fit, and power changes refresh the fits of ships already there.
+Fitting, combat, navigation and directional scan read the same resident effect. The generator also enters the ship's
+system-effect snapshot and sends start or stop notices when the active effect changes.
+
+| Generator | Upgrade type | Build 3662168 effect |
+| --- | ---: | --- |
+| Gamma | 87815 | Shield capacity and local shield boost amount +5%, capacitor capacity +10%. |
+| Plasma | 87949 | Armor capacity and local armor repair amount +5%, overload bonus magnitudes +10%. |
+| Electric | 87950 | Capacitor recharge time −25%, targeting and directional scanner range +25%. |
+| Exotic | 87951 | Scan resolution +25%, base warp speed +2 AU/s via the native additive operation. |
+
+Build **3662168** `sde/sovereigntyUpgrades` and `sde/types` identify the four upgrades and describe their bonuses.
+`sde/dbuffCollections` rows 2433–2442 identify the native attributes, operators and selectors. Local boosts and repairers
+use the required skills for subcapital and capital modules. Plasma modifies the attributes that supply overload bonuses,
+including electronic warfare, while the normal overload logic controls when those bonuses apply.
+[CCP Sovereignty Hub](https://support.eveonline.com/hc/en-us/articles/14339751569436-Sovereignty-Hub) ·
+[EVE University sovereignty](https://wiki.eveuniversity.org/Sovereignty#System_Effect_Generators)
+
+In the stock archive recorded above, `directionalScanUtil.pyj` (`8c46840690d8`) reads maximum directional scanner
+range (attribute 5796) in `GetMaxRangeM`. `systemWideEffects.pyj` (`9af1b390dd36`) and `systemWideEffectSvc.pyj`
+(`86eb42f6b933`) consume `OnSystemWideEffectStart` and `OnSystemWideEffectStop` as effect, source item and source
+type triples. Eden supplies the hub item and generator type for the source. EVE.js **261130.2** corroborates the
+snapshot and notification flow in `server/src/services/exploration/wormholes/systemWideEffectsSync.js` (SHA-256
+`6428c1400f14bae6adac2c6497ba785a151a07f5c549d4fdb1fc10e2ae5f9310`).
+
+Shield and capacitor readings use the current fit's recharge curve from the last saved charge timestamp. A charge
+interval spanning a generator change uses a single curve, consistent with existing fitted system environments.
+
+**Automated validation.** The isolated test-project build passed with zero warnings or errors (**15.51 s**).
+The exact fit test passed **7/7** (**11 s**) and covers installed upgrades awaiting fuel, warmed owner and visitor fits,
+system entry and exit, and low-power removal. The second filter passed **49/49** (**6 s**) and covers Electric scan
+visibility beyond the baseline limit, system-effect publication and deduplication, checkpoint recovery, upgrade
+destruction, native local repair selectors, and application of the modified overload magnitude. CSharpier and Git
+whitespace checks passed for the stability generator code and tests.
+
+```text
+FullyQualifiedName=Eden.Protocol.Tests.Sovereignty.SovereigntyStabilityTests.PoweredGeneratorRefreshesWarmFitsForAllPilotsAndStopsAtLowPower
+FullyQualifiedName=Eden.Protocol.Tests.Sovereignty.SovereigntyStabilityTests.ElectricExtendsWarmDirectionalScanAndPublishesEffectChangesAcrossCheckpoint|FullyQualifiedName=Eden.Protocol.Tests.Sovereignty.SovereigntyStabilityTests.LocalRepairAndPlasmaOverloadUseNativeSelectorsAndMultiplyBenefit|FullyQualifiedName~Eden.Protocol.Tests.Information.InformationRuleTests|FullyQualifiedName~Eden.Protocol.Tests.Exploration.WormholeEnvironmentTests
+```
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.
+
+## Skyhook raids, combat and transfer
+
+Lava and ice Skyhooks create a separate reagent silo at the catalog's `siloPlacement` locator. The local Skyhook
+snapshot and public gateway reads advertise the two-hour theft window. The Star Map and Agency can discover the window
+two hours before opening. The next window is scheduled around the owner's selected UTC hour, with a three-hour standard
+deviation and a three-to-four-day target cadence. The scheduled window persists across restarts and settings changes.
+
+A silo takes shield damage during its window and can accept one link at or below 10% shields. Link admission uses
+catalog ship list **602**, Omega status, and the 30 km edge-to-edge range. A normal theft takes ten minutes. A pilot
+with secured bay access takes five minutes. The native link disables warping, cloaking, micro jumping, tethering and
+ship changes, and limits speed to 1,000 m/s. Leaving range, losing the active ship or disconnecting before settlement
+breaks the link. The local warning and the one- and two-jump warnings are due at 0, 2 and 5 minutes. Authorized links
+alert the full two-jump area immediately.
+
+A successful link closes the window early and moves the surplus into a public cargo container. The secured stock
+continues its existing harvest cycle. Eden places the cargo on the silo side of the Skyhook, beyond the parent's
+collision radius. The contact retains the completion time for the native raid panel. The resident transaction commits
+the window, cargo and stock together. Replay and checkpoint recovery cannot recreate looted stock.
+
+The parent Skyhook has a single shield-to-armor reinforcement. After a minimum of 36 hours it exits near the configured
+hour. Its armor and hull use the catalog damage caps and a 15-minute repair timer. Attacking the parent or silo applies
+the catalog's 20-second automatic warp disruption. Destroying the parent removes its resource contribution and silo
+and gives the two reagent bays a shared loot roll. The owner can configure the reinforcement hour, secured-bay access
+list and customs policy remotely. Directors transfer the Skyhook to an accepting corporation through the existing
+orbital transfer call. Resource ownership and the orbit change together. Planetary customs imports and exports use the
+same object and tariff policy.
+
+Schema **322** keeps the silo identity, window, shield charge, link and alert cursors, and customs settings on the
+resident Skyhook record. Existing hooks retain their stocks and permissions. They receive a silo and schedule during
+settlement when their planet produces reagents.
+
+Build **3662168** supplies silo type **81933**, link timing and movement effects in `client/spacecomponentsbytype`,
+the eligible hulls in `client/typelist`, and the position through graphic **27169** and locator record **2071**.
+`orbitalSkyhook/const.pyj` supplies the combat states and reinforcement and repair durations.
+`linkWithShip.pyj` (`6fd18478c200`), `skyhookReagentSilo.pyj` (`1669ed08429f`) and the theft info panel
+define the four-field slim tuple and its parent linkage. `orbitalConfiguration.pyj` (`3e7213e985eb`) and
+`menuFunctions.pyj` specify remote settings and normal corporation transfer. The pinned Skyhook request
+(`1ed1198050bb`), observer notice (`422ff9c0e27b`) and inbox formatter (`150d285deec1`) supply the
+discovery and notification shapes. These adapters use Eden's existing Blue conversions and Destiny contact updates.
+[Carbon Destiny](https://github.com/carbonengine/destiny)
+
+EVE.js **261130.2** Skyhook raid rules SHA-256 is
+`1d9ff43070a515d42d918c7068a63fed8b30ba72054cb5d252c073c456b28b44`. Its raid runtime SHA-256 is
+`f690da2e9d13fca1e9cb58fb4bf182a272c5cbc01288db723b1cbd186b226b54` and its orbital reinforcement source
+SHA-256 is `906a8a787a5f45f4435812edf27dd64226389ce58491cf6571930a001a6bd80f`. CCP version 23.01
+supplies the current window duration and upcoming discovery lead.
+[EVE University Orbital Skyhook](https://wiki.eveuniversity.org/Orbital_Skyhook) ·
+[CCP Equinox updates](https://www.eveonline.com/news/view/patch-notes-version-22-01) ·
+[CCP version 23.01](https://www.eveonline.com/news/view/patch-notes-version-23-01)
+
+**Automated validation.** The two end-to-end resident methods in `SovereigntySkyhookRaidTests` passed after a
+zero-warning build. They drive the native raid link and owner transfer calls and verify timing, alert waves, stock
+and loot, checkpoint recovery, ownership and combat. The final focused dependency filter passed **385/385**
+(**11.68 s** build, **110.61 s** test runner). It included the sovereignty and planetary namespaces, structure
+battle and information rules, wormhole environment, analysis beacons, resident tackle, spatial-module protocol,
+and the planetary bot restart flow. CSharpier passed for all changed C# files, and the catalog fixture reproduced
+byte for byte from the pinned export. The repository-wide format check reported existing mining and corporation-goal
+formatting and ignored local XML artifacts.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Follow a raid from the Star Map into the native theft panel and verify its success feedback.

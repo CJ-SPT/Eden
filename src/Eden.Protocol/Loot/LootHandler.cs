@@ -46,7 +46,12 @@ internal sealed class LootHandler(IWrecks wrecks, ICargoJettison jettison, TimeP
         }
         if (
             bind
-            && (!JetcanRules.IsJetcan(id) && !context.Flight.VisibleWrecks.Any(w => w.Id == id) || deployed?.HandlesDeployed(id) == true)
+            && (
+                !JetcanRules.IsJetcan(id)
+                    && !context.Flight.VisibleWrecks.Any(w => w.Id == id)
+                    && context.Flight.LocalObject(id)?.Skyhook is null
+                || deployed?.HandlesDeployed(id) == true
+            )
         )
         {
             return PilotCallResult.Unsupported;

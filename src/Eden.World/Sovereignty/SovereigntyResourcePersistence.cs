@@ -230,13 +230,14 @@ internal static class SovereigntyResourcePersistence
             }
             foreach (var hook in world.Set<SavedSovereigntySkyhook>())
             {
+                SkyhookRaids.Advance(world, catalog, hook, at);
                 Harvest(world, catalog, hook, at);
             }
             Refresh(world, catalog, at);
         }
     }
 
-    private static void Harvest(WorldAction world, CatalogDbContext catalog, SavedSovereigntySkyhook hook, long now)
+    internal static void Harvest(WorldAction world, CatalogDbContext catalog, SavedSovereigntySkyhook hook, long now)
     {
         if (now <= hook.UpdatedAt)
         {

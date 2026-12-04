@@ -61,7 +61,7 @@ public sealed class PlanetaryOfficeCombatTests
 
             using (var scope = new WorldActionScope(database, new(systems: [system], pilots: [f.PilotId])))
             {
-                var target = StructureCombatTargets.Find(scope.World, s_office, at)!;
+                var target = StructureCombatTargets.Find(scope.World, catalog, s_office, at)!;
                 Assert.Equal(PlanetaryRules.CustomsOfficeType, target.TypeId);
                 var hit = StructureCombatTargets.Apply(scope.World, catalog, target, s_excessive, at, attacker);
                 Assert.Equal(0.25, hit.Health.Remaining.Fractions(hit.Health.Defense).Shield);
@@ -96,7 +96,7 @@ public sealed class PlanetaryOfficeCombatTests
             Assert.Equal(0, active.Orbital.Health.Remaining.Shield);
             using (var scope = new WorldActionScope(database, new(systems: [system], pilots: [f.PilotId])))
             {
-                var target = StructureCombatTargets.Find(scope.World, s_office, deadline)!;
+                var target = StructureCombatTargets.Find(scope.World, catalog, s_office, deadline)!;
                 Assert.True(StructureCombatTargets.Available(scope.World, catalog, target, deadline));
                 Assert.True(StructureCombatTargets.Apply(scope.World, catalog, target, s_excessive, deadline, attacker).Destroyed);
                 scope.Commit();
@@ -133,7 +133,7 @@ public sealed class PlanetaryOfficeCombatTests
         Assert.Equal(shot.Health.Defense.Shield - shot.Applied, shot.Health.Remaining.Shield, 6);
         using CatalogDbContext catalog = new(database.CatalogPath);
         using var kill = new WorldActionScope(database, new(systems: [system]));
-        var target = StructureCombatTargets.Find(kill.World, s_office, f.Clock.Now)!;
+        var target = StructureCombatTargets.Find(kill.World, catalog, s_office, f.Clock.Now)!;
         var attacker = new CombatParty(f.Pilot.ShipId, f.Pilot.PilotId, 98001002, null, 601, null, null, 0);
         Assert.True(StructureCombatTargets.Apply(kill.World, catalog, target, s_excessive, f.Clock.Now, attacker).Destroyed);
         Assert.Equal(0, target.Office!.ReinforcedUntil);

@@ -271,7 +271,7 @@ internal sealed partial class PilotMissileStore(
             throw new InvalidDataException("Lock a nearby ship before launching missiles.");
         }
         var npc = targetId is long id ? world.Set<WorldNpc>().Find(id) : null;
-        var structure = targetId is long selectedStructure ? StructureCombatTargets.Find(world, selectedStructure, now) : null;
+        var structure = targetId is long selectedStructure ? StructureCombatTargets.Find(world, catalog, selectedStructure, now) : null;
         var disruptor =
             !automatic && targetId is long mobile ? PilotCapitalTravelStore.MobileDisruptorTarget(world, mobile, systemId, now) : null;
         Pilot? victim = null;

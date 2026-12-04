@@ -130,7 +130,7 @@ internal sealed partial class PilotCapitalTravelStore
         {
             throw new InvalidDataException("Choose a mobile warp disruptor in your current solar system.");
         }
-        RequireReady(world, catalog, pilot, now);
+        RequireReady(world, catalog, pilot, now, allowSkyhookRaidLink: true);
         var ship = pilot.ActiveShip.Position!;
         double radii = (catalog.RequireItem(pilot.ActiveShip.TypeId).Radius ?? 0) + (catalog.RequireItem(row.TypeId).Radius ?? 0);
         if (MobilePosition(row).DistanceTo(new(ship.X, ship.Y, ship.Z)) - radii > range)

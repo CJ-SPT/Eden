@@ -768,7 +768,7 @@ schema 213 and also accepts the earlier structure-branch format.
 | Defense | Launch, recall and mobility abilities for Standup fighters work alongside guided missiles, point defense, ECM, painters, dampeners, weapon disruptors, webs, neutralizers and scripted warp tackle. Other area and superweapon modules and fighter attack commands need dedicated gameplay and protocol coverage. |
 | Dockable services | Tether, repair, manual moon extraction, compression and supported industry are implemented. Player market orders, jump clones, corporation offices and native structure deliveries remain open. |
 | Access and ownership | A corporation-default profile and per-structure access overrides exist. Native editing, per-service ACLs and fees, and ownership transfer remain open. |
-| Specialized structures | Pharolux, Tenebrex, reciprocal Ansiblex links, sovereignty hubs, Skyhook resource production and [Metenox harvesting](metenox.md) have gameplay authority. Skyhook combat, theft and transfer remain open. |
+| Specialized structures | Pharolux, Tenebrex, reciprocal Ansiblex links, sovereignty hubs, [Skyhook resources, combat, raids and transfer](sovereignty.md#skyhook-raids-combat-and-transfer), and [Metenox harvesting](metenox.md) have gameplay authority. |
 | Deployment | Corporation age, collision separation, some restricted systems, cores and hull restrictions are enforced. The full restricted-system list and conquest-index anchoring rules still need pinned coverage. |
 
 The service audit compared Eden's onlining allowlist and directory routes with EVE.js **261108.1** and CCP's published

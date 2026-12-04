@@ -214,7 +214,9 @@ internal static partial class Ballpark
     }
 
     internal static ShipDamageState? StructureDamage(StaticSpaceObject body) =>
-        body.Structure?.DamageFractions is { } health ? new(health.Shield, 0, health.Armor, health.Structure) : null;
+        (body.Structure?.DamageFractions ?? body.SkyhookSilo?.DamageFractions) is { } health
+            ? new(health.Shield, 0, health.Armor, health.Structure)
+            : null;
 
     internal static BallparkAddition AddShip(ShipContact ship, int stamp)
     {

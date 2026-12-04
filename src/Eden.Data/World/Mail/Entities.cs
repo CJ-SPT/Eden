@@ -72,6 +72,11 @@ public sealed class SavedInboxNotification
             OrbitalCombat = Type is InboxNotificationType.OrbitalAttacked or InboxNotificationType.OrbitalReinforced
                 ? JsonSerializer.Deserialize<OrbitalCombatNotificationContent>(Message)
                 : null,
+            Skyhook = InboxRules.IsSkyhook(Type) ? JsonSerializer.Deserialize<SkyhookNotificationContent>(Message) : null,
+            SkyhookRaid =
+                Type == InboxNotificationType.SkyhookLinkStarted
+                    ? JsonSerializer.Deserialize<SkyhookRaidNotificationContent>(Message)
+                    : null,
             ExpertSystemTypeId = Type == InboxNotificationType.ExpertSystemExpired ? JsonSerializer.Deserialize<int>(Message) : null,
             ServerNotice = ReadServerNotice()?.Content,
             MissionOfferExpiration =

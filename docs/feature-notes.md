@@ -410,6 +410,13 @@ The Star Map's sovereignty change filters show recorded claims and losses, inclu
 Alliance dissolution clears sovereignty claims and destroys their hubs at downtime. The cleared territory persists
 through checkpoints and restart. [Alliance dissolution](protocol/sovereignty.md#sovereignty-cleanup-on-alliance-dissolution)
 
+Orbital Skyhook owners manage customs tariffs, secured-bay access and reinforcement times. Raiders can find exposed
+silos in the Star Map and Agency, break their shields and link to release the surplus stock. Skyhooks can transfer
+between corporations and lose their resource contribution when destroyed. Online Stability Generators apply their
+fitting, navigation and scanner bonuses to ships in the claimed system.
+[Skyhook raids, combat and transfer](protocol/sovereignty.md#skyhook-raids-combat-and-transfer) ·
+[Stability generators](protocol/sovereignty.md#stability-generators)
+
 Undocking samples a hull-compatible exit from the current station model and uses the pinned client's launch speed.
 Compound colliders preserve openings in station, structure, gate and fixed scenery hulls. Contact preserves the active
 course and tangential motion. Automated exit coverage includes all 44 NPC station models and Amsen VI - AIR Laboratories.

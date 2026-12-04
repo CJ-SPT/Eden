@@ -1,6 +1,7 @@
 using Eden.Data.World.Characters;
 using Eden.Data.World.Combat;
 using Eden.Data.World.Planetary;
+using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
@@ -14,6 +15,7 @@ using Eden.World.Combat.Npcs;
 using Eden.World.Corporations;
 using Eden.World.Planetary;
 using Eden.World.Runtime.Economy;
+using Eden.World.Sovereignty;
 
 namespace Eden.World.Structures;
 
@@ -23,7 +25,8 @@ internal sealed record StructureCombatTarget(
     int TypeId,
     SpacePosition Position,
     SavedStructure? Structure,
-    SavedPlanetaryOffice? Office
+    SavedPlanetaryOffice? Office,
+    SavedSovereigntySkyhook? Silo = null
 )
 {
     internal bool Destroyed => Structure?.State == StructureState.Destroyed || Office?.Stage == PlanetaryOfficeStage.Destroyed;
@@ -32,9 +35,9 @@ internal sealed record StructureCombatTarget(
 internal static class StructureCombatTargets
 {
     internal static int? System(WorldAction world, long id) =>
-        PlanetaryOfficeCombat.Find(world, id)?.SystemId ?? world.Structure(id)?.SystemId;
+        PlanetaryOfficeCombat.Find(world, id)?.SystemId ?? world.Structure(id)?.SystemId ?? SkyhookRaids.Find(world, id)?.SystemId;
 
-    internal static StructureCombatTarget? Find(WorldAction world, long id, long now)
+    internal static StructureCombatTarget? Find(WorldAction world, CatalogDbContext catalog, long id, long now)
     {
         if (world is not EconomyTransaction)
         {
@@ -45,6 +48,21 @@ internal static class StructureCombatTargets
             int type = PlanetaryOrbitStore.OfficeType(office, now);
             return type == 0 ? null : new(id, office.SystemId, type, new(office.X, office.Y, office.Z), null, office);
         }
+        if (
+            SkyhookRaids.Find(world, id) is { } silo
+            && world.Set<SavedStructure>().Find(silo.Id) is { State: not StructureState.Destroyed } parent
+        )
+        {
+            return new(
+                id,
+                silo.SystemId,
+                Eden.Gameplay.Sovereignty.SkyhookRaidRules.SiloTypeId,
+                SkyhookRaids.SiloPosition(catalog, parent),
+                parent,
+                null,
+                silo
+            );
+        }
         return world.Structure(id) is not null && world.Set<SavedStructure>().Find(id) is { } structure
             ? new(id, structure.SystemId, structure.TypeId, Position(structure), structure, null)
             : null;
@@ -52,6 +70,15 @@ internal static class StructureCombatTargets
 
     internal static void Check(WorldAction world, CatalogDbContext catalog, StructureCombatTarget target, long now, long? attacker = null)
     {
+        if (target.Silo is { } silo)
+        {
+            SkyhookRaids.Advance(world, catalog, silo, now);
+            if (!SkyhookRaids.Available(silo, target.Structure!, now))
+            {
+                throw new InvalidDataException("The reagent silo is outside its theft vulnerability window.");
+            }
+            return;
+        }
         if (target.Office is { } office)
         {
             StructureMissileSettlement.Advance(world, catalog, office.SystemId, now);
@@ -91,7 +118,9 @@ internal static class StructureCombatTargets
         );
 
     internal static bool Available(WorldAction world, CatalogDbContext catalog, StructureCombatTarget target, long now) =>
-        target.Office is { } office ? PlanetaryOfficeCombat.Available(office, now) : Available(world, catalog, target.Structure!, now);
+        target.Silo is { } silo ? SkyhookRaids.Available(silo, target.Structure!, now)
+        : target.Office is { } office ? PlanetaryOfficeCombat.Available(office, now)
+        : Available(world, catalog, target.Structure!, now);
 
     internal static SpacePosition Position(SavedStructure structure) => new(structure.X, structure.Y, structure.Z);
 
@@ -115,9 +144,14 @@ internal static class StructureCombatTargets
     internal static void Aggress(WorldAction world, long pilotId, long structureId, int system, long now, long end)
     {
         Record(world, world.Pilots.Find(pilotId)!.ActiveShipId, structureId, now, end);
+        MarkPvp(world, pilotId, system, now, end, attacking: true);
+    }
+
+    internal static void MarkPvp(WorldAction world, long pilotId, int system, long now, long end, bool attacking = false)
+    {
         var timer = CrimewatchPersistence.State(world, pilotId);
         timer.SystemId = system;
-        timer.Apply(CrimewatchRules.Player(timer.Timers(), end, CrimewatchFlag.None, true, now));
+        timer.Apply(CrimewatchRules.Player(timer.Timers(), end, CrimewatchFlag.None, attacking, now));
     }
 
     internal static bool Hostile(WorldAction world, long source, long target, long now) =>
@@ -139,10 +173,18 @@ internal static class StructureCombatTargets
         DamageVector damage,
         long now,
         CombatParty attacker
-    ) =>
-        target.Office is { } office
+    )
+    {
+        if (target.Silo is { } silo)
+        {
+            var hit = SkyhookRaids.Damage(catalog, silo, target.Structure!, damage, now);
+            RecordSkyhookDamage(world, attacker, target.Id, hit.Applied, now);
+            return hit;
+        }
+        return target.Office is { } office
             ? PlanetaryOfficeCombat.Apply(world, catalog, office, damage, now, attacker)
             : Apply(world, catalog, target.Structure!, damage, now, attacker);
+    }
 
     internal static CombatDamageSettlement Apply(
         WorldAction world,
@@ -154,7 +196,13 @@ internal static class StructureCombatTargets
     )
     {
         var defense = StructureBattlePersistence.Profile(world, catalog, structure).Defense;
+        var originalState = structure.State;
         var hit = StructureBattlePersistence.Apply(world, catalog, structure, damage, now);
+        if (world.Set<SavedSovereigntySkyhook>().Find(structure.Id) is { } skyhook)
+        {
+            RecordSkyhookDamage(world, attacker, structure.Id, hit.Applied, now);
+            SkyhookRaids.OnParentHit(world, catalog, skyhook, structure, originalState, hit, attacker, now);
+        }
         ProjectContributions.RecordStructureDamage(
             world,
             catalog,
@@ -212,4 +260,17 @@ internal static class StructureCombatTargets
 
     internal static void ClearContributions(WorldAction world, long structureId) =>
         world.RemoveRange(world.Filter<SavedCombatDamage>(row => row.VictimId == structureId));
+
+    private static void RecordSkyhookDamage(WorldAction world, CombatParty attacker, long targetId, double applied, long now)
+    {
+        if (
+            applied > 0
+            && attacker.CharacterId is long pilot
+            && world.Ships.Find(attacker.EntityId) is { } source
+            && source.OwnerId == pilot
+        )
+        {
+            Record(world, source.Id, targetId, now, now);
+        }
+    }
 }

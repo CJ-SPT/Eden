@@ -83,11 +83,8 @@ internal static class FlightRequestWire
                 moon,
                 Convert.ToDouble(keywords?.GetValueOrDefault("minRange") ?? 0L)
             ),
-            ("CmdWarpToStuff", [string or byte[], long target])
-                when BlueMarshal.Text(arguments[0]) is "item" or "launch" => new FlightCommand.WarpTo(
-                target,
-                Convert.ToDouble(keywords?.GetValueOrDefault("minRange") ?? 0)
-            ),
+            ("CmdWarpToStuff", [string or byte[], long target]) when BlueMarshal.Text(arguments[0]) is "item" or "launch" =>
+                new FlightCommand.WarpTo(target, Convert.ToDouble(keywords?.GetValueOrDefault("minRange") ?? 0)),
             ("UpdateStateRequest", _) => new FlightCommand.RefreshState(),
             ("CmdGotoDirection", [double x, double y, double z]) => new FlightCommand.Heading(x, y, z),
             ("CmdSteerDirection", [double x, double y, double z]) when keywords is null or { Count: 0 } => new FlightCommand.Heading(

@@ -12,6 +12,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Loot;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Skills;
+using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Thermal;
 using Eden.Infrastructure.Diagnostics;
 using Eden.World.Characters;
@@ -39,6 +40,14 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
     internal bool TryResourceDeadline(out long deadline) => _resourceDeadline.TryRead(0, 0, out deadline);
 
     internal void ScheduleResources(long deadline) => _resourceDeadline.Publish(0, deadline, 0, long.MaxValue);
+
+    private readonly ResidentSnapshot<int, SovereigntyStabilityEffect?> _stability = new(
+        "resident.stability",
+        "WorldSovereigntyUpgrade",
+        "WorldSovereigntyClaim"
+    );
+
+    internal SovereigntyStabilityEffect? Stability(int system, Func<SovereigntyStabilityEffect?> load) => Read(_stability, system, load);
 
     private readonly ResidentSnapshot<(long Pilot, long Ship), IReadOnlyList<FittedModuleCondition>> _moduleConditions = new(
         "resident.moduleConditions",
@@ -376,6 +385,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
                 }
         );
         _resourceDeadline.Observe(changes);
+        _stability.Observe(changes);
         ObservePlayerBountyPools(changes);
         _allianceBillingDeadline.Observe(changes);
         _allianceSocial.Observe(changes, (alliance, change) => alliance == change.Id);
@@ -452,6 +462,7 @@ internal sealed partial class LiveReadModels(LiveWorld owner, WorldDatabase data
         _spatialNavigation.Clear();
         _spatialMembership.Clear();
         _resourceDeadline.Clear();
+        _stability.Clear();
         ClearPlayerBountyPools();
         _allianceBillingDeadline.Clear();
         _allianceSocial.Clear();

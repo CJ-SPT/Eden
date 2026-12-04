@@ -1,7 +1,9 @@
 using System.Numerics;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Maps;
 using Eden.Gameplay.Market;
+using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Structures;
 
 namespace Eden.Gameplay.Sovereignty;
@@ -109,6 +111,29 @@ public sealed record SovereigntySkyhook(
 {
     public PlanetResourceDefinition? Resources { get; init; }
     public SkyhookState State { get; init; } = SkyhookState.ShieldVulnerable;
+    public SovereigntyTheftWindow? TheftWindow { get; init; }
+}
+
+public sealed record SovereigntyTheftWindow(long StartsAt, long EndsAt, bool Vulnerable);
+
+public sealed record SovereigntySkyhookSettings(PlanetaryOfficeSettings Orbital, long? AccessGroupId);
+
+public sealed record SovereigntySkyhookSilo(long SkyhookId, long? LinkedShipId, long? AddedAt, long? LinkEndsAt)
+{
+    public bool Vulnerable { get; init; }
+    public HullDamage? DamageFractions { get; init; }
+    public SkyhookSiloLinkState LinkState =>
+        LinkedShipId.HasValue ? SkyhookSiloLinkState.Running
+        : Vulnerable ? SkyhookSiloLinkState.Idle
+        : SkyhookSiloLinkState.Disabled;
+}
+
+// Build 3662168 spacecomponents.common.components.linkWithShip.
+public enum SkyhookSiloLinkState
+{
+    Idle = 1,
+    Running = 2,
+    Disabled = 4,
 }
 
 // Build 3662168 orbitalSkyhook.const.
@@ -148,6 +173,12 @@ public interface ISovereigntyResources
     IReadOnlyList<long> DestroySkyhooks(long pilotId, IReadOnlyList<long> ids);
     IReadOnlyList<SovereigntySkyhook> Skyhooks(long pilotId, bool corporationOnly = false);
     SovereigntySkyhook Skyhook(long pilotId, long id);
+    bool IsSkyhook(long id);
+    SovereigntySkyhookSettings SkyhookSettings(long pilotId, long id);
+    void ConfigureSkyhook(long pilotId, long id, SovereigntySkyhookSettings settings);
+    IReadOnlyList<SovereigntySkyhook> TheftVulnerableSkyhooks(int? systemId = null);
+    bool IsSkyhookSilo(long pilotId, long id);
+    void LinkSkyhookSilo(long pilotId, long shipId, long siloId, bool quick);
     void SetSkyhookActive(long pilotId, long id, bool active);
     SovereigntySkyhookResult CollectReagents(long pilotId, long id, int quantity = int.MaxValue);
     bool IsSkyhookItem(long pilotId, long itemId);

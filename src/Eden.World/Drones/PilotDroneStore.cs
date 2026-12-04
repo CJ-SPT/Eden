@@ -389,7 +389,7 @@ internal sealed partial class PilotDroneStore(
             }
             var companion =
                 fighter && targetId is long companionId ? FighterTarget(world, catalog, pilot, companionId, systemId, now) : null;
-            var structure = targetId is long structureId ? StructureCombatTargets.Find(world, structureId, now) : null;
+            var structure = targetId is long structureId ? StructureCombatTargets.Find(world, catalog, structureId, now) : null;
             if (companion is not null)
             {
                 if (
@@ -965,7 +965,8 @@ internal sealed partial class PilotDroneStore(
             {
                 npc = null;
             }
-            var structure = drone.Activity == DroneActivity.Fighting ? StructureCombatTargets.Find(world, drone.TargetId, now) : null;
+            var structure =
+                drone.Activity == DroneActivity.Fighting ? StructureCombatTargets.Find(world, catalog, drone.TargetId, now) : null;
             if (structure is not null)
             {
                 try

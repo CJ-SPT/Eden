@@ -191,6 +191,7 @@ internal sealed class PilotTetherStore(WorldDatabase database, TimeProvider cloc
             || flight.Cloaked
             || flight.Disrupted
             || flight.DisallowedModule
+            || Eden.World.Sovereignty.SkyhookRaidNavigation.Restricts(world, shipId, now)
             || PilotCapitalTravelStore.AnalysisLinkActive(world, shipId, now)
             || !structure.HasCore
             || world.Pilots.Find(pilot) is not { } character
@@ -229,7 +230,10 @@ internal sealed class PilotTetherStore(WorldDatabase database, TimeProvider cloc
         disallowed |= attributes.GetValueOrDefault((DogmaAttributeId)DisallowTethering) > 0;
         // Fitting already combines paid incoming tackle and defensive warp-core strength.
         // Repeating tackle remains authoritative until its owner renews or stops the paid effect.
-        bool disrupted = attributes.GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) > 0;
+        bool disrupted =
+            attributes.GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus)
+                + Eden.World.Sovereignty.SkyhookAutomaticTackle.WarpStrength(world, shipId, now)
+            > 0;
         if (
             world.Set<ShipHealthState>().Find(shipId) is { } health
             && health.StructureDamage >= attributes.GetValueOrDefault(DogmaAttributeId.StructureHitPoints)

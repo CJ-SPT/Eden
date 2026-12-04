@@ -113,7 +113,10 @@ internal sealed class MissileHandler(
             && targeting.IsLocked(selected)
             && (
                 context.Flight.FindPilotWeaponTarget(selected) is not null
-                || context.Flight.LocalObject(selected) is { Structure: not null } or { GroupId: InterdictionRules.MobileDisruptorGroup }
+                || context.Flight.LocalObject(selected)
+                    is { Structure: not null }
+                        or { SkyhookSilo: { Vulnerable: true } }
+                        or { GroupId: InterdictionRules.MobileDisruptorGroup }
             )
         )
         {
@@ -191,7 +194,10 @@ internal sealed class MissileHandler(
                 )
             );
             context.Flight.NotifyHealth(impact.Health);
-            if (context.Flight.LocalObject(impact.TargetId)?.Structure is not null && structures is not null)
+            if (
+                structures is not null
+                && context.Flight.LocalObject(impact.TargetId) is { Structure: not null } or { SkyhookSilo: not null }
+            )
             {
                 context.Flight.RefreshStructures(structures.Contacts(context.Pilot.SystemId));
             }

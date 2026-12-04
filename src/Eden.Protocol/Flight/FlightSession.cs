@@ -16,6 +16,7 @@ using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Repair;
 using Eden.Gameplay.Ships;
+using Eden.Gameplay.Sovereignty;
 using Eden.Gameplay.Tournaments;
 using Eden.Protocol.Agents;
 using Eden.Protocol.Combat;
@@ -63,7 +64,8 @@ internal sealed partial class FlightSession(
     IResourceWarsExpeditions? resourceWars = null,
     IHostedTournaments? tournaments = null,
     Eden.Gameplay.Structures.IStarbaseShields? starbaseShields = null,
-    IAnalysisBeacons? analysisBeacons = null
+    IAnalysisBeacons? analysisBeacons = null,
+    ISkyhookRaidNavigation? skyhookRaids = null
 ) : IDisposable
 {
     private readonly IWarzoneShipcasters? _shipcasters = shipcasters;
@@ -178,7 +180,7 @@ internal sealed partial class FlightSession(
             spaceBoarding
         );
     private FlightSceneContext SceneContext =>
-        new(Pilot, InBallpark || Pilot.InStructure, CanTarget, _simulatedStamp, _structureObserver, _shieldHarmonic);
+        new(Pilot, InBallpark || Pilot.InStructure, CanTarget, _simulatedStamp, _structureObserver, _shieldHarmonic, _skyhookRaidLinkUntil);
     private long? _controlledStructureId;
     private StaticSpaceObject? _structureObserver;
 
@@ -305,7 +307,12 @@ internal sealed partial class FlightSession(
     internal CommandBurstCandidate[] CommandBurstCandidates() => space.CommandBurstCandidates(Pilot);
 
     internal void NotifyCommandBursts(IReadOnlyList<CommandBurstBoost> boosts) =>
-        Update(new DestinyCommand.DbuffUpdated(Pilot.ShipId, boosts));
+        Update(
+            new DestinyCommand.DbuffUpdated(
+                Pilot.ShipId,
+                SkyhookShipLinkRules.AppendEffects(boosts, _skyhookRaidLinkUntil, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc())
+            )
+        );
 
     internal void NotifyCommandBurstPulse(CommandBurstModule module, IReadOnlyList<long> recipients, int? charge)
     {
@@ -589,6 +596,7 @@ internal sealed partial class FlightSession(
             }
             SynchronizeGateCloak();
             ExpireUndockProtection();
+            RefreshSkyhookRaidLink();
             RefreshTackle();
             RefreshInterdiction();
             RefreshTether();
@@ -897,6 +905,10 @@ internal sealed partial class FlightSession(
         if (entosis?.SpeedLimit(Pilot.ShipId, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()) is double limit)
         {
             properties = properties with { MaxSpeed = (float)Math.Min(properties.MaxSpeed, limit) };
+        }
+        if (SkyhookRaidLinkActive)
+        {
+            properties = properties with { MaxSpeed = Math.Min(properties.MaxSpeed, SkyhookShipLinkRules.MaximumSpeed) };
         }
         if (Pilot.Flight == properties)
         {
@@ -1286,6 +1298,10 @@ internal sealed partial class FlightSession(
 
     private void StartSpaceTransfer(TranslocationTransit transit)
     {
+        if (SkyhookRaidLinkActive)
+        {
+            throw new InvalidDataException(SkyhookShipLinkRules.TravelBlock);
+        }
         if (EntosisActive)
         {
             throw new InvalidDataException("Wait for the paid Entosis cycle to finish before translocating.");
@@ -1504,6 +1520,10 @@ internal sealed partial class FlightSession(
             return new PilotCallResult.Failure("Wait for the paid Entosis cycle to finish before jumping.");
         }
         Checkpoint();
+        if (SkyhookRaidLinkActive)
+        {
+            return new PilotCallResult.Failure(SkyhookShipLinkRules.TravelBlock);
+        }
         var departure = _travel.PrepareGate(
             new(Pilot, InBallpark, InWarp, _navigation.WarpDestination is not null),
             request,
@@ -1559,6 +1579,10 @@ internal sealed partial class FlightSession(
             throw new InvalidDataException("Wait for the paid Entosis cycle to finish before jumping.");
         }
         Checkpoint();
+        if (SkyhookRaidLinkActive)
+        {
+            throw new InvalidDataException(SkyhookShipLinkRules.TravelBlock);
+        }
         if (!CanUseSelfModules || InWarp || PreparingWarp || MicroJumpSpooling)
         {
             throw new InvalidDataException("Wait until your ship is ready to enter the wormhole.");
@@ -1695,6 +1719,10 @@ internal sealed partial class FlightSession(
     )
     {
         formation = null;
+        if (SkyhookRaidLinkActive)
+        {
+            return new PilotCallResult.Failure(SkyhookShipLinkRules.TravelBlock);
+        }
         if (AbyssalRules.IsSystem(Pilot.SystemId))
         {
             return new PilotCallResult.Failure("Warp is unavailable inside Abyssal Deadspace. Use the conduit.");
@@ -1987,6 +2015,10 @@ internal sealed partial class FlightSession(
             return PilotCallResult.Unsupported;
         }
         Checkpoint();
+        if (command is FlightCommand.Dock or FlightCommand.ActivateAccelerationGate && SkyhookRaidLinkActive)
+        {
+            return new PilotCallResult.Failure(SkyhookShipLinkRules.TravelBlock);
+        }
         if (_navigation.WarpDestination is not null && command is FlightCommand.Stop)
         {
             _navigation.CancelAlignment();

@@ -15,7 +15,8 @@ internal sealed partial class FlightSession
         && !MicroJumpSpooling
         && !SubcapitalFieldSpooling
         && !CapitalModuleActive
-        && !EntosisActive;
+        && !EntosisActive
+        && !SkyhookRaidLinkActive;
 
     internal void ApplySpaceBoarding(SpaceBoardingResult result, IReadOnlyList<InventoryItem> replacementItems)
     {

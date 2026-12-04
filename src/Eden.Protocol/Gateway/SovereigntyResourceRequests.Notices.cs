@@ -2,6 +2,7 @@ using Eden.Gameplay.Sovereignty;
 using Google.Protobuf;
 using Google.Protobuf.WellKnownTypes;
 using Hub = Eden.Protocol.Gateway.Sovereignty.HubApi;
+using Skyhook = Eden.Protocol.Gateway.Sovereignty.SkyhookApi;
 using UpgradeApi = Eden.Protocol.Gateway.Sovereignty.UpgradeApi;
 
 namespace Eden.Protocol.Gateway;
@@ -78,6 +79,30 @@ internal static partial class SovereigntyResourceRequests
     internal static IReadOnlyList<Notice> Notices(SovereigntySkyhook before, SovereigntySkyhook current)
     {
         List<IMessage> messages = [];
+        var previousWindow = before.TheftWindow;
+        var window = current.TheftWindow;
+        bool rescheduled = previousWindow?.StartsAt != window?.StartsAt || previousWindow?.EndsAt != window?.EndsAt;
+        if (previousWindow?.Vulnerable == true && (rescheduled || window?.Vulnerable != true))
+        {
+            messages.Add(new Skyhook.TheftVulnerabilityWindowEndedNotice { Skyhook = Identifier(current.Id) });
+        }
+        if (rescheduled && window is not null)
+        {
+            messages.Add(
+                new Skyhook.TheftVulnerabilityWindowScheduledNotice
+                {
+                    Skyhook = Identifier(current.Id),
+                    StartTime = Time(window.StartsAt),
+                    EndTime = Time(window.EndsAt),
+                }
+            );
+        }
+        if (window?.Vulnerable == true && (rescheduled || previousWindow?.Vulnerable != true))
+        {
+            messages.Add(
+                new Skyhook.TheftVulnerabilityWindowStartedNotice { Skyhook = Identifier(current.Id), EndTime = Time(window.EndsAt) }
+            );
+        }
         if (before.Active != current.Active)
         {
             messages.Add(

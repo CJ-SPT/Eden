@@ -11,9 +11,11 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Propulsion;
 using Eden.Data.World.Repair;
 using Eden.Data.World.Skills;
+using Eden.Data.World.Sovereignty;
 using Eden.Data.World.Thermal;
 using Eden.Gameplay.Inventory;
 using Eden.World.Runtime.Combat;
+using Eden.World.Sovereignty;
 
 namespace Eden.World.Runtime.Economy;
 
@@ -42,6 +44,7 @@ internal sealed partial class EconomyTransaction
         typeof(WorldPlayerEwar),
         typeof(SavedWebification),
         typeof(SavedConfigurationState),
+        typeof(SavedSovereigntyUpgrade),
     }.ToFrozenSet();
 
     private bool DifferentWormholeEnvironment(
@@ -94,9 +97,25 @@ internal sealed partial class EconomyTransaction
                 Eden.World.Exploration.AbyssalEnvironmentStore.At(this, previous)
                     != Eden.World.Exploration.AbyssalEnvironmentStore.At(this, current)
                 || DifferentWormholeEnvironment(previous, current)
+                || previous?.SystemId != current?.SystemId
+                    && SovereigntyStabilityStore.At(this, previous?.SystemId)?.Generator
+                        != SovereigntyStabilityStore.At(this, current?.SystemId)?.Generator
             )
             {
                 Ship((current ?? previous)!.ShipId);
+            }
+        }
+        else if (changedRow is SavedSovereigntyUpgrade upgrade)
+        {
+            if (
+                SovereigntyStabilityStore.Online(before as SavedSovereigntyUpgrade)
+                != SovereigntyStabilityStore.Online(after as SavedSovereigntyUpgrade)
+            )
+            {
+                foreach (var position in Filter<FlightPosition>(position => position.SystemId == upgrade.SystemId))
+                {
+                    Ship(position.ShipId);
+                }
             }
         }
         else if (before is Eden.Data.World.Exploration.SavedAbyssalRun || after is Eden.Data.World.Exploration.SavedAbyssalRun)

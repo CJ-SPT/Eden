@@ -239,9 +239,17 @@ internal sealed record StaticSlimItem(StaticSpaceObject Body) : SlimItem
         if (Body.Skyhook is { } skyhook)
         {
             fields["planetID"] = skyhook.PlanetId;
+            // Build 3662168 PlanetaryImportExportUI reads the same orbital level property as a customs office.
+            fields["level"] = null;
             fields["allianceID"] = skyhook.AllianceId == 0 ? null : skyhook.AllianceId;
             // Pinned orbitalSkyhook.OnSlimItemUpdated reads an orbital state, not the Upwell enum.
             fields["component_activate"] = new object?[] { skyhook.Active, skyhook.Active ? null : skyhook.OnlineAt };
+        }
+        if (Body.SkyhookSilo is { } silo)
+        {
+            fields["parentID"] = silo.SkyhookId;
+            fields["component_skyhookReagentSilo_skyhookID"] = silo.SkyhookId;
+            fields["component_linkWithShip"] = new object?[] { silo.AddedAt, (int)silo.LinkState, silo.LinkEndsAt, silo.LinkedShipId };
         }
         if (Body.TypeId == Eden.Gameplay.Sovereignty.SovereigntyResourceRules.SkyhookTypeId && Body.Structure is { } orbital)
         {

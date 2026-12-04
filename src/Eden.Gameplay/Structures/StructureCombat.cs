@@ -28,6 +28,7 @@ public sealed record StructureBattleContext(
 {
     public bool HasCore { get; init; } = true;
     public bool WarHeadquarters { get; init; }
+    public bool OrbitalSkyhook { get; init; }
 }
 
 public sealed record StructureHit(StructureBattle Battle, double Applied);
@@ -44,6 +45,10 @@ public static class StructureCombatRules
     public const long LargeLowNullHullDelay = 60 * TimeSpan.TicksPerHour;
     public const long LargeHighHullDelay = 108 * TimeSpan.TicksPerHour;
     public const long FlexHullDelay = TimeSpan.TicksPerHour;
+
+    // Build 3662168 orbitalSkyhook.const, one shield reinforcement and a 15-minute repair timer.
+    public const long SkyhookArmorDelay = 36 * TimeSpan.TicksPerHour;
+    public const long SkyhookExitJitter = TimeSpan.TicksPerHour;
     public const long WarHeadquartersDelay = TimeSpan.TicksPerDay;
     public const long MediumExitJitter = 90 * TimeSpan.TicksPerMinute;
     public const long LargeExitJitter = 3 * TimeSpan.TicksPerHour;
@@ -121,7 +126,7 @@ public static class StructureCombatRules
                     State = state,
                     StartedAt = end,
                     EndsAt = null,
-                    RepairAt = context.Combat.AutoRepair ? checked(end + RepairDuration(state)) : null,
+                    RepairAt = context.Combat.AutoRepair ? checked(end + RepairDuration(context, state)) : null,
                 };
             }
         }
@@ -209,7 +214,7 @@ public static class StructureCombatRules
                 battle = battle with
                 {
                     StartedAt = battle.RepairAt is null ? now : battle.StartedAt,
-                    RepairAt = battle.RepairAt ?? checked(now + RepairDuration(battle.State)),
+                    RepairAt = battle.RepairAt ?? checked(now + RepairDuration(context, battle.State)),
                 };
                 if (Layer(battle.WindowDamage, layer) >= Layer(context.Combat.PauseThresholds, layer))
                 {
@@ -250,14 +255,16 @@ public static class StructureCombatRules
         if (layer == 0)
         {
             state =
-                context.Abandoned || context.Structure.Size == StructureSize.Flex ? StructureState.ArmorVulnerable
+                context.OrbitalSkyhook ? StructureState.ArmorReinforced
+                : context.Abandoned || context.Structure.Size == StructureSize.Flex ? StructureState.ArmorVulnerable
                 : context.FullPower || context.Structure.Size == StructureSize.Medium ? StructureState.ArmorReinforced
                 : StructureState.ArmorVulnerable;
         }
         else
         {
             state =
-                context.Abandoned
+                context.OrbitalSkyhook
+                || context.Abandoned
                 || context.Structure.Size == StructureSize.Medium
                 || context.Structure.Size == StructureSize.Flex && !context.FullPower
                     ? StructureState.HullVulnerable
@@ -269,7 +276,7 @@ public static class StructureCombatRules
             State = state,
             StartedAt = now,
             EndsAt = reinforced ? ReinforcementExit(context, state, now) : null,
-            RepairAt = !reinforced && context.Combat.AutoRepair ? checked(now + RepairDuration(state)) : null,
+            RepairAt = !reinforced && context.Combat.AutoRepair ? checked(now + RepairDuration(context, state)) : null,
             PausedUntil = 0,
         };
     }
@@ -281,7 +288,8 @@ public static class StructureCombatRules
             throw new ArgumentOutOfRangeException(nameof(context));
         }
         long delay =
-            context.WarHeadquarters ? WarHeadquartersDelay
+            context.OrbitalSkyhook ? SkyhookArmorDelay
+            : context.WarHeadquarters ? WarHeadquartersDelay
             : state == StructureState.ArmorReinforced
                 ? context.Structure.Size != StructureSize.Medium ? LargeArmorDelay
                     : context.Wormhole ? MediumWormholeDelay
@@ -291,18 +299,25 @@ public static class StructureCombatRules
             : context.Wormhole ? LargeWormholeHullDelay
             : context.Security >= StructureRules.HighSecurityBoundary ? LargeHighHullDelay
             : LargeLowNullHullDelay;
-        long jitterLimit = context.Structure.Size switch
-        {
-            StructureSize.Medium => MediumExitJitter,
-            StructureSize.Flex => FlexExitJitter,
-            _ => LargeExitJitter,
-        };
+        long jitterLimit = context.OrbitalSkyhook
+            ? SkyhookExitJitter
+            : context.Structure.Size switch
+            {
+                StructureSize.Medium => MediumExitJitter,
+                StructureSize.Flex => FlexExitJitter,
+                _ => LargeExitJitter,
+            };
         if (Math.Abs((decimal)context.ReinforcementJitter) > jitterLimit)
         {
             throw new ArgumentOutOfRangeException(nameof(context));
         }
         long earliest = checked(now + delay);
         DateTime candidate = DateTime.FromFileTimeUtc(earliest).Date.AddHours(context.ReinforceHour);
+        if (context.OrbitalSkyhook)
+        {
+            long exit = checked(candidate.ToFileTimeUtc() + context.ReinforcementJitter);
+            return exit < earliest ? checked(exit + TimeSpan.TicksPerDay) : exit;
+        }
         if (candidate.ToFileTimeUtc() < earliest)
         {
             candidate = candidate.AddDays(1);
@@ -310,8 +325,8 @@ public static class StructureCombatRules
         return checked(candidate.ToFileTimeUtc() + context.ReinforcementJitter);
     }
 
-    private static long RepairDuration(StructureState state) =>
-        state == StructureState.HullVulnerable ? HullRepairDuration : StructureRules.RepairDuration;
+    private static long RepairDuration(StructureBattleContext context, StructureState state) =>
+        state == StructureState.HullVulnerable && !context.OrbitalSkyhook ? HullRepairDuration : StructureRules.RepairDuration;
 
     private static double Layer(HullDamage damage, int layer) =>
         layer switch

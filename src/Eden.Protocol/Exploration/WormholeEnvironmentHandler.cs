@@ -1,5 +1,6 @@
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Exploration;
+using Eden.Gameplay.Sovereignty;
 using Eden.Infrastructure.Registration;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
@@ -7,13 +8,16 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Exploration;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class WormholeEnvironmentHandler(IWormholeEnvironments environments)
+internal sealed class WormholeEnvironmentHandler(IWormholeEnvironments environments, ISovereigntyStability? stability = null)
 {
     private IReadOnlyList<WormholeSystemEffect> _current = [];
+    private SovereigntyStabilityEffect? _fittedStability;
+    private SovereigntyStabilityEffect? _presentedStability;
+    private IReadOnlyList<WormholeSystemEffect> _stabilityEffects = [];
 
     internal IReadOnlyList<WormholeSystemEffect> Read(DockedPilot pilot)
     {
-        var effects = pilot.Position is null ? Array.Empty<WormholeSystemEffect>() : environments.Effects(pilot.SystemId);
+        var effects = Effects(pilot, Stability(pilot));
         // The pinned client replaces its effect dictionary only for a nonempty GetAllInfo payload.
         if (effects.Count > 0)
         {
@@ -22,13 +26,16 @@ internal sealed class WormholeEnvironmentHandler(IWormholeEnvironments environme
         return effects;
     }
 
-    internal void Advance(PilotCallContext context)
+    internal bool Advance(PilotCallContext context)
     {
         var pilot = context.Pilot;
-        var effects = pilot.Position is null ? Array.Empty<WormholeSystemEffect>() : environments.Effects(pilot.SystemId);
+        var current = Stability(pilot);
+        bool fitChanged = pilot.Position is not null && _fittedStability != current;
+        _fittedStability = current;
+        var effects = Effects(pilot, current);
         if (ReferenceEquals(_current, effects))
         {
-            return;
+            return fitChanged;
         }
         foreach (var stopped in _current.Except(effects))
         {
@@ -39,6 +46,30 @@ internal sealed class WormholeEnvironmentHandler(IWormholeEnvironments environme
             context.Notifications.Add(new WormholeEffectStarted(started));
         }
         _current = effects;
+        return fitChanged;
+    }
+
+    private SovereigntyStabilityEffect? Stability(DockedPilot pilot) => pilot.Position is null ? null : stability?.Read(pilot.SystemId);
+
+    private IReadOnlyList<WormholeSystemEffect> Effects(DockedPilot pilot, SovereigntyStabilityEffect? current)
+    {
+        if (pilot.Position is null)
+        {
+            return [];
+        }
+        if (current is null)
+        {
+            return environments.Effects(pilot.SystemId);
+        }
+        if (_presentedStability != current)
+        {
+            _presentedStability = current;
+            _stabilityEffects = SovereigntyStabilityRules
+                .Effects(current.Generator)
+                .Select(effect => new WormholeSystemEffect((int)effect, current.HubId, (int)current.Generator))
+                .ToArray();
+        }
+        return _stabilityEffects;
     }
 }
 
