@@ -392,7 +392,7 @@ skillbook, faction and supercapital exclusions are described in the [industrial 
 
 Regional quotes are prepared lazily for the current station, its regional hub and previously prepared stations in that
 region. Direct trades and NPC purchases from competitively priced personal sell listings consume the same finite demand.
-Quotes use the embedded real-market snapshot, independent of adjusted prices used for service fees. Station roles use
+Quotes use the shipped real-market snapshot, independent of adjusted prices used for service fees. Station roles use
 catalog market/manufacturing facilities, gate connectivity and station counts. The superseded time-unlock/material-price
 policy remains in the [historical protocol record](protocol/industry.md#progressive-regional-markets--november-8-2026).
 

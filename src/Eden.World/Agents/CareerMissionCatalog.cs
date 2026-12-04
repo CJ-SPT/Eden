@@ -11,7 +11,7 @@ internal static class CareerMissionCatalog
 {
     private static readonly Lazy<ImmutableDictionary<int, MissionDefinition>> s_definitions = new(() =>
     {
-        using var stream = typeof(CareerMissionCatalog).Assembly.GetManifestResourceStream("Eden.World.CareerMissions.json")!;
+        using var stream = ContentFiles.OpenRead("Agents/career-missions-3662168.json");
         var content = JsonSerializer.Deserialize<MissionContent>(stream, JsonSerializerOptions.Web);
         if (content?.Build != CatalogSources.PinnedBuild || content.Missions.Any(m => !m.Career || m.Chain is null))
         {

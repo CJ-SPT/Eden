@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
@@ -73,7 +72,7 @@ public sealed class NpcAssortmentTests
             .Select(order => order.TypeId)
             .Order()
             .ToArray();
-        using var stream = Assembly.GetExecutingAssembly().GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.NpcSupplyCatalog.json")!;
+        using var stream = JsonFixture.Open("NpcSupplyCatalog.json");
         using var audit = JsonDocument.Parse(stream);
         var expected = audit.RootElement.GetProperty("expectedSellTypes").EnumerateArray().Select(value => value.GetInt32()).ToArray();
         Assert.Equal(2394, audit.RootElement.GetProperty("npcSellTypes").GetArrayLength());

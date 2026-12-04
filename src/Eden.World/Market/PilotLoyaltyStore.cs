@@ -73,9 +73,7 @@ internal sealed partial class PilotLoyaltyStore(WorldDatabase database, TimeProv
 
     private static LoyaltyOfferSnapshot Load()
     {
-        using var stream =
-            typeof(PilotLoyaltyStore).Assembly.GetManifestResourceStream("Eden.World.LoyaltyOffers.json")
-            ?? throw new InvalidDataException("Missing loyalty store offers.");
+        using var stream = ContentFiles.OpenRead("Market/loyalty-offers.json");
         return JsonSerializer.Deserialize<LoyaltyOfferSnapshot>(stream, JsonSerializerOptions.Web)
             ?? throw new InvalidDataException("Invalid loyalty store offers.");
     }

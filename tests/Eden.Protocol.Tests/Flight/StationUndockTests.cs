@@ -23,9 +23,7 @@ public sealed class StationUndockTests
 
     private static CatalogFixture ReadCatalog()
     {
-        using var stream = typeof(StationUndockTests).Assembly.GetManifestResourceStream(
-            "Eden.Protocol.Tests.Fixtures.StationUndockCatalog.json"
-        )!;
+        using var stream = JsonFixture.Open("StationUndockCatalog.json");
         return JsonSerializer.Deserialize<CatalogFixture>(stream, JsonSerializerOptions.Web)!;
     }
 

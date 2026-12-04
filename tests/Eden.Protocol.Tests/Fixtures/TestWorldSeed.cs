@@ -11,7 +11,13 @@ internal sealed record TestWorldSeed(byte[] Catalog, byte[] World)
     private static readonly Lazy<TestWorldSeed> Default = new(() =>
     {
         string directory = AppContext.BaseDirectory;
-        string[] inputs = [.. Directory.GetFiles(directory, "Eden*.dll"), Path.Combine(directory, "Eden.Protocol.Tests.deps.json")];
+        string[] inputs =
+        [
+            .. Directory.GetFiles(directory, "Eden*.dll"),
+            Path.Combine(directory, "Eden.Protocol.Tests.deps.json"),
+            .. Directory.GetFiles(Path.Combine(directory, "content"), "*.json*", SearchOption.AllDirectories),
+            .. Directory.GetFiles(Path.Combine(directory, "Fixtures"), "*.json"),
+        ];
         return Load(Path.Combine(TestDirectory.Root, "seeds"), Fingerprint(inputs));
     });
 
@@ -21,7 +27,8 @@ internal sealed record TestWorldSeed(byte[] Catalog, byte[] World)
         foreach (string path in paths.Order(StringComparer.Ordinal))
         {
             hash.AppendData(Encoding.UTF8.GetBytes(Path.GetFileName(path)));
-            hash.AppendData(SHA256.HashData(File.ReadAllBytes(path)));
+            using var stream = File.OpenRead(path);
+            hash.AppendData(SHA256.HashData(stream));
         }
         return Convert.ToHexString(hash.GetHashAndReset());
     }

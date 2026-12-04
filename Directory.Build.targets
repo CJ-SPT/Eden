@@ -1,4 +1,16 @@
 <Project>
+  <Target Name="CheckEdenEmbeddedResources" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_EdenEmbeddedJson
+        Include="@(EmbeddedResource)"
+        Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('%(EmbeddedResource.Identity)', '(?i)\.json(\.gz)?$'))"
+      />
+    </ItemGroup>
+    <Error
+      Condition="'@(_EdenEmbeddedJson)' != ''"
+      Text="$(MSBuildProjectName) cannot embed JSON resources. Copy @(_EdenEmbeddedJson) to the output as files."
+    />
+  </Target>
   <Target
     Name="CheckEdenProjectDependencies"
     BeforeTargets="ResolveReferences"

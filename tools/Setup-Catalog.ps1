@@ -34,7 +34,7 @@ try {
         & "$PSScriptRoot/Export-StaticCollisionGeometry.ps1" -DevelopmentRoot $client -Catalog $geometryCatalog `
             -Resources $GeometryResources -Converter $GeometryConverter -Workers $GeometryWorkers
         & dotnet build src/Eden.Server --no-restore
-        if ($LASTEXITCODE -ne 0) { throw 'Failed to embed the exported geometry in the server build.' }
+        if ($LASTEXITCODE -ne 0) { throw 'Failed to copy the exported geometry into the server build output.' }
     }
 }
 finally {

@@ -26,7 +26,7 @@ public sealed partial class DataCenterMissionTests
 
     private static MissionContent Content()
     {
-        using var stream = typeof(MissionCatalog).Assembly.GetManifestResourceStream("Eden.World.Missions.json")!;
+        using var stream = File.OpenRead(Path.Combine(AppContext.BaseDirectory, "content", "Agents", "missions-3662168.json"));
         return JsonSerializer.Deserialize<MissionContent>(stream, JsonSerializerOptions.Web)!;
     }
 

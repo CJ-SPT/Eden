@@ -39,7 +39,7 @@ internal static class HackingCatalog
 
     private static IReadOnlyList<ExplorationDefinition> Load()
     {
-        using var source = typeof(ExplorationDefinitions).Assembly.GetManifestResourceStream("Eden.Data.PirateExploration.json")!;
+        using var source = ContentFiles.OpenRead("Catalog/Exploration/pirate-exploration-3662168.json");
         var data = JsonSerializer.Deserialize<ExplorationDefinitions>(source, JsonSerializerOptions.Web)!;
         if (
             data.Build != BuildContentPolicy.PinnedBuild

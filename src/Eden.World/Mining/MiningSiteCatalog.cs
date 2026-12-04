@@ -94,7 +94,7 @@ internal static class MiningSiteCatalog
 
     private static IReadOnlyList<MiningSiteDefinition> Load()
     {
-        using var stream = typeof(MiningSiteCatalog).Assembly.GetManifestResourceStream("Eden.World.MiningSites.json")!;
+        using var stream = ContentFiles.OpenRead("Mining/mining-sites-3662168.json");
         var file =
             JsonSerializer.Deserialize<MiningSiteDefinitions>(stream, JsonSerializerOptions.Web)
             ?? throw new InvalidDataException("Missing mining sites.");

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Eden.Data.Catalog.Exploration;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Exploration;
+using Eden.World.Catalog;
 
 namespace Eden.World.Exploration;
 
@@ -24,7 +25,7 @@ internal static class SleeperLootCatalog
 
     private static FrozenDictionary<int, IReadOnlyList<NpcLootDrop>> Load()
     {
-        using var stream = typeof(SleeperLootDefinitions).Assembly.GetManifestResourceStream("Eden.Data.SleeperLoot.json")!;
+        using var stream = ContentFiles.OpenRead("Catalog/Exploration/sleeper-loot.json");
         var file = JsonSerializer.Deserialize<SleeperLootDefinitions>(stream, JsonSerializerOptions.Web)!;
         return file.Npcs.ToFrozenDictionary(n => n.TypeId, n => n.Drops);
     }

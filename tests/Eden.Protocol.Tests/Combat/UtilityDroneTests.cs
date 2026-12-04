@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Eden.Data.World.Drones;
 using Eden.Data.World.Mining;
@@ -88,9 +87,7 @@ public sealed class UtilityDroneTests
 
     public static IEnumerable<object[]> StaticTypes()
     {
-        using var stream = Assembly
-            .GetExecutingAssembly()
-            .GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.UtilityDroneCatalog.json")!;
+        using var stream = JsonFixture.Open("UtilityDroneCatalog.json");
         using var document = JsonDocument.Parse(stream);
         var records = document
             .RootElement.GetProperty("records")

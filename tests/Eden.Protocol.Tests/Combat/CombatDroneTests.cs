@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 using Eden.Data.Catalog;
 using Eden.Data.World.Combat;
@@ -44,9 +43,7 @@ public sealed class CombatDroneTests
 
     public static IEnumerable<object[]> TypeCases()
     {
-        using var stream = Assembly
-            .GetExecutingAssembly()
-            .GetManifestResourceStream("Eden.Protocol.Tests.Fixtures.CombatDroneCatalog.json")!;
+        using var stream = JsonFixture.Open("CombatDroneCatalog.json");
         using var document = JsonDocument.Parse(stream);
         foreach (var type in document.RootElement.GetProperty("types").EnumerateArray())
         {

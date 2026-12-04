@@ -50,9 +50,7 @@ internal sealed class MissionFactionStandingCatalog : INpcStandingRelationships
     private static ImmutableArray<NpcStandingRelationship> ReadRelationships()
     {
         // Factual Tranquility standingMgr.GetNPCNPCStandings cache rows recorded in the EVE.js reference.
-        using var stream =
-            typeof(NpcFactionStanding).Assembly.GetManifestResourceStream("Eden.Data.NpcFactionStandings.json")
-            ?? throw new InvalidDataException("The NPC faction standings snapshot is missing.");
+        using var stream = ContentFiles.OpenRead("Catalog/Agents/npc-faction-standings-tq-20260822.json");
         var rows = JsonSerializer.Deserialize<ImmutableArray<NpcFactionStanding>>(stream, JsonSerializerOptions.Web);
         return rows.Select(row => new NpcStandingRelationship(row.FromId, row.ToId, row.Standing)).ToImmutableArray();
     }
