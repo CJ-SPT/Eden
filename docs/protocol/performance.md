@@ -52,11 +52,13 @@ The November 27 frozen Standard-market replay maintained 6,000 scheduled capsule
 4.92 GiB of process working set. Its last full collection reported 2.89 GiB of surviving managed memory. The run
 already used file-backed checkpoint capture. The 800 MiB saved world was also copied into live SQLite native memory.
 
-`EDEN_LIVE_SQLITE_FILE=1` puts that live SQLite image in a private scratch file beside the saved world. The shared
-SQLite page cache targets 32 MiB with memory mapping disabled. Resident gameplay continues through the same owners,
-and compatibility SQL uses the same transactions and rollback journal. Eden skips scratch-file syncs because the
-durable checkpoint provides restart recovery. Shutdown closes and removes the scratch image. Startup reclaims abandoned
-images under the existing world ownership lease before rebuilding from the last checkpoint.
+`"DiskBackedWorld": true` in `server.json` puts the live SQLite image and checkpoint captures in private scratch files
+beside the saved world. If the setting is omitted, `EDEN_LIVE_SQLITE_FILE=1` and `EDEN_CHECKPOINT_CAPTURE_FILE=1`
+continue to enable their respective modes. The shared SQLite page cache targets 32 MiB with memory mapping disabled.
+Resident gameplay continues through the same owners, and compatibility SQL uses the same transactions and rollback
+journal. Eden skips scratch-file syncs because the durable checkpoint provides restart recovery. Shutdown closes and
+removes the scratch image. Startup reclaims abandoned images under the existing world ownership lease before rebuilding
+from the last checkpoint.
 [SQLite cache and journal pragmas](https://www.sqlite.org/pragma.html#cache_size) ·
 [SQLite Online Backup API](https://www.sqlite.org/c3ref/backup_finish.html)
 
@@ -92,6 +94,12 @@ ignored package XML. Changed C# files passed CSharpier and the 140-character che
 ```text
 FullyQualifiedName~IncrementalCheckpointTests|FullyQualifiedName~LiveWorldTests|FullyQualifiedName~DetachedCheckpointTests|FullyQualifiedName~OwnershipTimingTests
 ```
+
+The server configuration follow-up passed all three cases of `ServerConfigSelectsLiveSqliteAndCheckpointBacking`
+in 7.35 s with both legacy environment switches enabled. It loads `server.json` and checks the live SQLite connection
+and checkpoint capture with explicit `true`, explicit `false`, and an omitted setting. The combined
+`ServerServicesTests`, `ServerDataPathsTests` and `IncrementalCheckpointTests` selection passed 20 cases in 8.29 s.
+The solution built with zero warnings or errors, and both Python policy suites passed all 18 checks.
 
 ### Live acceptance
 

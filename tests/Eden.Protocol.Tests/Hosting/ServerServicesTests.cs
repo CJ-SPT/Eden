@@ -12,13 +12,38 @@ using Eden.Server;
 using Eden.Server.Launcher;
 using Eden.World.Catalog;
 using Eden.World.Combat;
+using Eden.World.Runtime;
 using Eden.World.Storage;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Hosting;
 
 public sealed class ServerServicesTests
 {
+    [Theory]
+    [InlineData("""{"DiskBackedWorld": true}""", true)]
+    [InlineData("""{"DiskBackedWorld": false}""", false)]
+    [InlineData("{}", null)]
+    public void ServerConfigSelectsLiveSqliteAndCheckpointBacking(string json, bool? diskBackedWorld)
+    {
+        using TestWorld world = new();
+        string path = Path.Combine(Path.GetDirectoryName(world.Path)!, "server.json");
+        File.WriteAllText(path, json);
+        var options = LauncherOptions.Load(path);
+        Assert.Equal(diskBackedWorld, options.DiskBackedWorld);
+
+        using var services = ServerServices.Build(new(world.Path), new TestClock(), options, liveWorld: true);
+        var live = services.GetRequiredService<LiveWorld>();
+        var backing = new SqliteConnectionStringBuilder(live.ConnectionString);
+        bool diskSqlite = diskBackedWorld ?? Environment.GetEnvironmentVariable("EDEN_LIVE_SQLITE_FILE") == "1";
+        Assert.Equal(diskSqlite ? SqliteOpenMode.ReadWrite : SqliteOpenMode.Memory, backing.Mode);
+        live.ObjectsChanged();
+        using var snapshot = Assert.IsType<WorldSnapshot>(live.CaptureSnapshot());
+        bool diskCheckpoint = diskBackedWorld ?? Environment.GetEnvironmentVariable("EDEN_CHECKPOINT_CAPTURE_FILE") == "1";
+        Assert.Equal(diskCheckpoint, snapshot.CaptureFile is not null);
+    }
+
     [Fact]
     public async Task LauncherTicketsUseTheHostClockAndIdentity()
     {
