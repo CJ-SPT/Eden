@@ -135,6 +135,7 @@ public sealed partial class GatewayRequests(
                 authenticatedAccount,
                 skinLicenses
             )
+            ?? ShipSkinListingRequests.Read(type, payload)
             ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount, shipEmblems)
             ?? shipLogos?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? (

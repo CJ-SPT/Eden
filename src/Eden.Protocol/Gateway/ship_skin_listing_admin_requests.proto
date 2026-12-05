@@ -1,0 +1,13 @@
+syntax = "proto3";
+package eve_public.cosmetic.market.skin.listing.api.admin;
+option csharp_namespace = "Eden.Protocol.Gateway.ShipSkinListing.Admin.Api";
+
+import "google/protobuf/timestamp.proto";
+
+// Build 3662168 eve_public/cosmetic/market/skin/listing/api/admin/requests.proto.
+message SetExpirationRequest {
+  int32 listing_id = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+
+message SetExpirationResponse {}
