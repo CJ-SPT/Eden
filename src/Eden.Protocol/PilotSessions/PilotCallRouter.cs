@@ -52,6 +52,8 @@ internal sealed class PilotCallContext(
     public IReadOnlyList<DockedPilot> Roster { get; set; } = roster;
     public FlightSession? ActiveFlight { get; private set; }
     internal int? PendingResculptGender { get; set; }
+    internal int? PendingBloodlineId { get; set; }
+    internal int? PendingGenderId { get; set; }
     private SafeLogoffCountdown? _safeLogoff;
     private (long PilotId, long ShipId, int SystemId, IReadOnlyDictionary<long, CombatProbeScanResult> Contacts)? _combatProbeContacts;
     internal SafeLogoffCountdown? SafeLogoff

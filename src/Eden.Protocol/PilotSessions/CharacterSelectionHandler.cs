@@ -1,3 +1,4 @@
+using System.Linq;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Market;
@@ -13,6 +14,7 @@ namespace Eden.Protocol.PilotSessions;
 internal sealed class CharacterSelectionHandler(
     IPilotLookup pilots,
     ICharacterCreation creation,
+    ICharacterNameSuggestion nameSuggestion,
     ICharacterDeletion deletion,
     IPilotSkillReader skills,
     IPilotTraining training,
@@ -109,6 +111,24 @@ internal sealed class CharacterSelectionHandler(
             ("charUnboundMgr", "ValidateNameEx") when arguments is object?[] { Length: > 0 } name && name[0] is byte[] or string =>
                 CharacterNameWire.Code(creation.ValidateName(BlueMarshal.Text(name[0]))),
             ("charUnboundMgr", "GetCohortsForUser") => BlueEmpty.List,
+            ("charUnboundMgr", "GetSuggestedNames") when arguments is object?[] { Length: >= 2 } fields
+                && fields[0] is long bloodline && fields[1] is long gender
+                => new BlueList<string>(
+                    nameSuggestion.SuggestNames(
+                        checked((int)bloodline),
+                        checked((int)gender),
+                        fields.Length > 2 && fields[2] is long faction ? checked((int?)faction) : null,
+                        fields.Length > 3 && fields[3] is long requested ? checked((int)requested) : 5
+                    )
+                ),
+            // GetValidRandomName receives the player's chosen bloodlineID from the client
+            // (the compiled client sends it as the sole positional argument). The server
+            // stores it in the session context and derives faction from the bloodline's
+            // corporation so suggestions are faction- and bloodline-appropriate.
+            ("charUnboundMgr", "GetValidRandomName") when arguments is object?[] { Length: > 0 } args
+                && args[0] is long bloodline
+                => SuggestValidRandomName(context, checked((int)bloodline)),
+            // Backward-compatible fallback: no parameters → legacy random name.
             ("charUnboundMgr", "GetValidRandomName") => $"Eden {Guid.NewGuid().ToString("N")[..8]}",
             // CharacterSelection._HandleSubscriptionDowngradeStatus tests reply truthiness.
             ("charUnboundMgr", "GetCharOmegaDowngradeStatus") => arguments is object?[] { Length: 0 } && keywords is not { Count: > 0 }
@@ -182,5 +202,19 @@ internal sealed class CharacterSelectionHandler(
             deletion.Read(accountId, pilot.PilotId)?.ReadyAt,
             appearance.State(accountId, pilot.PilotId)
         );
+    }
+
+    private PilotCallResult SuggestValidRandomName(PilotCallContext context, int bloodlineId)
+    {
+        // Persist the chosen bloodline so later CreateCharacterWithDoll processing can see it.
+        context.PendingBloodlineId = bloodlineId;
+        // Gender is not sent by GetValidRandomName; pass null so agents of either gender qualify.
+        var suggestions = nameSuggestion.SuggestNames(bloodlineId, null, null, 5);
+        // The compiled client expects GetValidRandomName to return a single name string,
+        // not a list. Pick one random suggestion so repeated clicks vary the result.
+        var suggestion = suggestions.Count > 0
+            ? suggestions[Random.Shared.Next(suggestions.Count)]
+            : $"Eden {Guid.NewGuid().ToString("N")[..8]}";
+        return suggestion;
     }
 }
