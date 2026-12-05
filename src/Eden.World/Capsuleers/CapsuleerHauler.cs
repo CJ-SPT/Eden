@@ -59,6 +59,9 @@ internal sealed class CapsuleerHaulerFactory(
     MilitiaComplexStore militia
 )
 {
+    internal void RestoreCamp(long pilot, int system, GateCamp camp, long elapsed) =>
+        defense.Camps.At(system, camp.GateId, camp.Until, elapsed)?.Join(pilot, tackle: false, camp.Role);
+
     internal CapsuleerHauler Create(long pilotId) =>
         new(
             pilotId,

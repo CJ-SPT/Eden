@@ -120,6 +120,7 @@ internal sealed partial class CapsuleerResupply
     {
         long pilotId = pilot.Id;
         var ship = pilot.ActiveShip;
+        int spares = world.Settings.Capsuleers.CombatRoutine.SpareMagazines;
         Dictionary<int, int> targets = [];
         foreach (var magazine in magazines)
         {
@@ -133,9 +134,7 @@ internal sealed partial class CapsuleerResupply
                 continue;
             }
             targets[type] = checked(
-                targets.GetValueOrDefault(type)
-                + magazine.Capacity * CapsuleerSupplyStore.SpareMagazines
-                + Math.Max(0, magazine.Capacity - magazine.Loaded)
+                targets.GetValueOrDefault(type) + magazine.Capacity * spares + Math.Max(0, magazine.Capacity - magazine.Loaded)
             );
         }
         List<SupplyRequirement> result = [];

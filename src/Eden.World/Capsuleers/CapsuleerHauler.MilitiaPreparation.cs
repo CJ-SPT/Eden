@@ -14,12 +14,8 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerHauler
 {
-    private const int MilitiaRecruitmentJumps = 6;
-    private const int MilitiaSortieJumps = 4;
     private const int MilitiaStageLimit = 8;
     private const int MilitiaCandidateLimit = 6;
-    private const int PilotsPerFactionPerFrontline = 2;
-    private static readonly long s_militiaReviewInterval = TimeSpan.FromMinutes(3).Ticks;
 
     private sealed record MilitiaDispatch(
         MilitiaFaction Faction,
@@ -44,7 +40,8 @@ internal sealed partial class CapsuleerHauler
         var hull = (HullClass)Pilot.ShipGroupId;
         var avoided = MilitiaAvoidedSystems();
         var policy = world.Settings.Capsuleers;
-        var origin = CapsuleerTrafficRoutes.Nearby(catalog, Pilot.SystemId, hull, MilitiaRecruitmentJumps, avoided);
+        var patrolPolicy = policy.Patrol;
+        var origin = CapsuleerTrafficRoutes.Nearby(catalog, Pilot.SystemId, hull, patrolPolicy.MilitiaRecruitmentJumps, avoided);
         // Complex availability and occupation are read from the resident warzone at dispatch time.
         var fronts = origin
             .Systems.Select(entry => FactionWarzoneStore.System(world, entry.SystemId))
@@ -66,7 +63,7 @@ internal sealed partial class CapsuleerHauler
             from front in fronts
             from faction in factions
             where front.Warzone.FirstFaction == faction || front.Warzone.SecondFaction == faction
-            where active[front.SystemId].Count(patrol => patrol.Faction == faction) < PilotsPerFactionPerFrontline
+            where active[front.SystemId].Count(patrol => patrol.Faction == faction) < patrolPolicy.MilitiaPilotsPerFactionPerFrontline
             select (faction, front.SystemId)
         ).ToLookup(opening => opening.faction, opening => opening.SystemId);
         if (openings.Count == 0)
@@ -109,7 +106,13 @@ internal sealed partial class CapsuleerHauler
         {
             var faction = stage.Faction!.Value;
             var stagingPath = origin.PathTo(stage.Station.SolarSystemId, draw)!;
-            var staging = CapsuleerTrafficRoutes.Nearby(catalog, stage.Station.SolarSystemId, hull, MilitiaSortieJumps, avoided);
+            var staging = CapsuleerTrafficRoutes.Nearby(
+                catalog,
+                stage.Station.SolarSystemId,
+                hull,
+                patrolPolicy.MilitiaSortieJumps,
+                avoided
+            );
             foreach (int system in openings[faction])
             {
                 if (staging.PathTo(system, draw) is { } sortie)
@@ -193,10 +196,15 @@ internal sealed partial class CapsuleerHauler
                 Pilot.StationId,
                 site,
                 local ? MilitiaPatrolPhase.Travelling : MilitiaPatrolPhase.Staging,
-                checked(Work.ActiveTicks + s_militiaPatrolDuration)
+                checked(Work.ActiveTicks + TimeSpan.FromSeconds(patrolPolicy.MilitiaPatrolSeconds).Ticks)
             )
             {
                 StagingStationId = dispatch.StagingStationId,
+                StagingSortieJumps = local ? null : patrolPolicy.MilitiaSortieJumps,
+                RefugeSearchJumps =
+                    patrolPolicy.MilitiaRecruitmentJumps > CapsuleerPatrolPolicy.Default.MilitiaRecruitmentJumps
+                        ? patrolPolicy.MilitiaRecruitmentJumps
+                        : null,
                 RouteDraw = dispatch.Draw,
                 StagingFit = stagingFit,
             };
@@ -219,7 +227,13 @@ internal sealed partial class CapsuleerHauler
             || !MilitiaEnlistmentStore.BotMilitiaFactions(world, catalog, pilotId, Now).Contains(patrol.Faction)
             || !MilitiaRules.CanUseDocking(FactionWarzoneStore.System(world, Pilot.SystemId), patrol.Faction, capsule: false)
             || CapsuleerTrafficRoutes
-                .Nearby(catalog, Pilot.SystemId, (HullClass)Pilot.ShipGroupId, MilitiaSortieJumps, MilitiaAvoidedSystems())
+                .Nearby(
+                    catalog,
+                    Pilot.SystemId,
+                    (HullClass)Pilot.ShipGroupId,
+                    patrol.StagingSortieJumps ?? CapsuleerPatrolPolicy.Default.MilitiaSortieJumps,
+                    MilitiaAvoidedSystems()
+                )
                 .PathTo(patrol.SystemId, patrol.RouteDraw)
                 is not { } path
             || militia.MilitiaPatrolFitPolicy(world, catalog, patrol.SystemId, Now) is not { } allowedFit
@@ -290,7 +304,8 @@ internal sealed partial class CapsuleerHauler
             && profile.RattingWeapons.Any(weapon => weapon.AvailableShots > 0)
             && !CapsuleerDefenseRules.Retreat(
                 PilotHealthStore.Read(world, Pilot.ShipId, ShipHealth.DefenseFrom(profile.ShipAttributes), Now),
-                true
+                true,
+                world.Settings.Capsuleers.CombatRoutine
             );
     }
 

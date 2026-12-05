@@ -10,8 +10,6 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerHauler
 {
-    private const double HuntGridTolerance = PatrolRules.PursuitMeters;
-
     private IEnumerable<StaticSpaceObject> HuntLocations() =>
         Objects.Where(site => site.DestinationGateId is not null || site.GroupId == AsteroidDefinitions.BeltGroup);
 
@@ -23,7 +21,7 @@ internal sealed partial class CapsuleerHauler
             .Where(site => site.Id == lead || !Work.VisitedBelts.Any(visit => visit.BeltId == site.Id && visit.Until > Work.ActiveTicks))
             .OrderByDescending(site => site.Id == lead)
             .ThenBy(site => TravelerRoutineRules.Mix((ulong)site.Id ^ (ulong)pilotId ^ (ulong)sequence))
-            .Take(PatrolRules.MaximumGrids)
+            .Take(database.Settings.Capsuleers.Patrol.SoloMaximumGrids)
             .Select(site => site.Id)
             .ToArray();
     }
@@ -86,8 +84,11 @@ internal sealed partial class CapsuleerHauler
 
         int next = activity.BeltIndex + 1;
         var checkedGrids = activity.Belts.Take(next).ToHashSet();
+        var solo = InActiveGang ? null : database.Settings.Capsuleers.Patrol;
+        double tolerance = solo?.SoloPursuitMeters ?? PatrolRules.PursuitMeters;
+        double cone = solo is null ? PatrolRules.SearchConeRadians : Math.PI / (180d / solo.SoloSearchConeDegrees);
         var locations = HuntLocations()
-            .Where(grid => !checkedGrids.Contains(grid.Id) && origin.DistanceTo(grid.Position) > HuntGridTolerance)
+            .Where(grid => !checkedGrids.Contains(grid.Id) && origin.DistanceTo(grid.Position) > tolerance)
             .ToArray();
         var contacts = information
             .DirectionalShips(world, _operation.Catalog, Pilot, Now)
@@ -99,12 +100,12 @@ internal sealed partial class CapsuleerHauler
                     grid.Id,
                     Score: contacts
                         .Where(contact =>
-                            grid.Position.DistanceTo(contact.Position) <= HuntGridTolerance
+                            grid.Position.DistanceTo(contact.Position) <= tolerance
                             && InformationRules.InCone(
                                 origin,
                                 contact.Position,
                                 grid.Position - origin,
-                                PatrolRules.SearchConeRadians,
+                                cone,
                                 InformationRules.MaximumDirectionalRange
                             )
                         )

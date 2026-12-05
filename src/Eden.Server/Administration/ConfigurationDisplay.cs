@@ -106,6 +106,62 @@ internal static class ConfigurationDisplay
         ["capsuleers.anomalyRatting"] = "Run ordinary combat anomalies",
         ["capsuleers.exploration"] = "Explore data and relic sites",
         ["capsuleers.wreckSalvage"] = "Salvage NPC wrecks",
+        ["capsuleers.patrol.soloPatrolSeconds"] = "Solo patrol time (seconds)",
+        ["capsuleers.patrol.soloMaximumGrids"] = "Solo patrol grids",
+        ["capsuleers.patrol.soloPursuitMeters"] = "Solo pursuit range (metres)",
+        ["capsuleers.patrol.soloSearchConeDegrees"] = "Directional search cone (degrees)",
+        ["capsuleers.patrol.soloGridDwellMinimumSeconds"] = "Minimum solo grid dwell (seconds)",
+        ["capsuleers.patrol.soloGridDwellMaximumSeconds"] = "Maximum solo grid dwell (seconds)",
+        ["capsuleers.patrol.soloLookIntervalPercent"] = "Solo scan interval (%)",
+        ["capsuleers.patrol.expeditionRattingPercent"] = "Ratting expedition chance (%)",
+        ["capsuleers.patrol.expeditionRoamingPercent"] = "Independent roaming chance (%)",
+        ["capsuleers.patrol.expeditionMaximumJumps"] = "Independent expedition radius (jumps)",
+        ["capsuleers.patrol.expeditionAdditionalHuntSystems"] = "Extra systems to search",
+        ["capsuleers.patrol.expeditionHuntSeconds"] = "Independent hunt time (seconds)",
+        ["capsuleers.patrol.campClosedSeconds"] = "Gate camp closed interval (seconds)",
+        ["capsuleers.patrol.campWithdrawThreatRatio"] = "Gate camp withdrawal threat ratio",
+        ["capsuleers.patrol.militiaPilotsPerFactionPerFrontline"] = "Pilots per faction per Frontline",
+        ["capsuleers.patrol.militiaRecruitmentJumps"] = "Militia recruitment search (jumps)",
+        ["capsuleers.patrol.militiaSortieJumps"] = "Militia sortie radius (jumps)",
+        ["capsuleers.patrol.militiaReviewSeconds"] = "Militia review interval (seconds)",
+        ["capsuleers.patrol.militiaPatrolSeconds"] = "Militia patrol duration (seconds)",
+        ["capsuleers.combatRoutine.gangFormationPercent"] = "Gang formation chance (%)",
+        ["capsuleers.combatRoutine.gangRallyMaximumJumps"] = "Gang rally radius (jumps)",
+        ["capsuleers.combatRoutine.gangRallySeconds"] = "Gang rally time (seconds)",
+        ["capsuleers.combatRoutine.gangFormationSeconds"] = "Gang formation delay (seconds)",
+        ["capsuleers.combatRoutine.gangSortieMaximumJumps"] = "Ordinary gang roam radius (jumps)",
+        ["capsuleers.combatRoutine.gangSortieSeconds"] = "Ordinary gang sortie (seconds)",
+        ["capsuleers.combatRoutine.gangRecoverySeconds"] = "Gang recovery interval (seconds)",
+        ["capsuleers.combatRoutine.scoutLeadSeconds"] = "Gang scout lead (seconds)",
+        ["capsuleers.combatRoutine.engagementThreatPercent"] = "Cautious engagement threat (%)",
+        ["capsuleers.combatRoutine.gangWithdrawalThreatPercent"] = "Gang withdrawal threat (%)",
+        ["capsuleers.combatRoutine.pursuitSeconds"] = "Pursuit estimate horizon (seconds)",
+        ["capsuleers.combatRoutine.retreatHealthPercent"] = "Combined health retreat threshold (%)",
+        ["capsuleers.combatRoutine.retreatStructurePercent"] = "Structure retreat threshold (%)",
+        ["capsuleers.combatRoutine.repairBelowPercent"] = "Start repair below (%)",
+        ["capsuleers.combatRoutine.capacitorBoosterBelowPercent"] = "Start capacitor booster below (%)",
+        ["capsuleers.combatRoutine.offensiveCapacitorReservePercent"] = "Offensive capacitor reserve (%)",
+        ["capsuleers.combatRoutine.propulsionCapacitorReservePercent"] = "Propulsion capacitor reserve (%)",
+        ["capsuleers.combatRoutine.emergencyCapacitorPercent"] = "Emergency capacitor threshold (%)",
+        ["capsuleers.combatRoutine.emergencyDefenseBelowPercent"] = "Emergency defense health threshold (%)",
+        ["capsuleers.combatRoutine.spareMagazines"] = "Additional magazines for resupply",
+        ["capsuleers.regionalRoutine.raids"] = "Launch regional raids",
+        ["capsuleers.regionalRoutine.interceptions"] = "Launch regional interceptions",
+        ["capsuleers.regionalRoutine.escorts"] = "Escort regional freight",
+        ["capsuleers.regionalRoutine.defense"] = "Respond to regional threats",
+        ["capsuleers.regionalRoutine.sovereigntyScreens"] = "Screen friendly sovereignty operations",
+        ["capsuleers.regionalRoutine.operationMaximumJumps"] = "Regional offense and escort radius (jumps)",
+        ["capsuleers.regionalRoutine.defenseMaximumJumps"] = "Regional defense radius (jumps)",
+        ["capsuleers.regionalRoutine.operationSeconds"] = "Regional operation time (seconds)",
+        ["capsuleers.regionalRoutine.launchIntervalSeconds"] = "Regional launch interval (seconds)",
+        ["capsuleers.regionalRoutine.lossRecoverySeconds"] = "Regional loss recovery (seconds)",
+        ["capsuleers.regionalRoutine.reportLifetimeSeconds"] = "Regional sighting lifetime (seconds)",
+        ["capsuleers.regionalRoutine.reportIntervalSeconds"] = "Regional sighting interval (seconds)",
+        ["capsuleers.regionalRoutine.offensiveShiftHours"] = "Corporate offensive shift (hours)",
+        ["capsuleers.regionalRoutine.attackPressure"] = "Pressure from recorded attacks",
+        ["capsuleers.regionalRoutine.lossPressure"] = "Pressure from losses",
+        ["capsuleers.regionalRoutine.pressureDecayPerMinute"] = "Regional pressure decay per minute",
+        ["capsuleers.regionalRoutine.offensivePressureLimit"] = "Offensive pressure limit",
         ["capsuleers.civilianTravel.busyLocalWeight"] = "Local trips from busy systems",
         ["capsuleers.civilianTravel.busyRegionalWeight"] = "Regional trips from busy systems",
         ["capsuleers.civilianTravel.busyLongDistanceWeight"] = "Long-distance trips from busy systems",
@@ -238,6 +294,9 @@ internal static class ConfigurationDisplay
                 label.Key.StartsWith("capsuleers.civilianTravel.", StringComparison.Ordinal)
                 || label.Key.StartsWith("capsuleers.miningRoutine.", StringComparison.Ordinal)
                 || label.Key.StartsWith("capsuleers.pve.", StringComparison.Ordinal)
+                || label.Key.StartsWith("capsuleers.patrol.", StringComparison.Ordinal)
+                || label.Key.StartsWith("capsuleers.combatRoutine.", StringComparison.Ordinal)
+                || label.Key.StartsWith("capsuleers.regionalRoutine.", StringComparison.Ordinal)
             )
             .Select(label => (label.Value, values[label.Key]));
     }
@@ -310,6 +369,18 @@ internal static class ConfigurationDisplay
             CapsuleerExplorationSites.RelicOnly => "Relic sites",
             _ => "Data and relic sites",
         };
+        if (settings.Capsuleers.Patrol.ExpeditionRoamingPercent == -1)
+        {
+            values["capsuleers.patrol.expeditionRoamingPercent"] = "Use ordinary roam chance";
+        }
+        if (settings.Capsuleers.Patrol.CampClosedSeconds == -1)
+        {
+            values["capsuleers.patrol.campClosedSeconds"] = "Match shift duration";
+        }
+        if (settings.Capsuleers.CombatRoutine.GangFormationPercent is null)
+        {
+            values["capsuleers.combatRoutine.gangFormationPercent"] = "Use ordinary roam chance";
+        }
         return values;
 
         void Add(JsonElement group, string prefix)

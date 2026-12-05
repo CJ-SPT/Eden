@@ -139,14 +139,21 @@ internal sealed partial class CapsuleerHauler
                 Journey = Work.Journey?.Kind == TrafficJourneyKind.GangRally ? null : Work.Journey,
                 Activity = HaulerActivity.Docked,
                 WaitingReason = "Roaming gang recovering at home.",
-                DueTicks = checked(Work.ActiveTicks + RoamingGangRules.RecoveryTicks),
+                DueTicks = checked(
+                    Work.ActiveTicks + TimeSpan.FromSeconds(database.Settings.Capsuleers.CombatRoutine.GangRecoverySeconds).Ticks
+                ),
             };
             return true;
         }
         long departure = RoamingGangRules.Departure(gang, member.Role);
-        if (Work.ActiveTicks < departure)
+        if (gang.Phase != RoamingGangPhase.Returning && Work.ActiveTicks < departure)
         {
-            _work = Work with { Activity = HaulerActivity.Docked, DueTicks = departure, WaitingReason = "Forming roaming gang." };
+            _work = Work with
+            {
+                Activity = HaulerActivity.Docked,
+                DueTicks = Math.Min(departure, gang.ReturnAt),
+                WaitingReason = "Forming roaming gang.",
+            };
             return true;
         }
         bool remoteScreen =
@@ -219,6 +226,7 @@ internal sealed partial class CapsuleerHauler
     private bool TryFormGang(bool authorizedHunt)
     {
         var policy = database.Settings.Capsuleers;
+        var combat = policy.CombatRoutine;
         if (
             !policy.Enabled
             || !policy.RoamingGangs
@@ -233,7 +241,7 @@ internal sealed partial class CapsuleerHauler
         bool roamingWindow =
             CanStartLocalPvp
             && CapsuleerTrafficRoutes.IsRoamingSpace(database.Catalog, Pilot.SystemId)
-            && PatrolRules.Choose(pilotId, Work.ActivitySequence + 1, policy.RoamPercent);
+            && PatrolRules.Choose(pilotId, Work.ActivitySequence + 1, combat.FormationChance(policy.RoamPercent));
         bool canScreen = policy.RegionalConflicts && Pilot.Identity.AllianceId.HasValue;
         if ((!roamingWindow && !canScreen) || !HasPvpShip)
         {
@@ -249,7 +257,7 @@ internal sealed partial class CapsuleerHauler
             return false;
         }
         var own = defense.Profile(pilotId);
-        if (!own.Combat || !own.CanContribute || CapsuleerDefenseRules.Retreat(health.Read(pilotId, Now), true))
+        if (!own.Combat || !own.CanContribute || CapsuleerDefenseRules.Retreat(health.Read(pilotId, Now), true, combat))
         {
             return false;
         }
@@ -304,7 +312,7 @@ internal sealed partial class CapsuleerHauler
             {
                 continue;
             }
-            if (CapsuleerDefenseRules.Retreat(health.Read(other.PilotId, Now), true))
+            if (CapsuleerDefenseRules.Retreat(health.Read(other.PilotId, Now), true, combat))
             {
                 continue;
             }
@@ -358,13 +366,17 @@ internal sealed partial class CapsuleerHauler
             route.Systems,
             pilotId,
             members,
-            checked(Work.ActiveTicks + RoamingGangRules.FormationTicks),
-            checked(Work.ActiveTicks + RoamingGangRules.SortieTicks)
+            checked(Work.ActiveTicks + TimeSpan.FromSeconds(combat.GangFormationSeconds).Ticks),
+            regional?.ExpiresAt ?? checked(Work.ActiveTicks + TimeSpan.FromSeconds(combat.GangSortieSeconds).Ticks)
         )
         {
             Regional = regional,
             Reason = regional?.Reason ?? "Hunting along a lowsec or nullsec route.",
-            RallyUntil = members.Any(member => member.Rally is not null) ? checked(Work.ActiveTicks + RoamingGangRules.RallyTicks) : 0,
+            RallyUntil = members.Any(member => member.Rally is not null)
+                ? checked(Work.ActiveTicks + TimeSpan.FromSeconds(combat.GangRallySeconds).Ticks)
+                : 0,
+            ScoutLeadSeconds =
+                combat.ScoutLeadSeconds == CapsuleerCombatRoutinePolicy.Default.ScoutLeadSeconds ? null : combat.ScoutLeadSeconds,
         };
         LaunchRegional(gang);
         foreach (var member in members.Where(member => member.PilotId != pilotId))

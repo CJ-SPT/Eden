@@ -19,8 +19,6 @@ namespace Eden.World.Capsuleers;
 
 internal static partial class CapsuleerSupplyStore
 {
-    internal const int SpareMagazines = 5;
-
     internal static IReadOnlyList<DroneProfile> AvailableDrones(CatalogDbContext catalog) => catalog.GlobalDefinition(s_drones);
 
     private static readonly CatalogDefinition<IReadOnlyList<DroneProfile>> s_drones = new("capsuleer-starter-drones", LoadDrones);
@@ -93,7 +91,8 @@ internal static partial class CapsuleerSupplyStore
             {
                 continue;
             }
-            int quantity = (int)Math.Min(int.MaxValue, Math.Min(Math.Floor(free / volume), Math.Floor(capacity / volume) * SpareMagazines));
+            int spares = world.Settings.Capsuleers.CombatRoutine.SpareMagazines;
+            int quantity = (int)Math.Min(int.MaxValue, Math.Min(Math.Floor(free / volume), Math.Floor(capacity / volume) * spares));
             if (quantity > 0)
             {
                 Add(charge.TypeId, quantity, InventoryFlag.Cargo);

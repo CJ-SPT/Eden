@@ -22,7 +22,7 @@ internal sealed partial class CapsuleerHauler
         {
             return false;
         }
-        LaunchPatrol(patrol, grids, TimeSpan.FromMinutes(RattingRules.MaximumMinutes).Ticks);
+        LaunchPatrol(patrol, grids, TimeSpan.FromSeconds(policy.Patrol.SoloPatrolSeconds).Ticks);
         return true;
     }
 
@@ -67,7 +67,7 @@ internal sealed partial class CapsuleerHauler
             !fit.Combat
             || !(fit.HasDamage || InActiveGang && fit.CanContribute)
             || health.Read(pilotId, Now) is not { } current
-            || CapsuleerDefenseRules.Retreat(current, true)
+            || CapsuleerDefenseRules.Retreat(current, true, policy.CombatRoutine)
         )
         {
             return false;
@@ -76,7 +76,12 @@ internal sealed partial class CapsuleerHauler
         _work = Work with
         {
             LastPatrolledGateId = gate.Id,
-            Ratting = new(Work.DestinationStationId, [gate.Id], 0, TimeSpan.FromMinutes(RattingRules.MaximumMinutes).Ticks)
+            Ratting = new(
+                Work.DestinationStationId,
+                [gate.Id],
+                0,
+                TimeSpan.FromSeconds(InActiveGang ? CapsuleerPatrolPolicy.Default.SoloPatrolSeconds : policy.Patrol.SoloPatrolSeconds).Ticks
+            )
             {
                 Phase = RattingPhase.Searching,
                 Patrol = patrol,
@@ -122,6 +127,8 @@ internal sealed partial class CapsuleerHauler
             return null;
         }
         var gang = InActiveGang ? Work.Gang : null;
+        var solo = gang is null ? database.Settings.Capsuleers.Patrol : null;
+        double pursuitMeters = solo?.SoloPursuitMeters ?? PatrolRules.PursuitMeters;
         var order = gang?.Regional;
         if (gang is { Regional.Objective: RegionalObjective.Screen, Phase: not RoamingGangPhase.Hunting })
         {
@@ -129,15 +136,23 @@ internal sealed partial class CapsuleerHauler
         }
         if (Work.ActiveTicks < patrol.NextLook)
         {
-            return activity.TargetId == 0 ? null : defense.PatrolTarget(Pilot, activity.TargetId, _target.Position, Now);
+            var known = activity.TargetId == 0 ? null : defense.PatrolTarget(Pilot, activity.TargetId, _target.Position, Now);
+            return
+                known is not null
+                && (
+                    pursuitMeters == PatrolRules.PursuitMeters
+                    || PatrolRules.InPursuitRange(Pilot.Position!, _target.Position, known.Position, pursuitMeters)
+                )
+                ? known
+                : null;
         }
         patrol = patrol with
         {
-            NextLook = Work.ActiveTicks + TimeSpan.FromSeconds(PilotAwareness.LookSeconds(pilotId)).Ticks,
+            NextLook = Work.ActiveTicks + TimeSpan.FromSeconds(PatrolRules.LookSeconds(pilotId, solo)).Ticks,
             LeaveGridAt =
                 order is { Objective: RegionalObjective.Screen } ? order.ExpiresAt
                 : patrol.LeaveGridAt > 0 ? patrol.LeaveGridAt
-                : PatrolRules.GridDeparture(pilotId, Pilot.SystemId, _target.Id, Work.ActiveTicks, Work.Gang),
+                : PatrolRules.GridDeparture(pilotId, Pilot.SystemId, _target.Id, Work.ActiveTicks, Work.Gang, solo),
         };
         var seen = defense.Observe(Pilot, Work.ActiveTicks);
         ObserveRegional(seen, _target.Id);
@@ -148,7 +163,7 @@ internal sealed partial class CapsuleerHauler
                 : null;
         bool Member(long other) => gang?.Members.Any(member => member.PilotId == other) == true;
         var rivals = PatrolRules
-            .Candidates(Pilot, _target.Position, seen)
+            .Candidates(Pilot, _target.Position, seen, pursuitMeters)
             .Where(contact => !Member(contact.PilotId) && !PatrolRules.Friendly(Pilot, contact, regionalGroup))
             .ToArray();
         var visibleRivals = rivals.Where(contact =>
@@ -173,7 +188,7 @@ internal sealed partial class CapsuleerHauler
             PvpTactics.Threat((Eden.Gameplay.Ships.HullClass)Pilot.ShipGroupId)
             + seen.Where(contact =>
                     (Member(contact.PilotId) || PatrolRules.Friendly(Pilot, contact, regionalGroup))
-                    && contact.Position.DistanceTo(_target.Position) <= PatrolRules.PursuitMeters
+                    && contact.Position.DistanceTo(_target.Position) <= pursuitMeters
                 )
                 .Sum(contact => PvpTactics.Threat(contact.Hull));
         long reported = gang is null ? 0 : RoamingGangRules.Reported(gang, Pilot.SystemId, _target.Id, Work.ActiveTicks);
@@ -185,7 +200,7 @@ internal sealed partial class CapsuleerHauler
                 .Where(member =>
                     member.ShipId == Pilot.ShipId
                     || seen.Any(contact =>
-                        contact.ShipId == member.ShipId && contact.Position.DistanceTo(_target.Position) <= PatrolRules.PursuitMeters
+                        contact.ShipId == member.ShipId && contact.Position.DistanceTo(_target.Position) <= pursuitMeters
                     )
                 )
                 .Select(member => member.ShipId)
@@ -194,6 +209,7 @@ internal sealed partial class CapsuleerHauler
             attackers = rivals.Where(contact => attackingShips.Contains(contact.ShipId)).ToArray();
         }
         var opposition = PvpTactics.AssessOpposition(candidates, attackers);
+        var combat = database.Settings.Capsuleers.CombatRoutine;
         bool reportingOnly = false;
         var member = gang is null ? null : GangMember;
         bool scout = member?.Role == PvpRole.Scout;
@@ -227,7 +243,8 @@ internal sealed partial class CapsuleerHauler
                         opposition.Against(contact.ShipId),
                         PvpTactics.Threat(member!.Hull),
                         endurance.CapacitorSeconds
-                    )
+                    ),
+                    combat.PursuitSeconds
                 )
             );
             reportingOnly = engage is null;
@@ -253,7 +270,8 @@ internal sealed partial class CapsuleerHauler
                 Pilot.Flight.MaxSpeed,
                 Pilot.Flight.ShipRadius,
                 profile.HasSupport ? profile.SupportRange : 0,
-                opposition
+                opposition,
+                combat
             );
         }
         var target = decision.TargetId == 0 ? null : defense.PatrolTarget(Pilot, decision.TargetId, _target.Position, Now);
@@ -288,7 +306,7 @@ internal sealed partial class CapsuleerHauler
             ?? friendly;
         // A scout's report identifies a contact without committing the gang. A previously engaged formation can gain reinforcements.
         long committedTarget = target?.ShipId ?? activity.TargetId;
-        if (gang is not null && opposition.Against(committedTarget) > gangStrength * PvpTactics.GangWithdrawalRatio)
+        if (gang is not null && opposition.Against(committedTarget) > gangStrength * (combat.GangWithdrawalThreatPercent / 100d))
         {
             _work = Work with { Gang = ReturnGang(Work.Gang!, "Withdrawing from a stronger opposing force.") };
         }

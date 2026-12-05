@@ -14,8 +14,10 @@ namespace Eden.Protocol.Tests.Capsuleers;
 
 public sealed partial class CapsuleerMilitiaPatrolTests
 {
-    [Fact]
-    public void OneMilitiaCanStaffTwoReachableFrontlinesAtTheSameTime()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void OneMilitiaCanStaffTwoReachableFrontlinesAtTheSameTime(int frontlineCap)
     {
         var scenario = PatrolScenario.WithTwoFrontlines(48);
         var directory = TestDirectory.Create("militia-frontline-staffing-");
@@ -24,12 +26,13 @@ public sealed partial class CapsuleerMilitiaPatrolTests
             WorldDatabase database = new(Path.Combine(directory.FullName, "world.sqlite"));
             TestClock clock = new(new DateTimeOffset(2026, 11, 20, 12, 0, 0, TimeSpan.Zero));
             PrepareCatalog(database.CatalogPath, scenario);
-            Configure(database, clock, activePilotCap: 4);
+            Configure(database, clock, activePilotCap: 4, frontlineCap: frontlineCap);
             using var host = ServerServices.Build(database, clock, liveWorld: true);
             var live = host.GetRequiredService<LiveWorld>();
             StagePilots(live, database, clock, scenario, includeDefender: false, attackerCount: 4);
             var enlistment = host.GetRequiredService<IMilitiaEnlistment>();
-            foreach (long pilot in live.Economy.Inspect(world => world.Set<SavedCapsuleerAgent>().Select(agent => agent.PilotId).ToArray()))
+            var pilots = live.Economy.Inspect(world => world.Set<SavedCapsuleerAgent>().Select(agent => agent.PilotId).ToArray());
+            foreach (long pilot in pilots)
             {
                 enlistment.JoinNpcMilitia(pilot, scenario.AttackerFaction);
             }
@@ -37,16 +40,24 @@ public sealed partial class CapsuleerMilitiaPatrolTests
             var scheduler = host.GetRequiredService<CapsuleerScheduler>();
             scheduler.PopulationPrepared(scenario.AttackerSystem);
             var maintenance = host.GetRequiredService<CapsuleerMaintenance>();
-            for (int turn = 0; turn < MaximumSeconds && live.MilitiaPatrolPilots.Count < 4; turn++)
+            const string staffed = "The eligible militia patrols are fully staffed.";
+            for (int turn = 0; turn < MaximumSeconds; turn++)
             {
+                int staffedCount = pilots.Count(pilot =>
+                    live.HaulerCheckpoints.GetValueOrDefault(pilot)?.Work.MilitiaWaitingReason == staffed
+                );
+                if (live.MilitiaPatrolPilots.Count == 2 * frontlineCap && staffedCount == 4 - 2 * frontlineCap)
+                {
+                    break;
+                }
                 clock.Seconds++;
                 maintenance.Tick();
             }
             var patrols = live.MilitiaPatrolPilots.Select(pilot => live.HaulerCheckpoints[pilot].Work.MilitiaPatrol!).ToArray();
-            Assert.Equal(4, patrols.Length);
+            Assert.Equal(2 * frontlineCap, patrols.Length);
             Assert.All(patrols, patrol => Assert.Equal(scenario.AttackerFaction, patrol.Faction));
-            Assert.Equal(2, patrols.Count(patrol => patrol.SystemId == scenario.Frontline));
-            Assert.Equal(2, patrols.Count(patrol => patrol.SystemId == scenario.AlternativeFrontline));
+            Assert.Equal(frontlineCap, patrols.Count(patrol => patrol.SystemId == scenario.Frontline));
+            Assert.Equal(frontlineCap, patrols.Count(patrol => patrol.SystemId == scenario.AlternativeFrontline));
             Assert.Equal(0, scheduler.Read().Failures);
         }
         finally

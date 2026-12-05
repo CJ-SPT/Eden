@@ -16,12 +16,13 @@ internal sealed partial class CapsuleerIndustry
 
     private PvpRole? MissingLocalGangRole(EconomyTransaction world, CatalogDbContext catalog, DockedPilot pilot, long now)
     {
-        if (world.Settings.Capsuleers.RoamPercent == 0 || LiveWorld.Find(world.WorldPath) is not { } live)
+        var policy = world.Settings.Capsuleers;
+        if (!policy.CombatRoutine.AllowsRoaming(policy.RoamPercent, policy.RoamingGangs) || LiveWorld.Find(world.WorldPath) is not { } live)
         {
             return null;
         }
 
-        int? regionalGroup = world.Settings.Capsuleers.RegionalConflicts
+        int? regionalGroup = policy.RegionalConflicts
             ? RegionalConflictStore.GroupForPilot(live, catalog.Definitions, pilot.PilotId)
             : null;
         int damageShips = 0;
@@ -74,7 +75,7 @@ internal sealed partial class CapsuleerIndustry
                         || HasConflictingGangWork(world, catalog, docked, now)
                     )
                 )
-                || CapsuleerDefenseRules.Retreat(health.Read(other.Id, now), true)
+                || CapsuleerDefenseRules.Retreat(health.Read(other.Id, now), true, policy.CombatRoutine)
             )
             {
                 continue;

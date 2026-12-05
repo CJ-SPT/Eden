@@ -33,11 +33,11 @@ internal static partial class CapsuleerTrafficRoutes
         ulong draw,
         Func<int, int>? population = null,
         Func<int, HuntActivity>? huntActivity = null,
-        int maximumJumps = NullsecExpeditionRules.MaximumJumps
+        int? maximumJumps = null
     )
     {
         var definitions = catalog.Definitions;
-        var nearby = Nearby(catalog, source, hull, maximumJumps, avoided);
+        var nearby = Nearby(catalog, source, hull, maximumJumps ?? policy.Patrol.ExpeditionMaximumJumps, avoided);
         var work = roaming ? NullsecExpeditionWork.Roaming : NullsecExpeditionWork.Ratting;
         (int Priority, bool Nullsec, bool MultipleNullSystems, bool MultipleJumps, ulong Rank) best = default;
         int[]? selected = null;

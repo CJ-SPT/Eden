@@ -52,9 +52,24 @@ public static class PatrolRules
             : policy.GateCamps
                 && (security <= 0 || policy.LowsecGateCamps && TrafficRules.SecurityBand(security) == TrafficSecurityBand.Low);
 
-    public static int DwellSeconds(long pilot, long grid) => 18 + (int)(TravelerRoutineRules.Mix((ulong)(pilot ^ grid)) % 23);
+    public static int DwellSeconds(long pilot, long grid, CapsuleerPatrolPolicy? policy = null)
+    {
+        policy ??= CapsuleerPatrolPolicy.Default;
+        int spread = policy.SoloGridDwellMaximumSeconds - policy.SoloGridDwellMinimumSeconds + 1;
+        return policy.SoloGridDwellMinimumSeconds + (int)(TravelerRoutineRules.Mix((ulong)(pilot ^ grid)) % (uint)spread);
+    }
 
-    public static long GridDeparture(long pilot, int system, long grid, long elapsed, RoamingGang? gang)
+    public static int LookSeconds(long pilot, CapsuleerPatrolPolicy? policy = null) =>
+        (PilotAwareness.LookSeconds(pilot) * (policy?.SoloLookIntervalPercent ?? 100) + 99) / 100;
+
+    public static long GridDeparture(
+        long pilot,
+        int system,
+        long grid,
+        long elapsed,
+        RoamingGang? gang,
+        CapsuleerPatrolPolicy? policy = null
+    )
     {
         // Defenders hold the reported grid long enough for ships on both routes to arrive.
         if (
@@ -65,17 +80,24 @@ public static class PatrolRules
         {
             return Math.Min(order.ExpiresAt, checked(elapsed + RoamingGangRules.RendezvousTicks));
         }
-        return checked(elapsed + TimeSpan.FromSeconds(DwellSeconds(pilot, grid)).Ticks);
+        return checked(elapsed + TimeSpan.FromSeconds(DwellSeconds(pilot, grid, policy)).Ticks);
     }
 
-    public static IEnumerable<PilotSighting> Candidates(DockedPilot pilot, SpacePosition anchor, PilotSighting[] visible) =>
+    public static bool InPursuitRange(SpacePosition pilot, SpacePosition anchor, SpacePosition contact, double meters) =>
+        contact.DistanceTo(anchor) <= meters && contact.DistanceTo(pilot) <= meters;
+
+    public static IEnumerable<PilotSighting> Candidates(
+        DockedPilot pilot,
+        SpacePosition anchor,
+        PilotSighting[] visible,
+        double pursuitMeters = PursuitMeters
+    ) =>
         visible.Where(other =>
             other.ShipId != pilot.ShipId
             && other.PilotId != pilot.PilotId
             && other.Hull is not (HullClass.Capsule or HullClass.Unclassified)
             && !Friendly(pilot, other)
-            && other.Position.DistanceTo(anchor) <= PursuitMeters
-            && other.Position.DistanceTo(pilot.Position!) <= PursuitMeters
+            && InPursuitRange(pilot.Position!, anchor, other.Position, pursuitMeters)
         );
 
     public static bool CorporateAllies(int left, int? leftAlliance, int right, int? rightAlliance) =>

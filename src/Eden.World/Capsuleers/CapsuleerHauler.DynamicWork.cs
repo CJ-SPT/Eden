@@ -56,10 +56,12 @@ internal sealed partial class CapsuleerHauler
         using var phase = SessionPerformance.Phase("traffic.dynamicDockWork");
         var catalog = _operation.Catalog;
         long now = Now;
+        var policy = world.Settings.Capsuleers;
         bool earnedPvp = CapsuleerIndustry.RequiresEarnedPvp(world);
         bool eligibleHuntSystem = earnedPvp
             ? CapsuleerIndustry.CanStagePvp(world, catalog, Pilot.SystemId)
-            : database.Settings.Capsuleers.RoamPercent > 0 && PatrolAllowed(new(PatrolKind.Roam, Pilot.SystemId));
+            : policy.CombatRoutine.AllowsRoaming(policy.RoamPercent, policy.RoamingGangs)
+                && PatrolAllowed(new(PatrolKind.Roam, Pilot.SystemId));
         bool canHunt = eligibleHuntSystem && CanStartLocalPvp;
         if (!(earnedPvp && canHunt) && !DynamicWorkPilot(world))
         {

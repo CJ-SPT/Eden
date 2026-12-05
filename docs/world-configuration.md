@@ -661,8 +661,12 @@ settings, occupied slots, saved/paused totals, individual system access and wait
 - **Independent lowsec and nullsec expeditions** (`settings.capsuleers.nullsecExpeditions`, default on) lets eligible
   pilots leave home through ordinary stargates. Roaming pilots prefer nullsec and can hunt in lowsec when nullsec is
   out of reach. Belt-ratting expeditions require nullsec. [Independent expeditions](capsuleer-population.md#independent-lowsec-and-nullsec-expeditions)
+- **Solo and independent expedition routine settings** controls scan and grid cadence, pursuit range, sortie times,
+  separate expedition chances, and search radius. **Gate camp routine settings** controls the wait between shifts
+  and the threat ratio that causes a camp to disperse.
 - **Faction warfare patrols** (`settings.capsuleers.militiaPatrols`) enables sorties to reachable Frontlines in either
-  empire warzone, with up to two active pilots per faction per Frontline. New established worlds enable the setting.
+  empire warzone, with two active pilots per faction per Frontline by default. **Faction warfare routine settings**
+  sets dispatch capacity, search distances, review interval and new patrol duration. New established worlds enable the setting.
   Existing worlds use their saved value. [Faction warfare bot patrols](protocol/faction-warfare.md#dynamic-faction-warfare-patrols)
 - **Fund bot refits** (`settings.capsuleers.fundRefits`, default on) pays for actual ship, fitting, replacement and
   resupply purchases without taking ISK from the bot's wallet. Existing saves pick up the default on restart.
@@ -672,13 +676,18 @@ settings, occupied slots, saved/paused totals, individual system access and wait
   and save for restart. With the Progressive market and **Beginner market supply** enabled, eligible lowsec and nullsec NPC traffic
   stations seed a small supply of the entry PvP hull, fittings and ammunition.
 - **Persistent roaming gangs** (`settings.capsuleers.roamingGangs`, default on) permits coordinated lowsec and nullsec hunting with
-  existing ships. **Roaming gang size** (`settings.capsuleers.roamingGangSize`) accepts 3–6, default 4. The existing roam
-  chance controls formation. [Gang behavior and requirements](capsuleer-population.md#persistent-roaming-gangs).
+  existing ships. **Roaming gang size** (`settings.capsuleers.roamingGangSize`) accepts 3–6, default 4.
+  **Roaming gang routine settings** controls formation chance, rally and sortie limits, recovery, and scout lead time.
+  Formation uses ordinary roam chance when the override is blank. [Gang behavior and requirements](capsuleer-population.md#persistent-roaming-gangs)
+- **Combat decisions and resupply** adjusts the estimated threat a pilot or gang will fight, pursuit horizon, retreat and repair
+  thresholds, capacitor reserves, and spare ammunition targets. Fits and legal targets are still checked through ordinary gameplay.
 - **Regional conflicts** (`settings.capsuleers.regionalConflicts`, default on) assigns existing gangs to raids, interception,
-  freight escorts and witnessed defensive responses within three lowsec or nullsec jumps, including across regional borders.
+  freight escorts and witnessed defensive responses within three lowsec or nullsec jumps by default, including across regional borders.
   **Regional operations per group**
   (`settings.capsuleers.regionalOperationsPerGroup`) accepts 1-3, default 1. Losses delay offensive launches; no replacement
-  ships are granted. Population reports groups and outcomes. [Regional behavior](capsuleer-population.md#regional-conflicts).
+  ships are granted. **Regional conflict routine settings** controls which assignments may start, operation and reporting intervals,
+  operation radius, and how quickly attack or loss pressure builds and decays. Population reports groups and outcomes.
+  [Regional behavior](capsuleer-population.md#regional-conflicts)
 - **Corporations, alliances & sovereignty** contains three switches.
   - **Automatic corporation formation and recruitment** (`settings.capsuleers.automaticRecruitment`) controls new bot-led
     corporations, advertisements, applications initiated by bots and automatic offers to human applicants.

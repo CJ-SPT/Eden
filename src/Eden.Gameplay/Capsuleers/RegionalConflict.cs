@@ -135,18 +135,18 @@ public static class RegionalConflictRules
     public static readonly long LossRecovery = TimeSpan.FromMinutes(5).Ticks;
 
     // A six-hour UTC deployment window with up to two hours of variation around a constellation's common start.
-    private const int OffensiveShiftHours = 6;
+    internal const int DefaultOffensiveShiftHours = 6;
     private const int OffensiveShiftOffsets = 5;
     private const double UnknownCombatShipStrength = 1;
 
-    public static bool OffensiveShiftOpen(int constellation, int corporation, long utcTicks)
+    public static bool OffensiveShiftOpen(int constellation, int corporation, long utcTicks, int hours = DefaultOffensiveShiftHours)
     {
         int startHour =
             (int)(TravelerRoutineRules.Mix((uint)constellation) % 24)
             + (int)(TravelerRoutineRules.Mix((uint)corporation) % OffensiveShiftOffsets)
             - OffensiveShiftOffsets / 2;
         long sinceStart = utcTicks % TimeSpan.TicksPerDay - startHour * TimeSpan.TicksPerHour;
-        return (sinceStart + TimeSpan.TicksPerDay * 2) % TimeSpan.TicksPerDay < OffensiveShiftHours * TimeSpan.TicksPerHour;
+        return (sinceStart + TimeSpan.TicksPerDay * 2) % TimeSpan.TicksPerDay < hours * TimeSpan.TicksPerHour;
     }
 
     public static bool Rivals(RegionalConflictRegion region, int group, int other) =>
@@ -182,14 +182,14 @@ public static class RegionalConflictRules
         return region with { Revision = checked(region.Revision + 1), Relationships = [.. region.Relationships, relation] };
     }
 
-    public static RegionalConflictRegion Advance(RegionalConflictRegion region, long elapsed)
+    public static RegionalConflictRegion Advance(RegionalConflictRegion region, long elapsed, CapsuleerRegionalPolicy? policy = null)
     {
         if (elapsed < region.DecayAt)
         {
             return region;
         }
         long steps = 1 + Math.Max(0, elapsed - region.DecayAt) / TimeSpan.TicksPerMinute;
-        int decay = (int)Math.Min(MaximumPressure, steps * DecayPerMinute);
+        int decay = (int)Math.Min(MaximumPressure, steps * (policy ?? CapsuleerRegionalPolicy.Default).PressureDecayPerMinute);
         return region with
         {
             Revision = checked(region.Revision + 1),
@@ -220,23 +220,28 @@ public static class RegionalConflictRules
         };
     }
 
-    public static bool NeedsReport(RegionalConflictRegion region, RegionalReport report) =>
+    public static bool NeedsReport(RegionalConflictRegion region, RegionalReport report, CapsuleerRegionalPolicy? policy = null) =>
         !region.Reports.Any(previous =>
             previous.ObserverGroupId == report.ObserverGroupId
             && previous.ShipId == report.ShipId
             && previous.Kind == report.Kind
             && previous.SystemId == report.SystemId
             && previous.GridId == report.GridId
-            && report.SeenAt < previous.SeenAt + ReportingInterval
+            && report.SeenAt < previous.SeenAt + (policy ?? CapsuleerRegionalPolicy.Default).ReportIntervalSeconds * TimeSpan.TicksPerSecond
         );
 
-    public static RegionalConflictRegion Report(RegionalConflictRegion region, RegionalReport report)
+    public static RegionalConflictRegion Report(
+        RegionalConflictRegion region,
+        RegionalReport report,
+        CapsuleerRegionalPolicy? policy = null
+    )
     {
-        if (!NeedsReport(region, report))
+        var routine = policy ?? CapsuleerRegionalPolicy.Default;
+        if (!NeedsReport(region, report, routine))
         {
             return region;
         }
-        region = Advance(region, report.SeenAt);
+        region = Advance(region, report.SeenAt, routine);
         bool danger = report.Kind is RegionalReportKind.Attack or RegionalReportKind.Loss;
         return region with
         {
@@ -253,7 +258,7 @@ public static class RegionalConflictRules
                     danger && group.Id == report.ObserverGroupId
                         ? group with
                         {
-                            Pressure = Math.Min(MaximumPressure, group.Pressure + AttackPressure),
+                            Pressure = Math.Min(MaximumPressure, group.Pressure + routine.AttackPressure),
                         }
                         : group
                 )
@@ -266,7 +271,7 @@ public static class RegionalConflictRules
                     && relation.HigherGroupId == Math.Max(report.ObserverGroupId, other)
                         ? relation with
                         {
-                            Tension = Math.Min(MaximumPressure, relation.Tension + AttackPressure),
+                            Tension = Math.Min(MaximumPressure, relation.Tension + routine.AttackPressure),
                             LastIncidentAt = report.SeenAt,
                         }
                         : relation
@@ -275,13 +280,21 @@ public static class RegionalConflictRules
         };
     }
 
-    public static RegionalConflictRegion Loss(RegionalConflictRegion region, int? victimGroup, int? attackerGroup, long ship, long elapsed)
+    public static RegionalConflictRegion Loss(
+        RegionalConflictRegion region,
+        int? victimGroup,
+        int? attackerGroup,
+        long ship,
+        long elapsed,
+        CapsuleerRegionalPolicy? policy = null
+    )
     {
         if (region.RecentLosses.Contains(ship))
         {
             return region;
         }
-        region = Advance(region, elapsed);
+        var routine = policy ?? CapsuleerRegionalPolicy.Default;
+        region = Advance(region, elapsed, routine);
         return region with
         {
             Revision = checked(region.Revision + 1),
@@ -292,8 +305,11 @@ public static class RegionalConflictRules
                         ? group with
                         {
                             Losses = checked(group.Losses + 1),
-                            Pressure = Math.Min(MaximumPressure, group.Pressure + LossPressure),
-                            NextOffensiveAt = Math.Max(group.NextOffensiveAt, checked(elapsed + LossRecovery)),
+                            Pressure = Math.Min(MaximumPressure, group.Pressure + routine.LossPressure),
+                            NextOffensiveAt = Math.Max(
+                                group.NextOffensiveAt,
+                                checked(elapsed + routine.LossRecoverySeconds * TimeSpan.TicksPerSecond)
+                            ),
                         }
                     : attackerGroup == group.Id ? group with { Kills = checked(group.Kills + 1) }
                     : group
@@ -311,7 +327,8 @@ public static class RegionalConflictRules
         int maximumActive,
         double force = double.PositiveInfinity,
         bool offensiveShift = true,
-        bool screensOnly = false
+        bool screensOnly = false,
+        CapsuleerRegionalPolicy? policy = null
     )
     {
         var group = region.Groups.FirstOrDefault(candidate => candidate.Id == groupId);
@@ -325,7 +342,9 @@ public static class RegionalConflictRules
         {
             return null;
         }
+        var routine = policy ?? CapsuleerRegionalPolicy.Default;
         var key = new RegionalOperationKey(region.RegionId, groupId, group.NextSequence);
+        long expiresAt = checked(elapsed + routine.OperationSeconds * TimeSpan.TicksPerSecond);
         RegionalOperation Create(RegionalObjective objective, RegionalRoute route, long target, string reason, long grid = 0) =>
             new(
                 key,
@@ -339,16 +358,21 @@ public static class RegionalConflictRules
                 route.Systems,
                 target,
                 elapsed,
-                checked(elapsed + RoamingGangRules.SortieTicks)
+                expiresAt
             )
             {
                 Reason = reason,
             };
         RegionalOperation? PlanScreen()
         {
+            if (!routine.SovereigntyScreens)
+            {
+                return null;
+            }
             var route = routes
                 .Where(candidate =>
                     candidate.Screen is { Covered: false } screen
+                    && candidate.Systems.Length <= (screen.Raid is null ? routine.DefenseMaximumJumps : routine.OperationMaximumJumps) + 1
                     && !region.Operations.Any(operation =>
                         operation.Objective == RegionalObjective.Screen
                         && operation.TargetGridId == screen.GridId
@@ -385,7 +409,8 @@ public static class RegionalConflictRules
         foreach (
             var report in region
                 .Reports.Where(report =>
-                    report.ObserverGroupId == groupId
+                    routine.Defense
+                    && report.ObserverGroupId == groupId
                     && report.ExpiresAt > elapsed
                     && (
                         report.Kind is RegionalReportKind.Attack or RegionalReportKind.Loss
@@ -400,7 +425,9 @@ public static class RegionalConflictRules
                 .ThenByDescending(report => report.SeenAt)
         )
         {
-            var route = routes.FirstOrDefault(route => route.Screen is null && route.SystemId == report.SystemId);
+            var route = routes.FirstOrDefault(route =>
+                route.Screen is null && route.SystemId == report.SystemId && route.Systems.Length <= routine.DefenseMaximumJumps + 1
+            );
             if (route is not null && report.GridId != 0)
             {
                 return Create(
@@ -414,7 +441,12 @@ public static class RegionalConflictRules
                 );
             }
         }
-        var escort = escorts.OrderBy(candidate => candidate.PilotId).FirstOrDefault();
+        var escort = routine.Escorts
+            ? escorts
+                .Where(candidate => candidate.Systems.Length <= routine.OperationMaximumJumps + 1)
+                .OrderBy(candidate => candidate.PilotId)
+                .FirstOrDefault()
+            : null;
         if (escort is not null)
         {
             return new(
@@ -427,7 +459,7 @@ public static class RegionalConflictRules
                 escort.Systems,
                 escort.PilotId,
                 elapsed,
-                checked(elapsed + RoamingGangRules.SortieTicks)
+                expiresAt
             )
             {
                 Reason = "Escorting an owned freight shipment along its actual route.",
@@ -437,12 +469,22 @@ public static class RegionalConflictRules
         {
             return screen;
         }
-        if (!offensiveShift || elapsed < group.NextOffensiveAt)
+        if (
+            !offensiveShift
+            || elapsed < group.NextOffensiveAt
+            || group.Pressure > routine.OffensivePressureLimit
+            || !(routine.Raids || routine.Interceptions)
+        )
         {
             return null;
         }
         var rivals = routes
-            .Where(route => route.Screen is null && !route.FriendlyAllianceSpace && Rivals(region, groupId, route.GroupId))
+            .Where(route =>
+                route.Screen is null
+                && route.Systems.Length <= routine.OperationMaximumJumps + 1
+                && !route.FriendlyAllianceSpace
+                && Rivals(region, groupId, route.GroupId)
+            )
             .OrderBy(route => route.Systems.Length)
             .ThenBy(route => TravelerRoutineRules.Mix((ulong)route.StationId ^ (ulong)group.NextSequence))
             .ToArray();
@@ -458,7 +500,7 @@ public static class RegionalConflictRules
                 grid => grid.Sum(report => report.ObservedStrength > 0 ? report.ObservedStrength : UnknownCombatShipStrength)
             );
         var freight = reports
-            .Where(report => report.Kind == RegionalReportKind.Freight && report.GridId != 0)
+            .Where(report => routine.Interceptions && report.Kind == RegionalReportKind.Freight && report.GridId != 0)
             .Select(report =>
                 (
                     Report: report,
@@ -482,7 +524,8 @@ public static class RegionalConflictRules
                 freight.Report.GridId
             );
         }
-        var objective = group.NextSequence % 2 == 0 ? RegionalObjective.Intercept : RegionalObjective.Raid;
+        var objective =
+            routine.Interceptions && (!routine.Raids || group.NextSequence % 2 == 0) ? RegionalObjective.Intercept : RegionalObjective.Raid;
         var rival = rivals
             .Select(route => (Route: route, Grid: objective == RegionalObjective.Raid && route.BeltId != 0 ? route.BeltId : route.GateId))
             .FirstOrDefault(pair => pair.Grid != 0 && opposition.GetValueOrDefault((pair.Route.SystemId, pair.Grid)) <= force);
@@ -491,7 +534,13 @@ public static class RegionalConflictRules
             : Create(objective, rival.Route, 0, "Patrolling a rival's extraction sites and transport corridor.", rival.Grid);
     }
 
-    public static RegionalConflictRegion Launch(RegionalConflictRegion region, RegionalOperation operation, long gang, long sequence)
+    public static RegionalConflictRegion Launch(
+        RegionalConflictRegion region,
+        RegionalOperation operation,
+        long gang,
+        long sequence,
+        CapsuleerRegionalPolicy? policy = null
+    )
     {
         var group = region.Groups.FirstOrDefault(candidate => candidate.Id == operation.Key.GroupId);
         if (
@@ -518,7 +567,10 @@ public static class RegionalConflictRules
                         ? group with
                         {
                             NextSequence = checked(group.NextSequence + 1),
-                            NextLaunchAt = checked(operation.IssuedAt + LaunchInterval),
+                            NextLaunchAt = checked(
+                                operation.IssuedAt
+                                + (policy ?? CapsuleerRegionalPolicy.Default).LaunchIntervalSeconds * TimeSpan.TicksPerSecond
+                            ),
                         }
                         : group
                 )

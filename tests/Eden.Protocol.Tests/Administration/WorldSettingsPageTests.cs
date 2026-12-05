@@ -3,6 +3,8 @@ using System.Globalization;
 using System.Linq.Expressions;
 using System.Net;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Mining;
 using Eden.Server.Administration;
@@ -18,6 +20,41 @@ namespace Eden.Protocol.Tests.Administration;
 
 public sealed class WorldSettingsPageTests
 {
+    [Fact]
+    public void EveryBotRoutineValueSurvivesTheFormAndAppearsInRevisionComparison()
+    {
+        WorldSettings defaults = new();
+        var json = JsonSerializer.SerializeToNode(defaults, JsonSerializerOptions.Web)!;
+        var capsuleers = json["capsuleers"]!.AsObject();
+        string[] groups = ["civilianTravel", "miningRoutine", "pve", "patrol", "combatRoutine", "regionalRoutine"];
+        int expected = 0;
+        foreach (string group in groups)
+        {
+            var settings = capsuleers[group]!.AsObject();
+            foreach (var (key, value) in settings.ToArray())
+            {
+                settings[key] = (value?.GetValueKind()) switch
+                {
+                    JsonValueKind.True => JsonValue.Create(false),
+                    JsonValueKind.False => JsonValue.Create(true),
+                    JsonValueKind.Number => JsonValue.Create(value!.GetValue<decimal>() + 1),
+                    JsonValueKind.String when key == "explorationSites" => JsonValue.Create("RelicOnly"),
+                    null => JsonValue.Create(25),
+                    _ => throw new InvalidDataException($"Test needs a different value for {group}.{key}."),
+                };
+                expected++;
+            }
+        }
+
+        var configured = json.Deserialize<WorldSettings>(JsonSerializerOptions.Web)!;
+        var form = SettingsForm.From(configured).Build();
+        Assert.Equal(configured.Capsuleers, form.Capsuleers);
+        var before = SettingsForm.From(defaults).Build();
+        var changes = ConfigurationDisplay.Compare(new() { Settings = before }, new() { Settings = form });
+        Assert.Equal(expected, changes.Count);
+        Assert.Equal(expected, ConfigurationDisplay.ActiveBotRoutines(form.Capsuleers).Count());
+    }
+
     [Fact]
     public void DecimalRangesAcceptFractionalLimitsInFrenchServerCulture()
     {

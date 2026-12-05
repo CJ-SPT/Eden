@@ -16,7 +16,8 @@ internal sealed partial class CapsuleerIndustry
         DockedPilot pilot,
         CapsuleerOrganization organization
     ) =>
-        world.Settings.Capsuleers is { RoamingPvp: true, RoamPercent: > 0, RegionalConflicts: true }
+        world.Settings.Capsuleers is { RoamingPvp: true, RegionalConflicts: true } policy
+        && policy.CombatRoutine.AllowsRoaming(policy.RoamPercent, policy.RoamingGangs)
         && pilot.StationId > 0
         && pilot.Position is null
         && catalog.Definitions.SystemSecurity.GetValueOrDefault(pilot.SystemId) >= CapsuleerProvisioningRules.MinimumSecurity

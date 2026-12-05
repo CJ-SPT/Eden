@@ -42,6 +42,7 @@ internal sealed class CapsuleerRatting(
         RattingOpponent[] Enemies,
         double SupportCapacitor,
         int MaximumClearSeconds,
+        CapsuleerCombatRoutinePolicy Combat,
         RattingAssessment Result
     );
 
@@ -289,18 +290,19 @@ internal sealed class CapsuleerRatting(
                     )
                 )
             );
-        capacitor = Math.Max(0, capacitor - ship.CapacitorCapacity * CapsuleerDefenseRules.OffensiveCapacitorReserve);
+        var combat = database.Settings.Capsuleers.CombatRoutine;
+        capacitor = Math.Max(0, capacitor - ship.CapacitorCapacity * (combat.OffensiveCapacitorReservePercent / 100d));
         ShipHealth health = new(ship.ShipId, ship.Health.Defense, ship.Health.At(now));
         var opponents = enemies.ToArray();
 
         int maximumClearSeconds = database.Settings.Capsuleers.Pve.MaximumClearSeconds;
-        var result = CachedAssessment(pilot.PilotId, health, capacitor, weapons, opponents, support, maximumClearSeconds);
+        var result = CachedAssessment(pilot.PilotId, health, capacitor, weapons, opponents, support, maximumClearSeconds, combat);
         if (!result.Capable && defenseState?.ShipId == ship.ShipId)
         {
             double reload = PendingReload(pilot, profile, ship, defenseState, now);
             if (
                 reload <= remainingTicks / (double)TimeSpan.TicksPerSecond
-                && RattingRules.CanWaitForReload(health, opponents, reload, capacitor, support, maximumClearSeconds)
+                && RattingRules.CanWaitForReload(health, opponents, reload, capacitor, support, maximumClearSeconds, combat)
             )
             {
                 return result with { AwaitingReload = true, Reason = "Waiting for owned ammunition to reload." };
@@ -316,7 +318,8 @@ internal sealed class CapsuleerRatting(
         RattingWeapon[] weapons,
         RattingOpponent[] opponents,
         double support,
-        int maximumClearSeconds
+        int maximumClearSeconds,
+        CapsuleerCombatRoutinePolicy combat
     )
     {
         if (
@@ -325,13 +328,14 @@ internal sealed class CapsuleerRatting(
             && cached.Capacitor == capacitor
             && cached.SupportCapacitor == support
             && cached.MaximumClearSeconds == maximumClearSeconds
+            && cached.Combat == combat
             && cached.Weapons.SequenceEqual(weapons)
             && cached.Enemies.SequenceEqual(opponents)
         )
         {
             return cached.Result;
         }
-        var result = RattingRules.Assess(health, capacitor, weapons, opponents, support, maximumClearSeconds);
+        var result = RattingRules.Assess(health, capacitor, weapons, opponents, support, maximumClearSeconds, combat);
         if (_assessments.Count >= MaximumCachedAssessments)
         {
             var live = LiveWorld.Find(database.Path);
@@ -348,7 +352,7 @@ internal sealed class CapsuleerRatting(
                 _assessments.Remove(cold[0]);
             }
         }
-        _assessments[pilot] = new(health, capacitor, weapons, opponents, support, maximumClearSeconds, result);
+        _assessments[pilot] = new(health, capacitor, weapons, opponents, support, maximumClearSeconds, combat, result);
         return result;
     }
 

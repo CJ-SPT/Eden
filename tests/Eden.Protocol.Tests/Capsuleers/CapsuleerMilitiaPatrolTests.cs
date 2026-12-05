@@ -170,7 +170,7 @@ public sealed partial class CapsuleerMilitiaPatrolTests(ITestOutputHelper output
         }
     }
 
-    private static void Configure(WorldDatabase database, TestClock clock, int activePilotCap = 2)
+    private static void Configure(WorldDatabase database, TestClock clock, int activePilotCap = 2, int frontlineCap = 2)
     {
         WorldInitialization.Initialize(database, clock, economy: new(false, false));
         WorldConfigurationStore configurations = new(database, clock);
@@ -191,6 +191,7 @@ public sealed partial class CapsuleerMilitiaPatrolTests(ITestOutputHelper output
                         RoamingPvp = false,
                         RegionalConflicts = false,
                         ActivePilotCap = activePilotCap,
+                        Patrol = draft.Settings.Capsuleers.Patrol with { MilitiaPilotsPerFactionPerFrontline = frontlineCap },
                     },
                 },
             },

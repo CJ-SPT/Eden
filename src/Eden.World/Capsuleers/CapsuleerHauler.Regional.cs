@@ -104,7 +104,9 @@ internal sealed partial class CapsuleerHauler
 
     private bool RegionalLaunchBlocked()
     {
-        if (!database.Settings.Capsuleers.RegionalConflicts || Live is not { } live)
+        var policy = database.Settings.Capsuleers;
+        var routine = policy.RegionalRoutine;
+        if (!policy.RegionalConflicts || !(routine.Raids || routine.Interceptions) || Live is null)
         {
             return false;
         }
@@ -329,7 +331,7 @@ internal sealed partial class CapsuleerHauler
                 grid,
                 kind,
                 Work.ActiveTicks,
-                checked(Work.ActiveTicks + RegionalConflictRules.ReportTicks)
+                database.Settings.Capsuleers.RegionalRoutine.ReportExpiresAt(Work.ActiveTicks)
             )
             {
                 ObservedStrength = kind == RegionalReportKind.CombatShip ? PvpTactics.Threat(contact.Hull) : 0,

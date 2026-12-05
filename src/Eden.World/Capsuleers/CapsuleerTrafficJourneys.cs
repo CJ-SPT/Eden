@@ -18,14 +18,14 @@ internal static partial class CapsuleerTrafficRoutes
     internal static CapsuleerTrafficRoute[] RegionalRoutes(
         CatalogDbContext catalog,
         int station,
-        CapsuleerPopulationPolicy? policy = null
+        CapsuleerPopulationPolicy? policy = null,
+        int maximumJumps = RoamingGangRules.MaximumJumps
     ) =>
         catalog
-            .Definition(s_journeys, station)
-            .Where(route => policy?.CanUse(catalog.Definitions, route) != false)
+            .Definition(maximumJumps > RoamingGangRules.MaximumJumps ? s_extendedRegionalJourneys : s_journeys, station)
+            .Where(route => route.Systems.Length <= maximumJumps + 1 && policy?.CanUse(catalog.Definitions, route) != false)
             .OrderBy(route => route.Systems.Length)
             .ThenBy(route => route.DestinationStationId)
-            .DistinctBy(route => route.Systems[^1])
             .Take(MaximumRegionalRoutes)
             .ToArray();
 
@@ -38,10 +38,9 @@ internal static partial class CapsuleerTrafficRoutes
             return null;
         }
         var map = catalog.Definition(s_capitalJourneyMaps.Nearby, source);
+        int maximumJumps = policy?.CombatRoutine.GangSortieMaximumJumps ?? RoamingGangRules.MaximumJumps;
         var destination = map
-            .StationSystems.Where(stop =>
-                stop.Jumps is > 0 and <= RoamingGangRules.MaximumJumps && policy?.CanWork(definitions, stop.Id) != false
-            )
+            .StationSystems.Where(stop => stop.Jumps > 0 && stop.Jumps <= maximumJumps && policy?.CanWork(definitions, stop.Id) != false)
             .OrderByDescending(stop => TravelerRoutineRules.Mix((uint)stop.Id ^ (ulong)seed))
             .FirstOrDefault();
         if (destination.Id == 0)
@@ -53,10 +52,13 @@ internal static partial class CapsuleerTrafficRoutes
         return new(station, endpoint, JourneyPath(graph, map, destination.Id, (ulong)seed));
     }
 
-    private static readonly CatalogDefinition<CapsuleerTrafficRoute[]> s_journeys = new(
+    private static readonly CatalogDefinition<CapsuleerTrafficRoute[]> s_journeys = RegionalJourneyDefinition(
         "capsuleer-destination-journeys",
-        LoadJourneys,
-        Estimate: routes => EntryEstimatedBytes + routes.Sum(r => EntryEstimatedBytes + r.Systems.Length * sizeof(int))
+        RoamingGangRules.MaximumJumps
+    );
+    private static readonly CatalogDefinition<CapsuleerTrafficRoute[]> s_extendedRegionalJourneys = RegionalJourneyDefinition(
+        "capsuleer-extended-regional-journeys",
+        CapsuleerRegionalPolicy.MaximumJumps
     );
 
     private static readonly CatalogDefinition<JourneyMap> s_tradeHubPaths = new(
@@ -449,19 +451,22 @@ internal static partial class CapsuleerTrafficRoutes
         return null;
     }
 
-    private static CapsuleerTrafficRoute[] LoadJourneys(CatalogDbContext catalog, int stationId)
+    private static CatalogDefinition<CapsuleerTrafficRoute[]> RegionalJourneyDefinition(string key, int maximumJumps) =>
+        new(
+            key,
+            (catalog, station) => LoadJourneys(catalog, station, maximumJumps),
+            Estimate: routes => EntryEstimatedBytes + routes.Sum(route => EntryEstimatedBytes + route.Systems.Length * sizeof(int))
+        );
+
+    private static CapsuleerTrafficRoute[] LoadJourneys(CatalogDbContext catalog, int stationId, int maximumJumps)
     {
         var graph = catalog.Definitions.GlobalDefinition(s_graph);
         int source = catalog.RequireStation(stationId).SolarSystemId;
         // Search the space a gang can patrol. A shorter highsec shortcut must not hide a viable border route.
         var map = catalog.Definition(s_capitalJourneyMaps.Nearby, source);
         return map
-            .StationSystems.Where(stop => stop.Jumps is > 0 and <= RoamingGangRules.MaximumJumps)
-            .SelectMany(stop =>
-            {
-                var systems = JourneyPath(graph, map, stop.Id);
-                return graph.Stations[stop.Id].Select(destination => new CapsuleerTrafficRoute(stationId, destination, systems));
-            })
+            .StationSystems.Where(stop => stop.Jumps > 0 && stop.Jumps <= maximumJumps)
+            .Select(stop => new CapsuleerTrafficRoute(stationId, graph.Stations[stop.Id].Min(), JourneyPath(graph, map, stop.Id)))
             .ToArray();
     }
 

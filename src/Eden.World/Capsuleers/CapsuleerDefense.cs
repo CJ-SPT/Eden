@@ -218,6 +218,7 @@ internal sealed partial class CapsuleerDefense(
     )
     {
         var world = LiveWorld.Find(database.Path);
+        var combat = database.Settings.Capsuleers.CombatRoutine;
         using var ownership = world?.Enter();
         var runtime = LiveCombatRuntime.Find(database.Path);
         var state = saved?.ShipId == pilot.ShipId ? saved : new CapsuleerDefenseState { ShipId = pilot.ShipId };
@@ -364,12 +365,13 @@ internal sealed partial class CapsuleerDefense(
                     ),
                     live.CapacitorCapacity
                 ),
-                profile.RattingWeapons
+                profile.RattingWeapons,
+                combat
             );
         bool retreat =
             forceRetreat
             || state.Retreating
-            || CapsuleerDefenseRules.Retreat(currentHealth, hasDamage || hasSupport)
+            || CapsuleerDefenseRules.Retreat(currentHealth, hasDamage || hasSupport, combat)
             || !combatShip
             || exhausted;
         if (retreat && blocked && pirateEngagementTackler is null)
@@ -461,12 +463,19 @@ internal sealed partial class CapsuleerDefense(
                 // A paid local cycle retains its duration even when that pulse fills the resource.
                 continue;
             }
-            bool enabled = Enabled(module, profile, currentHealth, live, now, offensive, moduleLocked, blocked, retreat && blocked);
+            bool enabled = Enabled(module, profile, currentHealth, live, now, offensive, moduleLocked, blocked, retreat && blocked, combat);
             var budget = budgets.GetValueOrDefault(module.Item.Id) ?? new CapsuleerModuleBudget(module.Item.Id);
             bool heated =
                 enabled
                 && moduleTarget is not null
-                && Heat(pilot, module, budget, moduleTarget, retreat && blocked || CapsuleerDefenseRules.Retreat(currentHealth, true), now);
+                && Heat(
+                    pilot,
+                    module,
+                    budget,
+                    moduleTarget,
+                    retreat && blocked || CapsuleerDefenseRules.Retreat(currentHealth, true, combat),
+                    now
+                );
             if (heated && live?.Banks.Values.FirstOrDefault(bank => bank.Contains(module.Item.Id)) is { } bank)
             {
                 heated = !bank.Any(id => budgets.GetValueOrDefault(id)?.HeatedCycles >= PvpResources.MaximumHeatedCycles);
@@ -502,7 +511,8 @@ internal sealed partial class CapsuleerDefense(
                     Math.Max(0, pilot.Position.DistanceTo(target.Position) - pilot.Flight.ShipRadius - target.Radius),
                     desired,
                     CapsuleerDefenseRules.Fraction(available, live.CapacitorCapacity),
-                    retreat
+                    retreat,
+                    combat
                 );
             }
             if (!enabled)
@@ -627,7 +637,7 @@ internal sealed partial class CapsuleerDefense(
         }
         bool recalling =
             retreat
-            && !CapsuleerDefenseRules.Retreat(currentHealth, true)
+            && !CapsuleerDefenseRules.Retreat(currentHealth, true, combat)
             && state.RecallUntil > now
             && !blocked
             && drones.HasControlled(pilot.PilotId, pilot.ShipId);
@@ -871,7 +881,8 @@ internal sealed partial class CapsuleerDefense(
         bool offensive,
         bool locked,
         bool blocked,
-        bool fightingRetreat
+        bool fightingRetreat,
+        CapsuleerCombatRoutinePolicy combat
     )
     {
         double capacitor = live is null
@@ -898,7 +909,8 @@ internal sealed partial class CapsuleerDefense(
             locked,
             blocked,
             shieldTank || !armorTank && health.Defense.Shield >= health.Defense.Armor,
-            fightingRetreat
+            fightingRetreat,
+            combat
         );
     }
 

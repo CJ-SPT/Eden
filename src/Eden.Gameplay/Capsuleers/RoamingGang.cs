@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Eden.Gameplay.Flight;
 
 namespace Eden.Gameplay.Capsuleers;
@@ -63,6 +64,9 @@ public sealed record RoamingGang(
     public string Reason { get; init; } = "Forming a hunting patrol.";
     public RegionalOperation? Regional { get; init; }
     public long RallyUntil { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? ScoutLeadSeconds { get; init; }
 }
 
 public static class RoamingGangRules
@@ -175,13 +179,15 @@ public static class RoamingGangRules
         IReadOnlyList<PilotSighting> visible,
         double opposition,
         IReadOnlyList<GangBackup>? inbound = null,
-        double holdSeconds = 0
+        double holdSeconds = 0,
+        double pursuitSeconds = PvpTactics.PursuitSeconds
     )
     {
         if (
             gang.Phase != RoamingGangPhase.Hunting
             || tackleRange <= 0
-            || PvpTactics.PursuitDistance(target.Position - position, target.Velocity, speed) > tackleRange + radius + target.Radius
+            || PvpTactics.PursuitDistance(target.Position - position, target.Velocity, speed, pursuitSeconds)
+                > tackleRange + radius + target.Radius
         )
         {
             return false;
@@ -250,7 +256,8 @@ public static class RoamingGangRules
         };
     }
 
-    public static long Departure(RoamingGang gang, PvpRole role) => checked(gang.DepartAt + (role == PvpRole.Scout ? 0 : ScoutLeadTicks));
+    public static long Departure(RoamingGang gang, PvpRole role) =>
+        checked(gang.DepartAt + (role == PvpRole.Scout ? 0 : gang.ScoutLeadSeconds * TimeSpan.TicksPerSecond ?? ScoutLeadTicks));
 
     public static long Reported(RoamingGang gang, int system, long grid, long elapsed) =>
         gang.Sighting is { } report && report.SystemId == system && report.GridId == grid && elapsed < report.ExpiresAt ? report.ShipId : 0;

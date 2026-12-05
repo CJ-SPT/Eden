@@ -40,6 +40,53 @@ public sealed class RoamingGangTests
     private const long Human = 90000001;
 
     [Fact]
+    public async Task ConfiguredGangFormsWithSoloRoamsOffAndRestoresItsDeadlines()
+    {
+        var combat = CapsuleerCombatRoutinePolicy.Default with
+        {
+            GangFormationPercent = 100,
+            GangFormationSeconds = 9,
+            GangRallyMaximumJumps = 1,
+            GangRallySeconds = 90,
+            GangSortieMaximumJumps = 1,
+            GangSortieSeconds = 150,
+            ScoutLeadSeconds = 0,
+        };
+        using var fixture = new Fixture(unattended: true, remoteMembers: 2, combatRoutine: combat, roamPercent: 0);
+        var gang = fixture.Form();
+        Assert.Null(gang.Regional);
+        Assert.Equal(2, gang.Systems.Length);
+        Assert.Equal(2, gang.Members.Count(member => member.Rally is not null));
+        Assert.Equal(TimeSpan.FromSeconds(81).Ticks, gang.RallyUntil - gang.DepartAt);
+        Assert.Equal(TimeSpan.FromSeconds(141).Ticks, gang.ReturnAt - gang.DepartAt);
+        Assert.Equal(gang.DepartAt, RoamingGangRules.Departure(gang, PvpRole.Damage));
+
+        await fixture.Live.FlushAsync();
+        fixture.Restart(unattended: true);
+        fixture.Tick();
+        var restored = fixture.Live.HaulerCheckpoints[gang.LeaderId].Work.Gang!;
+        Assert.Equal((gang.DepartAt, gang.RallyUntil, gang.ReturnAt), (restored.DepartAt, restored.RallyUntil, restored.ReturnAt));
+        Assert.Equal(restored.DepartAt, RoamingGangRules.Departure(restored, PvpRole.Damage));
+    }
+
+    [Fact]
+    public void FormingGangWakesAtItsReturnDeadlineBeforeScheduledDeparture()
+    {
+        var combat = CapsuleerCombatRoutinePolicy.Default with
+        {
+            GangFormationPercent = 100,
+            GangFormationSeconds = 300,
+            GangSortieSeconds = 60,
+        };
+        using var fixture = new Fixture(unattended: true, combatRoutine: combat);
+        var gang = fixture.Form();
+        var work = fixture.Live.HaulerCheckpoints[gang.LeaderId].Work;
+        Assert.True(gang.ReturnAt < gang.DepartAt);
+        Assert.Equal(HaulerActivity.Docked, work.Activity);
+        Assert.Equal(gang.ReturnAt, work.DueTicks);
+    }
+
+    [Fact]
     public void FormationReservesTheOnlyTacklerAndDamageDealerWithinTheConfiguredSize()
     {
         static RoamingGangRecruit Recruit(long id, bool tackle = false, bool damage = true) =>
@@ -721,7 +768,10 @@ public sealed class RoamingGangTests
             Action<string>? additionalCatalogData = null,
             int remoteMembers = 0,
             bool logisticsCatalog = false,
-            bool lowsecHome = false
+            bool lowsecHome = false,
+            CapsuleerRegionalPolicy? regionalRoutine = null,
+            CapsuleerCombatRoutinePolicy? combatRoutine = null,
+            int roamPercent = 100
         )
         {
             _world = new(legacyFounders: false, isolateRoute: true, additionalCatalogData: additionalCatalogData);
@@ -850,13 +900,15 @@ public sealed class RoamingGangTests
                 {
                     TrafficMultiplier = 10,
                     RoamingGangSize = gangSize,
+                    RegionalRoutine = regionalRoutine ?? CapsuleerRegionalPolicy.Default,
+                    CombatRoutine = combatRoutine ?? CapsuleerCombatRoutinePolicy.Default,
                     RoamingGangs = soloHull is null,
                     NullsecExpeditions = soloHull is null,
                     GateVisitors = 0,
                     Miners = false,
                     GeneratedCombatPercent = 100,
                     InterdictorPercent = 0,
-                    RoamPercent = 100,
+                    RoamPercent = roamPercent,
                     GateCamps = false,
                     BeltRatting = false,
                     AnomalyRatting = false,

@@ -14,7 +14,8 @@ namespace Eden.World.Capsuleers;
 internal sealed partial class CapsuleerIndustry
 {
     private static bool ForwardDepotsEnabled(WorldAction world) =>
-        world.Settings.Capsuleers is { EarnedPvpShips: true, RegionalConflicts: true, RoamingPvp: true, RoamPercent: > 0 };
+        world.Settings.Capsuleers is { EarnedPvpShips: true, RegionalConflicts: true, RoamingPvp: true } policy
+        && policy.CombatRoutine.AllowsRoaming(policy.RoamPercent, policy.RoamingGangs);
 
     private static CapsuleerForwardDepot? FindForwardDepot(
         EconomyTransaction world,

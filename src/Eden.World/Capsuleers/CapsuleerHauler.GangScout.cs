@@ -57,7 +57,8 @@ internal sealed partial class CapsuleerHauler
             ship.CapacitorRechargeMilliseconds,
             Math.Max(0, (Now - ship.CapacitorAt) / (double)TimeSpan.TicksPerMillisecond)
         );
-        double budget = Math.Max(0, capacitor - ship.CapacitorCapacity * CapsuleerDefenseRules.OffensiveCapacitorReserve);
+        double reserve = database.Settings.Capsuleers.CombatRoutine.OffensiveCapacitorReservePercent / 100d;
+        double budget = Math.Max(0, capacitor - ship.CapacitorCapacity * reserve);
         double duration = profile
             .Modules.Where(module => module.Effect is DogmaEffect.WarpDisruptor or DogmaEffect.WarpScrambler)
             .Select(module =>

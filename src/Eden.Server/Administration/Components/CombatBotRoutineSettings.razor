@@ -1,0 +1,346 @@
+@using Eden.Gameplay.Capsuleers
+
+@switch (Group)
+{
+    case Section.Solo:
+        <details class="routine-settings">
+            <summary>Solo and independent expedition routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Solo patrol time (seconds)"
+                                      Help="Active time for a new solo patrol before the pilot returns."
+                                      Min="30" Max="3600"
+                                      Default="@Defaults.BotPatrolSoloPatrolSeconds"
+                                      @bind-Value="Form.BotPatrolSoloPatrolSeconds" />
+                <RoutineNumberSetting Label="Solo patrol grids"
+                                      Help="Maximum locations to check on a new solo patrol."
+                                      Min="1" Max="12"
+                                      Default="@Defaults.BotPatrolSoloMaximumGrids"
+                                      @bind-Value="Form.BotPatrolSoloMaximumGrids" />
+                <RoutineNumberSetting Label="Solo pursuit range (metres)"
+                                      Help="Maximum distance at which solo patrols consider or continue tracking a contact."
+                                      Min="5000" Max="75000"
+                                      Default="@Defaults.BotPatrolSoloPursuitMeters"
+                                      @bind-Value="Form.BotPatrolSoloPursuitMeters" />
+                <RoutineNumberSetting Label="Directional search cone (degrees)"
+                                      Help="Angular tolerance when a solo patrol searches the area of its current grid."
+                                      Min="1" Max="45"
+                                      Default="@Defaults.BotPatrolSoloSearchConeDegrees"
+                                      @bind-Value="Form.BotPatrolSoloSearchConeDegrees" />
+                <RoutineNumberSetting Label="Minimum solo grid dwell (seconds)"
+                                      Help="Lower end of the seeded time a pilot spends watching a grid."
+                                      Min="1" Max="300"
+                                      Default="@Defaults.BotPatrolSoloGridDwellMinimumSeconds"
+                                      @bind-Value="Form.BotPatrolSoloGridDwellMinimumSeconds" />
+                <RoutineNumberSetting Label="Maximum solo grid dwell (seconds)"
+                                      Help="Upper end of the seeded time a pilot spends watching a grid."
+                                      Min="1" Max="300"
+                                      Default="@Defaults.BotPatrolSoloGridDwellMaximumSeconds"
+                                      @bind-Value="Form.BotPatrolSoloGridDwellMaximumSeconds" />
+                <RoutineNumberSetting Label="Solo scan interval (%)"
+                                      Help="Scales time between patrol scans. Lower values shorten the interval."
+                                      Min="25" Max="400"
+                                      Default="@Defaults.BotPatrolSoloLookIntervalPercent"
+                                      @bind-Value="Form.BotPatrolSoloLookIntervalPercent" />
+                <RoutineNumberSetting Label="Ratting expedition chance (%)"
+                                      Help="Chance an eligible pilot departs for independent nullsec belt ratting."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotPatrolExpeditionRattingPercent"
+                                      @bind-Value="Form.BotPatrolExpeditionRattingPercent" />
+                <RoutineNumberSetting Label="Independent roaming chance (%)"
+                                      Help="Chance for an eligible independent roam. Enter −1 to use the ordinary roam chance."
+                                      Min="-1" Max="100"
+                                      Default="@Defaults.BotPatrolExpeditionRoamingPercent" DefaultText="uses ordinary roam chance"
+                                      @bind-Value="Form.BotPatrolExpeditionRoamingPercent" />
+                <RoutineNumberSetting Label="Independent expedition radius (jumps)"
+                                      Help="Maximum stargate jumps to a new expedition destination."
+                                      Min="1" Max="12"
+                                      Default="@Defaults.BotPatrolExpeditionMaximumJumps"
+                                      @bind-Value="Form.BotPatrolExpeditionMaximumJumps" />
+                <RoutineNumberSetting Label="Extra systems to search"
+                                      Help="Adjacent systems a quiet independent hunt may search after its first destination."
+                                      Min="0" Max="6"
+                                      Default="@Defaults.BotPatrolExpeditionAdditionalHuntSystems"
+                                      @bind-Value="Form.BotPatrolExpeditionAdditionalHuntSystems" />
+                <RoutineNumberSetting Label="Independent hunt time (seconds)"
+                                      Help="Active time limit for a new independent hunt."
+                                      Min="30" Max="3600"
+                                      Default="@Defaults.BotPatrolExpeditionHuntSeconds"
+                                      @bind-Value="Form.BotPatrolExpeditionHuntSeconds" />
+            </div>
+        </details>
+        break;
+    case Section.Camp:
+        <details class="routine-settings">
+            <summary>Gate camp routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Gate camp closed interval (seconds)"
+                                      Help="Cool-off between camp shifts. Enter −1 to match the shift duration or 0 for back-to-back shifts."
+                                      Min="-1" Max="3600"
+                                      Default="@Defaults.BotPatrolCampClosedSeconds" DefaultText="matches shift duration"
+                                      @bind-Value="Form.BotPatrolCampClosedSeconds" />
+                <RoutineNumberSetting Label="Gate camp withdrawal threat ratio"
+                                      Help="Withdraw when estimated opponent strength exceeds friendly strength by this ratio."
+                                      Min="1" Max="5" Step="0.1"
+                                      Default="@Defaults.BotPatrolCampWithdrawThreatRatio"
+                                      @bind-Value="Form.BotPatrolCampWithdrawThreatRatio" />
+            </div>
+        </details>
+        break;
+    case Section.Militia:
+        <details class="routine-settings">
+            <summary>Faction warfare routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Pilots per faction per Frontline"
+                                      Help="Concurrent patrol slots at a Frontline. Zero stops new dispatch."
+                                      Min="0" Max="8"
+                                      Default="@Defaults.BotPatrolMilitiaPilotsPerFactionPerFrontline"
+                                      @bind-Value="Form.BotPatrolMilitiaPilotsPerFactionPerFrontline" />
+                <RoutineNumberSetting Label="Militia recruitment search (jumps)"
+                                      Help="Maximum route distance to recruit or stage a new faction warfare pilot."
+                                      Min="0" Max="12"
+                                      Default="@Defaults.BotPatrolMilitiaRecruitmentJumps"
+                                      @bind-Value="Form.BotPatrolMilitiaRecruitmentJumps" />
+                <RoutineNumberSetting Label="Militia sortie radius (jumps)"
+                                      Help="Maximum distance from the selected staging station to an eligible Frontline."
+                                      Min="0" Max="12"
+                                      Default="@Defaults.BotPatrolMilitiaSortieJumps"
+                                      @bind-Value="Form.BotPatrolMilitiaSortieJumps" />
+                <RoutineNumberSetting Label="Militia review interval (seconds)"
+                                      Help="Time between reviews of new patrol opportunities."
+                                      Min="15" Max="3600"
+                                      Default="@Defaults.BotPatrolMilitiaReviewSeconds"
+                                      @bind-Value="Form.BotPatrolMilitiaReviewSeconds" />
+                <RoutineNumberSetting Label="Militia patrol duration (seconds)"
+                                      Help="Active time limit for a new militia patrol."
+                                      Min="60" Max="7200"
+                                      Default="@Defaults.BotPatrolMilitiaPatrolSeconds"
+                                      @bind-Value="Form.BotPatrolMilitiaPatrolSeconds" />
+            </div>
+        </details>
+        break;
+    case Section.Gang:
+        <details class="routine-settings">
+            <summary>Roaming gang routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Gang formation chance (%)"
+                                      Help="Chance per eligible departure to assemble a gang. Leave blank to use the ordinary roam chance."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCombatGangFormationPercent" DefaultText="uses ordinary roam chance"
+                                      @bind-Value="Form.BotCombatGangFormationPercent" />
+                <RoutineNumberSetting Label="Gang rally radius (jumps)"
+                                      Help="Farthest starting dock for gang members. Zero recruits at the same station."
+                                      Min="0" Max="8"
+                                      Default="@Defaults.BotCombatGangRallyMaximumJumps"
+                                      @bind-Value="Form.BotCombatGangRallyMaximumJumps" />
+                <RoutineNumberSetting Label="Gang rally time (seconds)"
+                                      Help="Time allowed for remote members to reach the rally point."
+                                      Min="30" Max="3600"
+                                      Default="@Defaults.BotCombatGangRallySeconds"
+                                      @bind-Value="Form.BotCombatGangRallySeconds" />
+                <RoutineNumberSetting Label="Gang formation delay (seconds)"
+                                      Help="Time available to assemble available members before departure."
+                                      Min="5" Max="300"
+                                      Default="@Defaults.BotCombatGangFormationSeconds"
+                                      @bind-Value="Form.BotCombatGangFormationSeconds" />
+                <RoutineNumberSetting Label="Ordinary gang roam radius (jumps)"
+                                      Help="Maximum destination distance for a new ordinary gang roam."
+                                      Min="1" Max="8"
+                                      Default="@Defaults.BotCombatGangSortieMaximumJumps"
+                                      @bind-Value="Form.BotCombatGangSortieMaximumJumps" />
+                <RoutineNumberSetting Label="Ordinary gang sortie (seconds)"
+                                      Help="Active time allowed on a new ordinary gang sortie."
+                                      Min="60" Max="3600"
+                                      Default="@Defaults.BotCombatGangSortieSeconds"
+                                      @bind-Value="Form.BotCombatGangSortieSeconds" />
+                <RoutineNumberSetting Label="Gang recovery interval (seconds)"
+                                      Help="Minimum recovery time applied by a new gang reset."
+                                      Min="1" Max="3600"
+                                      Default="@Defaults.BotCombatGangRecoverySeconds"
+                                      @bind-Value="Form.BotCombatGangRecoverySeconds" />
+                <RoutineNumberSetting Label="Gang scout lead (seconds)"
+                                      Help="Lead time assigned to scouts when a new gang issues its travel command."
+                                      Min="0" Max="60"
+                                      Default="@Defaults.BotCombatScoutLeadSeconds"
+                                      @bind-Value="Form.BotCombatScoutLeadSeconds" />
+            </div>
+        </details>
+        break;
+    case Section.Tactics:
+        <details class="routine-settings">
+            <summary>Combat decisions and resupply</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Cautious engagement threat (%)"
+                                      Help="Maximum estimated opposing strength relative to friendly strength before a cautious pilot declines a fight."
+                                      Min="25" Max="500"
+                                      Default="@Defaults.BotCombatEngagementThreatPercent"
+                                      @bind-Value="Form.BotCombatEngagementThreatPercent" />
+                <RoutineNumberSetting Label="Gang withdrawal threat (%)"
+                                      Help="Withdraw when estimated opposing strength exceeds this percentage of friendly strength."
+                                      Min="50" Max="1000"
+                                      Default="@Defaults.BotCombatGangWithdrawalThreatPercent"
+                                      @bind-Value="Form.BotCombatGangWithdrawalThreatPercent" />
+                <RoutineNumberSetting Label="Pursuit estimate horizon (seconds)"
+                                      Help="Time horizon for estimating whether a target can be intercepted."
+                                      Min="1" Max="120"
+                                      Default="@Defaults.BotCombatPursuitSeconds"
+                                      @bind-Value="Form.BotCombatPursuitSeconds" />
+                <RoutineNumberSetting Label="Combined health retreat threshold (%)"
+                                      Help="Effective shield, armour and structure threshold below which bot defense considers retreating."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCombatRetreatHealthPercent"
+                                      @bind-Value="Form.BotCombatRetreatHealthPercent" />
+                <RoutineNumberSetting Label="Structure retreat threshold (%)"
+                                      Help="Structure health threshold below which bot defense considers retreating."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCombatRetreatStructurePercent"
+                                      @bind-Value="Form.BotCombatRetreatStructurePercent" />
+                <RoutineNumberSetting Label="Start repair below (%)"
+                                      Help="Health threshold for activating eligible fitted repair modules."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCombatRepairBelowPercent"
+                                      @bind-Value="Form.BotCombatRepairBelowPercent" />
+                <RoutineNumberSetting Label="Start capacitor booster below (%)"
+                                      Help="Capacitor threshold for activating an eligible fitted booster with charges."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCombatCapacitorBoosterBelowPercent"
+                                      @bind-Value="Form.BotCombatCapacitorBoosterBelowPercent" />
+                <RoutineNumberSetting Label="Offensive capacitor reserve (%)"
+                                      Help="Minimum capacitor reserve held back from eligible offensive module use."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCombatOffensiveCapacitorReservePercent"
+                                      @bind-Value="Form.BotCombatOffensiveCapacitorReservePercent" />
+                <RoutineNumberSetting Label="Propulsion capacitor reserve (%)"
+                                      Help="Minimum capacitor reserve for ordinary propulsion decisions."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCombatPropulsionCapacitorReservePercent"
+                                      @bind-Value="Form.BotCombatPropulsionCapacitorReservePercent" />
+                <RoutineNumberSetting Label="Emergency capacitor threshold (%)"
+                                      Help="Below this level a pilot whose available weapons all need capacitor can withdraw."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCombatEmergencyCapacitorPercent"
+                                      @bind-Value="Form.BotCombatEmergencyCapacitorPercent" />
+                <RoutineNumberSetting Label="Emergency defense health threshold (%)"
+                                      Help="Health threshold for starting eligible assault damage control or signature suppression."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCombatEmergencyDefenseBelowPercent"
+                                      @bind-Value="Form.BotCombatEmergencyDefenseBelowPercent" />
+                <RoutineNumberSetting Label="Additional magazines for resupply"
+                                      Help="Number of spare magazines sought during new station resupply and starter supply."
+                                      Min="0" Max="20"
+                                      Default="@Defaults.BotCombatSpareMagazines"
+                                      @bind-Value="Form.BotCombatSpareMagazines" />
+            </div>
+        </details>
+        break;
+    case Section.Regional:
+        <details class="routine-settings">
+            <summary>Regional conflict routine settings</summary>
+            <div class="settings-fields">
+                <SettingField Label="Launch regional raids"
+                              Help="Allow new regional raids. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotRegionalRaids"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Launch regional interceptions"
+                              Help="Intercept reported rival freight or patrol a rival transport gate. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotRegionalInterceptions"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Escort regional freight"
+                              Help="Assign gangs to eligible shipments. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotRegionalEscorts"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Respond to regional threats"
+                              Help="Respond to reported attacks or sightings of rival combat ships in home territory. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotRegionalDefense"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Screen friendly sovereignty operations"
+                              Help="Allow regional gangs to respond to eligible sovereignty requests. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotRegionalSovereigntyScreens"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <RoutineNumberSetting Label="Regional offense and escort radius (jumps)"
+                                      Help="Maximum radius for new raids, intercepts, escorts and allied raid support."
+                                      Min="0" Max="8"
+                                      Default="@Defaults.BotRegionalOperationMaximumJumps"
+                                      @bind-Value="Form.BotRegionalOperationMaximumJumps" />
+                <RoutineNumberSetting Label="Regional defense radius (jumps)"
+                                      Help="Maximum radius for witnessed defense and friendly sovereignty screens."
+                                      Min="0" Max="8"
+                                      Default="@Defaults.BotRegionalDefenseMaximumJumps"
+                                      @bind-Value="Form.BotRegionalDefenseMaximumJumps" />
+                <RoutineNumberSetting Label="Regional operation time (seconds)"
+                                      Help="Active time limit assigned to new operations, including formation and travel."
+                                      Min="30" Max="3600"
+                                      Default="@Defaults.BotRegionalOperationSeconds"
+                                      @bind-Value="Form.BotRegionalOperationSeconds" />
+                <RoutineNumberSetting Label="Regional launch interval (seconds)"
+                                      Help="Minimum wait applied between new launches."
+                                      Min="0" Max="3600"
+                                      Default="@Defaults.BotRegionalLaunchIntervalSeconds"
+                                      @bind-Value="Form.BotRegionalLaunchIntervalSeconds" />
+                <RoutineNumberSetting Label="Regional loss recovery (seconds)"
+                                      Help="Delay imposed on new offensive launches after a loss."
+                                      Min="0" Max="3600"
+                                      Default="@Defaults.BotRegionalLossRecoverySeconds"
+                                      @bind-Value="Form.BotRegionalLossRecoverySeconds" />
+                <RoutineNumberSetting Label="Regional sighting lifetime (seconds)"
+                                      Help="Time a new sighting remains usable for dispatch."
+                                      Min="10" Max="3600"
+                                      Default="@Defaults.BotRegionalReportLifetimeSeconds"
+                                      @bind-Value="Form.BotRegionalReportLifetimeSeconds" />
+                <RoutineNumberSetting Label="Regional sighting interval (seconds)"
+                                      Help="Minimum reporting interval. Keep it within the sighting lifetime."
+                                      Min="1" Max="3600"
+                                      Default="@Defaults.BotRegionalReportIntervalSeconds"
+                                      @bind-Value="Form.BotRegionalReportIntervalSeconds" />
+                <RoutineNumberSetting Label="Corporate offensive shift (hours)"
+                                      Help="Length of one rotation in a corporation’s offensive deployment window."
+                                      Min="1" Max="24"
+                                      Default="@Defaults.BotRegionalOffensiveShiftHours"
+                                      @bind-Value="Form.BotRegionalOffensiveShiftHours" />
+                <RoutineNumberSetting Label="Pressure from recorded attacks"
+                                      Help="Pressure added when a regional group is attacked."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotRegionalAttackPressure"
+                                      @bind-Value="Form.BotRegionalAttackPressure" />
+                <RoutineNumberSetting Label="Pressure from losses"
+                                      Help="Pressure added when a regional group loses a ship."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotRegionalLossPressure"
+                                      @bind-Value="Form.BotRegionalLossPressure" />
+                <RoutineNumberSetting Label="Regional pressure decay per minute"
+                                      Help="Pressure removed per minute during decay."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotRegionalPressureDecayPerMinute"
+                                      @bind-Value="Form.BotRegionalPressureDecayPerMinute" />
+                <RoutineNumberSetting Label="Offensive pressure limit"
+                                      Help="New ordinary raids and interceptions pause if local pressure exceeds this limit."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotRegionalOffensivePressureLimit"
+                                      @bind-Value="Form.BotRegionalOffensivePressureLimit" />
+            </div>
+        </details>
+        break;
+}
+
+@code {
+    public enum Section { Solo, Camp, Militia, Gang, Tactics, Regional }
+
+    private static readonly SettingsForm Defaults = new();
+
+    [Parameter, EditorRequired] public SettingsForm Form { get; set; } = default!;
+    [Parameter, EditorRequired] public Section Group { get; set; }
+}

@@ -18,6 +18,30 @@ namespace Eden.Protocol.Tests.Capsuleers;
 
 public sealed class PatrolTests
 {
+    [Fact]
+    public void SoloPatrolPolicyControlsGridTimingAndContactRange()
+    {
+        var patrol = new CapsuleerPatrolPolicy
+        {
+            SoloPursuitMeters = 10_000,
+            SoloGridDwellMinimumSeconds = 15,
+            SoloGridDwellMaximumSeconds = 15,
+            SoloLookIntervalPercent = 200,
+            ExpeditionRattingPercent = 0,
+            ExpeditionRoamingPercent = 100,
+        };
+        patrol.Validate();
+        Assert.Equal(15, PatrolRules.DwellSeconds(42, 123, patrol));
+        Assert.Equal(TimeSpan.FromSeconds(30).Ticks, PatrolRules.GridDeparture(42, 100, 123, TimeSpan.FromSeconds(15).Ticks, null, patrol));
+        Assert.Equal(2 * PilotAwareness.LookSeconds(42), PatrolRules.LookSeconds(42, patrol));
+        Assert.False(PatrolRules.InPursuitRange(new(0, 0, 0), new(0, 0, 0), new(11_000, 0, 0), patrol.SoloPursuitMeters));
+        Assert.True(PatrolRules.InPursuitRange(new(0, 0, 0), new(0, 0, 0), new(11_000, 0, 0), PatrolRules.PursuitMeters));
+        Assert.False(NullsecExpeditionRules.ShouldRat(0, patrol.ExpeditionRattingPercent));
+        Assert.Equal(100, patrol.ExpeditionRoamChance(0));
+        Assert.Equal(25, CapsuleerPatrolPolicy.Default.ExpeditionRoamChance(25));
+        Assert.Throws<InvalidDataException>(() => (patrol with { SoloGridDwellMaximumSeconds = 14 }).Validate());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

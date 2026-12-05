@@ -174,7 +174,8 @@ internal sealed partial class CapsuleerHauler
             || !profile.RattingWeapons.Any(w => w.AvailableShots > 0)
             || CapsuleerDefenseRules.Retreat(
                 PilotHealthStore.Read(_operation.World, Pilot.ShipId, ShipHealth.DefenseFrom(profile.ShipAttributes), Now),
-                true
+                true,
+                policy.CombatRoutine
             )
             || Work.Journey is { } current && Pilot.StationId != current.DestinationStationId
         )

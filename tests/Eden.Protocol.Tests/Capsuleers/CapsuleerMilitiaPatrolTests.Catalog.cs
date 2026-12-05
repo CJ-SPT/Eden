@@ -2,6 +2,7 @@ using System.Text.Json;
 using Eden.Data.Catalog.FactionWarfare;
 using Eden.Gameplay.FactionWarfare;
 using Eden.Gameplay.Flight;
+using Eden.Gameplay.Inventory;
 using Eden.World.Catalog;
 using Eden.World.FactionWarfare;
 using Microsoft.EntityFrameworkCore;
@@ -94,7 +95,11 @@ public sealed partial class CapsuleerMilitiaPatrolTests
                 (3870,'Gallente Mining Station',15,0,28083),(14,'Moon',8,0,0);
             """
         );
-        AddSource("client/stationoperations", operation, new { services = new[] { 7 } });
+        AddSource(
+            "client/stationoperations",
+            operation,
+            new { services = new[] { (int)StationService.Market, (int)StationService.Fitting } }
+        );
         AddSystem(scenario.Frontline, scenario.DefenderFaction);
         AddSystem(scenario.BorderSystem, scenario.AttackerFaction);
         AddSystem(scenario.AttackerSystem, scenario.AttackerFaction);

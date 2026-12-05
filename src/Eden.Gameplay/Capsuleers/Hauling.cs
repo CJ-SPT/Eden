@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.FactionWarfare;
@@ -97,6 +98,13 @@ public sealed record MilitiaPatrolProgress(
 )
 {
     public int StagingStationId { get; init; }
+
+    // Saved before a staging trip so a later revision cannot shorten its sortie route.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? StagingSortieJumps { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? RefugeSearchJumps { get; init; }
     public ulong RouteDraw { get; init; }
     public CapsuleerPvpFitGoal? StagingFit { get; init; }
     public int SystemId => Site.SystemId;

@@ -73,7 +73,10 @@ internal sealed partial class CapsuleerHauler
         var policy = world.Settings.Capsuleers;
         bool expeditionAllowed =
             shopping.PvpExpeditionSystemId is not int objective
-            || policy.NullsecExpeditions && policy.RoamingPvp && policy.RoamPercent > 0 && policy.CanWork(catalog.Definitions, objective);
+            || policy.NullsecExpeditions
+                && policy.RoamingPvp
+                && policy.Patrol.ExpeditionRoamChance(policy.RoamPercent) > 0
+                && policy.CanWork(catalog.Definitions, objective);
         var purchase =
             fitRoute is null || !expeditionAllowed
                 ? default
@@ -85,7 +88,8 @@ internal sealed partial class CapsuleerHauler
                     Now,
                     shopping.PvpExpeditionSystemId ?? staging.SolarSystemId,
                     CapsuleerIndustry.PvpRouteVisitsHighSecurity(catalog, fitRoute),
-                    stagedShoppingFit: selected
+                    stagedShoppingFit: selected,
+                    expedition: shopping.PvpExpeditionSystemId.HasValue
                 );
         _operation.MarketChanged |= purchase.MarketChanged;
         if (purchase.Boarded)

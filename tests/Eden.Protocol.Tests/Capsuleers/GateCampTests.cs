@@ -1,12 +1,87 @@
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Flight;
+using Eden.Server;
 using Eden.Server.Administration;
 using Eden.World.Capsuleers;
+using Eden.World.Configuration;
+using Eden.World.Runtime;
+using Eden.World.Storage;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Capsuleers;
 
 public sealed class GateCampTests
 {
+    [Fact]
+    public void CampShiftsSupportSeparateClosedIntervalsAndConsecutiveShifts()
+    {
+        const long second = TimeSpan.TicksPerSecond;
+        Assert.Equal(180 * second, GateCampRules.End(179 * second, 180, 30));
+        Assert.Equal(0, GateCampRules.End(180 * second, 180, 30));
+        Assert.Equal(390 * second, GateCampRules.End(210 * second, 180, 30));
+        Assert.Equal(360 * second, GateCampRules.End(180 * second, 180, 0));
+        Assert.Equal(0, GateCampRules.End(210 * second, 180));
+    }
+
+    [Fact]
+    public void ReopenReservesTheSavedCampBeforeOfferingAChangedShift()
+    {
+        const int system = 30000141;
+        const long oldUntil = 240 * TimeSpan.TicksPerSecond;
+        using CapsuleerHaulerTests.Fixture fixture = new(isolateRoute: true);
+        var founder = fixture.Founder();
+        int gate = fixture.Database.Catalog.GatesInSystem(system).First().Id;
+        using (WorldDbContext saved = new(fixture.Database.Path))
+        {
+            // This isolated one-gate system admits its saved traveler under the odd world seed.
+            saved.Database.ExecuteSqlRaw("INSERT OR REPLACE INTO WorldCapsuleerProvisioning(Id,WorldSeed) VALUES(1,1)");
+            var initial =
+                HaulerCheckpoint.Read(founder.Progress)
+                ?? new(HaulerActivity.Flying, 0, 0, founder.FounderShipId, founder.SourceStationId, gate, new NavigationState().Capture());
+            var work = initial with
+            {
+                Ratting = new(founder.SourceStationId, [gate], 0, oldUntil)
+                {
+                    Patrol = new(PatrolKind.GateCamp, system) { Camp = new(gate, oldUntil, CampRole.Scout) },
+                },
+                DueTicks = oldUntil,
+            };
+            new HaulerCheckpoint(founder.PilotId, work).Apply(saved);
+        }
+        var configuration = new WorldConfigurationStore(fixture.Database, fixture.Clock);
+        var state = configuration.Read();
+        var draft = state.Active.Draft;
+        configuration.Save(
+            state.Generation,
+            draft with
+            {
+                Settings = draft.Settings with
+                {
+                    Capsuleers = draft.Settings.Capsuleers with
+                    {
+                        CampSeconds = 120,
+                        Patrol = new() { CampClosedSeconds = 0 },
+                    },
+                },
+            },
+            "change camp schedule"
+        );
+        WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        Assert.Equal(oldUntil, HaulerCheckpoint.Read(fixture.Founder().Progress)?.Ratting?.Patrol?.Camp?.Until);
+        using var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
+        host.GetRequiredService<CapsuleerScheduler>()
+            .Synchronize(() => host.GetRequiredService<CapsuleerActivitySource>().StartUnattended());
+        Assert.Equal(
+            oldUntil,
+            host.GetRequiredService<LiveWorld>().HaulerCheckpoints.GetValueOrDefault(founder.PilotId)?.Work.Ratting?.Patrol?.Camp?.Until
+        );
+        var camps = host.GetRequiredService<CapsuleerDefense>().Camps;
+        Assert.Null(camps.At(system, gate, GateCampRules.End(0, 120, 0), 0));
+        Assert.True(camps.At(system, gate, oldUntil, 0)!.Member(founder.PilotId));
+    }
+
     [Fact]
     public void ThreePilotsCoordinateOnOneGateAndDisperseAtTheShiftBoundary()
     {

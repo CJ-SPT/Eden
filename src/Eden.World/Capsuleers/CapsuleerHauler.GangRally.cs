@@ -20,12 +20,17 @@ internal sealed partial class CapsuleerHauler
 
             var catalog = _operation.Catalog;
             var policy = database.Settings.Capsuleers;
+            int maximumJumps = policy.CombatRoutine.GangRallyMaximumJumps;
+            if (maximumJumps == 0)
+            {
+                yield break;
+            }
             var avoided = NullsecThreats();
             var nearby = CapsuleerTrafficRoutes.Nearby(
                 catalog,
                 Pilot.SystemId,
                 (HullClass)Pilot.ShipGroupId,
-                RoamingGangRules.MaximumRallyJumps,
+                maximumJumps,
                 avoided,
                 allowHighSecurity: false
             );
@@ -99,7 +104,7 @@ internal sealed partial class CapsuleerHauler
             _work = Work with
             {
                 Activity = HaulerActivity.Docked,
-                DueTicks = checked(Work.ActiveTicks + TimeSpan.TicksPerSecond),
+                DueTicks = Math.Min(Math.Min(gang.RallyUntil, gang.ReturnAt), checked(Work.ActiveTicks + TimeSpan.TicksPerSecond)),
                 WaitingReason = "Waiting for the roaming gang to rally.",
             };
             return true;

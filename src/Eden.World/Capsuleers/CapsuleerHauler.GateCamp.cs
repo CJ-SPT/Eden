@@ -14,7 +14,7 @@ internal sealed partial class CapsuleerHauler
         {
             return false;
         }
-        long until = GateCampRules.End(Work.ActiveTicks, policy.CampSeconds);
+        long until = GateCampRules.End(Work.ActiveTicks, policy.CampSeconds, policy.Patrol.CampClosedSeconds);
         if (until <= Work.ActiveTicks)
         {
             return false;
@@ -77,7 +77,8 @@ internal sealed partial class CapsuleerHauler
         double friendlyStrength =
             PvpTactics.Threat((Eden.Gameplay.Ships.HullClass)Pilot.ShipGroupId)
             + seen.Where(Ally).Sum(contact => PvpTactics.Threat(contact.Hull));
-        if (opponents.Sum(contact => PvpTactics.Threat(contact.Hull)) > friendlyStrength * 2)
+        double withdrawalRatio = (double)database.Settings.Capsuleers.Patrol.CampWithdrawThreatRatio;
+        if (opponents.Sum(contact => PvpTactics.Threat(contact.Hull)) > friendlyStrength * withdrawalRatio)
         {
             watch.Dispersing = true;
             watch.Leave(pilotId);

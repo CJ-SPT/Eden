@@ -76,7 +76,7 @@ internal static class RegionalConflictStore
             grid,
             RegionalReportKind.Attack,
             elapsed,
-            checked(elapsed + RegionalConflictRules.ReportTicks)
+            database.Settings.Capsuleers.RegionalRoutine.ReportExpiresAt(elapsed)
         );
         if (NeedsReport(database, home.SystemId, report))
         {
@@ -111,7 +111,7 @@ internal static class RegionalConflictStore
         var row =
             world.Set<SavedRegionalConflict>().Find(system.RegionId)
             ?? world.Add(new SavedRegionalConflict { RegionId = system.RegionId, State = new(system.RegionId, 0) }).Entity;
-        var region = RegionalConflictRules.Advance(row.State, elapsed);
+        var region = RegionalConflictRules.Advance(row.State, elapsed, world.Settings.Capsuleers.RegionalRoutine);
         string name = catalog.Definitions.Constellations.GetValueOrDefault(system.ConstellationId)?.Name ?? system.Name;
         region = RegionalConflictRules.Discover(region, new(home.GroupId, $"{name} patrol", system.Id, home.StationId));
         row.State = region;
@@ -132,9 +132,11 @@ internal static class RegionalConflictStore
         bool raidSupport = false
     )
     {
+        var policy = world.Settings.Capsuleers;
+        var routine = policy.RegionalRoutine;
         var source = catalog.RequireSystem(catalog.RequireStation(station).SolarSystemId);
         List<RegionalRoute> routes = [];
-        if (leader?.Identity.AllianceId is int allianceId && entosis is not null)
+        if (routine.SovereigntyScreens && leader?.Identity.AllianceId is int allianceId && entosis is not null)
         {
             routes.AddRange(
                 ScreenRoutes(world, catalog, entosis, allianceId, station, (HullClass)leader.ShipGroupId, elapsed, now, raidSupport)
@@ -153,11 +155,17 @@ internal static class RegionalConflictStore
                 routes,
                 [],
                 elapsed,
-                world.Settings.Capsuleers.RegionalOperationsPerGroup,
-                screensOnly: true
+                policy.RegionalOperationsPerGroup,
+                screensOnly: true,
+                policy: routine
             );
         }
-        var journeys = CapsuleerTrafficRoutes.RegionalRoutes(catalog, station, world.Settings.Capsuleers);
+        var journeys = CapsuleerTrafficRoutes.RegionalRoutes(
+            catalog,
+            station,
+            policy,
+            Math.Max(routine.OperationMaximumJumps, routine.DefenseMaximumJumps)
+        );
         int? alliance = leader?.Identity.AllianceId;
         foreach (var journey in journeys.Prepend(new(station, station, [source.Id])))
         {
@@ -206,16 +214,20 @@ internal static class RegionalConflictStore
         {
             region = RegionalConflictRules.Compete(region, source.ConstellationId, rival);
         }
-        var localCouriers = world
-            .Filter<SavedCapsuleerAgent>(agent => agent.CommunitySystemId == source.Id && agent.Career == CapsuleerCareer.Hauling)
-            .Select(agent => agent.PilotId)
-            .Take(RegionalConflictRules.MaximumReports);
-        var corporateCouriers = leader is { CorpId: >= CorporationRules.FirstCorporationId }
+        bool escortEnabled = routine.Escorts && routine.OperationMaximumJumps > 0;
+        var localCouriers = escortEnabled
             ? world
-                .Filter<Pilot>(pilot => pilot.CorporationId == leader.CorpId)
-                .Select(pilot => pilot.Id)
+                .Filter<SavedCapsuleerAgent>(agent => agent.CommunitySystemId == source.Id && agent.Career == CapsuleerCareer.Hauling)
+                .Select(agent => agent.PilotId)
                 .Take(RegionalConflictRules.MaximumReports)
             : Enumerable.Empty<long>();
+        var corporateCouriers =
+            escortEnabled && leader is { CorpId: >= CorporationRules.FirstCorporationId }
+                ? world
+                    .Filter<Pilot>(pilot => pilot.CorporationId == leader.CorpId)
+                    .Select(pilot => pilot.Id)
+                    .Take(RegionalConflictRules.MaximumReports)
+                : Enumerable.Empty<long>();
         var escorts = localCouriers
             .AsEnumerable()
             .Union(corporateCouriers)
@@ -231,7 +243,8 @@ internal static class RegionalConflictStore
                 && checkpoint.Work.Freight is { Stacks.Length: > 0 }
                 && checkpoint.Work.Journey is { } trip
                 && trip.SourceStationId == station
-                && trip.Systems.Length is > 1 and <= RoamingGangRules.MaximumJumps + 1
+                && trip.Systems.Length > 1
+                && trip.Systems.Length <= routine.OperationMaximumJumps + 1
                 && trip.Systems.All(system => CapsuleerTrafficRoutes.IsRoamingSpace(catalog.Definitions, system))
             )
             .Where(checkpoint =>
@@ -264,7 +277,9 @@ internal static class RegionalConflictStore
                 catalog.Definitions.Stations.TryGetValue(corporation.StationId, out var headquarters)
                 && CapsuleerTrafficRoutes.IsRoamingSpace(catalog.Definitions, headquarters.SolarSystemId);
             int staging = localHeadquarters ? catalog.RequireSystem(headquarters!.SolarSystemId).ConstellationId : source.ConstellationId;
-            offensiveShift = staging == source.ConstellationId && RegionalConflictRules.OffensiveShiftOpen(staging, corporation.Id, now);
+            offensiveShift =
+                staging == source.ConstellationId
+                && RegionalConflictRules.OffensiveShiftOpen(staging, corporation.Id, now, routine.OffensiveShiftHours);
         }
         return RegionalConflictRules.Plan(
             region,
@@ -272,15 +287,17 @@ internal static class RegionalConflictStore
             routes,
             escorts,
             elapsed,
-            world.Settings.Capsuleers.RegionalOperationsPerGroup,
+            policy.RegionalOperationsPerGroup,
             force,
-            offensiveShift
+            offensiveShift,
+            policy: routine
         );
     }
 
     internal static bool HasScreenDemand(WorldAction world, CatalogDbContext catalog, PilotEntosisStore entosis, int? alliance, long now) =>
         alliance is int owner
         && world.Settings.Capsuleers.RegionalConflicts
+        && world.Settings.Capsuleers.RegionalRoutine.SovereigntyScreens
         && (entosis.HasDefenseDemand(world, owner, now) || entosis.RaidScreenTargets(world, catalog, owner, now).Any());
 
     private static IEnumerable<RegionalRoute> ScreenRoutes(
@@ -353,6 +370,8 @@ internal static class RegionalConflictStore
             .Select(order => (order.TargetGridId, order.ScreenRaid?.AllianceId))
             .ToHashSet();
         var policy = world.Settings.Capsuleers;
+        var routine = policy.RegionalRoutine;
+        int maximumJumps = Math.Max(routine.OperationMaximumJumps, routine.DefenseMaximumJumps);
         Dictionary<int, CapsuleerTrafficRoute?> routes = [];
         foreach (var (target, screen) in objectives)
         {
@@ -368,12 +387,13 @@ internal static class RegionalConflictStore
                     target.SystemId,
                     hull,
                     FrozenSet<int>.Empty,
-                    RoamingGangRules.MaximumJumps,
+                    maximumJumps,
                     policy
                 );
                 routes.Add(target.SystemId, route);
             }
-            if (route is not null)
+            int allowedJumps = screen.Raid is null ? routine.DefenseMaximumJumps : routine.OperationMaximumJumps;
+            if (route is not null && route.Systems.Length <= allowedJumps + 1)
             {
                 yield return new(catalog.RequireSystem(target.SystemId).ConstellationId, station, target.SystemId, route.Systems, 0, 0)
                 {
@@ -438,7 +458,7 @@ internal static class RegionalConflictStore
     internal static void Launch(WorldAction world, RegionalOperation operation, RoamingGang gang)
     {
         var row = world.Set<SavedRegionalConflict>().Find(operation.Key.RegionId)!;
-        row.State = RegionalConflictRules.Launch(row.State, operation, gang.Id, gang.Sequence);
+        row.State = RegionalConflictRules.Launch(row.State, operation, gang.Id, gang.Sequence, world.Settings.Capsuleers.RegionalRoutine);
     }
 
     internal static void Finish(WorldAction world, RegionalOperationKey key, bool success, string? reason = null)
@@ -470,7 +490,7 @@ internal static class RegionalConflictStore
     internal static bool NeedsReport(WorldDatabase database, int homeSystem, RegionalReport report) =>
         LiveWorld.Find(database.Path)?.Economy.Peek<SavedRegionalConflict>(database.Catalog.Systems[homeSystem].RegionId)?.State
             is not { } region
-        || RegionalConflictRules.NeedsReport(region, report);
+        || RegionalConflictRules.NeedsReport(region, report, database.Settings.Capsuleers.RegionalRoutine);
 
     internal static void Report(WorldAction world, CatalogDbContext catalog, int homeStation, RegionalReport report)
     {
@@ -489,7 +509,11 @@ internal static class RegionalConflictStore
         {
             region = RegionalConflictRules.Compete(region, report.ObserverGroupId, other);
         }
-        world.Set<SavedRegionalConflict>().Find(region.RegionId)!.State = RegionalConflictRules.Report(region, report);
+        world.Set<SavedRegionalConflict>().Find(region.RegionId)!.State = RegionalConflictRules.Report(
+            region,
+            report,
+            world.Settings.Capsuleers.RegionalRoutine
+        );
     }
 
     internal static void Loss(
@@ -519,6 +543,7 @@ internal static class RegionalConflictStore
             return;
         }
         long elapsed = world.ActiveTicks;
+        var routine = world.Settings.Capsuleers.RegionalRoutine;
         foreach (var home in homes)
         {
             Ensure(world, catalog, home, elapsed);
@@ -541,7 +566,7 @@ internal static class RegionalConflictStore
                 victimHome is not null && catalog.RequireSystem(victimHome.SystemId).RegionId == regionId ? victimHome.GroupId : null;
             int? attackerGroup =
                 attackerHome is not null && catalog.RequireSystem(attackerHome.SystemId).RegionId == regionId ? attackerHome.GroupId : null;
-            var region = RegionalConflictRules.Loss(row.State, victimGroup, attackerGroup, ship, elapsed);
+            var region = RegionalConflictRules.Loss(row.State, victimGroup, attackerGroup, ship, elapsed, routine);
             foreach (
                 var escort in region.Operations.Where(operation =>
                     operation.Status == RegionalOperationStatus.Active
@@ -569,8 +594,9 @@ internal static class RegionalConflictStore
                         grid,
                         RegionalReportKind.Loss,
                         elapsed,
-                        checked(elapsed + RegionalConflictRules.ReportTicks)
-                    )
+                        routine.ReportExpiresAt(elapsed)
+                    ),
+                    routine
                 );
             }
             row.State = region;

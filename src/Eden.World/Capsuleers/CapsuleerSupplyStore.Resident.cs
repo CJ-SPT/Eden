@@ -113,7 +113,8 @@ internal static partial class CapsuleerSupplyStore
             {
                 continue;
             }
-            int quantity = (int)Math.Min(int.MaxValue, Math.Min(Math.Floor(free / volume), Math.Floor(capacity / volume) * SpareMagazines));
+            int spares = world.Settings.Capsuleers.CombatRoutine.SpareMagazines;
+            int quantity = (int)Math.Min(int.MaxValue, Math.Min(Math.Floor(free / volume), Math.Floor(capacity / volume) * spares));
             if (quantity > 0)
             {
                 Add(charge.TypeId, quantity, InventoryFlag.Cargo);

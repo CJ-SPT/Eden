@@ -302,6 +302,9 @@ public sealed class WorldConfigurationTests
         capsuleers.Remove("civilianTravel");
         capsuleers.Remove("miningRoutine");
         capsuleers.Remove("pve");
+        capsuleers.Remove("patrol");
+        capsuleers.Remove("combatRoutine");
+        capsuleers.Remove("regionalRoutine");
         var imported = store.Import(original.Generation, legacy.ToJsonString(), "legacy bot settings");
         Assert.Equal(defaults, imported.Pending!.Draft.Settings.Capsuleers);
 
@@ -310,6 +313,9 @@ public sealed class WorldConfigurationTests
             CivilianTravel = defaults.CivilianTravel with { LocalLayoverSeconds = 45, QuietLongDistanceWeight = 1 },
             MiningRoutine = defaults.MiningRoutine with { CrewSize = 2, MineIce = false },
             Pve = defaults.Pve with { ExplorationSites = CapsuleerExplorationSites.RelicOnly, AnomalyDepartureInterval = 2 },
+            Patrol = defaults.Patrol with { ExpeditionRoamingPercent = 65, CampClosedSeconds = 0 },
+            CombatRoutine = defaults.CombatRoutine with { GangFormationPercent = 15, SpareMagazines = 2 },
+            RegionalRoutine = defaults.RegionalRoutine with { Raids = false, DefenseMaximumJumps = 1 },
         };
         var draft = original.Active.Draft with { Settings = original.Active.Draft.Settings with { Capsuleers = tuned } };
         var invalidPolicy = tuned with { Pve = tuned.Pve with { MaximumBelts = 0 } };

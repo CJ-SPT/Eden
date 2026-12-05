@@ -52,7 +52,7 @@ internal sealed partial class CapsuleerMiner
             ? Work.HuntRetryAt <= Work.ActiveTicks
                 && CanStartHuntingHere(background)
                 && CapsuleerIndustry.CanStagePvp(world, catalog, Pilot.SystemId)
-            : policy.RoamPercent > 0
+            : policy.CombatRoutine.AllowsRoaming(policy.RoamPercent, policy.RoamingGangs)
                 && PatrolRules.Allowed(
                     new(PatrolKind.Roam, Pilot.SystemId),
                     catalog.Definition(CapsuleerProvisioningCatalog.Security, Pilot.SystemId),

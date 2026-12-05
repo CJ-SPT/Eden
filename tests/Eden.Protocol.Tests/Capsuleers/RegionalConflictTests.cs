@@ -20,6 +20,75 @@ public sealed class RegionalConflictTests
         Assert.Throws<InvalidDataException>(() => CapsuleerPopulationRules.Validate(new() { RegionalOperationsPerGroup = limit }));
 
     [Fact]
+    public void ConfiguredRegionalObjectivesHonorTheirOwnRangesAndDeadline()
+    {
+        var policy = new CapsuleerRegionalPolicy
+        {
+            Interceptions = false,
+            Escorts = false,
+            OperationMaximumJumps = 4,
+            DefenseMaximumJumps = 1,
+            OperationSeconds = 900,
+        };
+        int[] path = [300, 310, 320, 330, 301];
+        RegionalRoute[] routes = [new(2, 601, 301, path, 501, 401)];
+        RegionalEscortCandidate[] escorts = [new(900, 901, 601, path, 501)];
+        var region = Region() with
+        {
+            Reports =
+            [
+                new(1, 2, 902, 903, 301, 501, RegionalReportKind.Attack, 0, policy.ReportExpiresAt(0)),
+                new(1, 2, 904, 905, 301, 501, RegionalReportKind.Freight, 0, policy.ReportExpiresAt(0)),
+            ],
+        };
+        var raid = Assert.IsType<RegionalOperation>(RegionalConflictRules.Plan(region, 1, routes, escorts, 0, 1, policy: policy));
+        Assert.Equal(RegionalObjective.Raid, raid.Objective);
+        Assert.Equal(900 * TimeSpan.TicksPerSecond, raid.ExpiresAt);
+        var defense = RegionalConflictRules.Plan(region, 1, routes, escorts, 0, 1, policy: policy with { DefenseMaximumJumps = 4 });
+        Assert.Equal(RegionalObjective.Defend, defense?.Objective);
+        Assert.Null(RegionalConflictRules.Plan(region, 1, routes, escorts, 0, 1, policy: policy with { OperationMaximumJumps = 3 }));
+        Assert.Null(RegionalConflictRules.Plan(region, 1, routes, escorts, 0, 1, policy: policy with { Raids = false }));
+    }
+
+    [Fact]
+    public void RegionalPressureAndReportWindowsFollowTheConfiguredPolicy()
+    {
+        const long second = TimeSpan.TicksPerSecond;
+        var policy = new CapsuleerRegionalPolicy
+        {
+            AttackPressure = 12,
+            LossPressure = 18,
+            PressureDecayPerMinute = 5,
+            OffensivePressureLimit = 25,
+            LaunchIntervalSeconds = 45,
+            LossRecoverySeconds = 15,
+            ReportLifetimeSeconds = 40,
+            ReportIntervalSeconds = 10,
+            OffensiveShiftHours = 24,
+        };
+        Assert.True(RegionalConflictRules.OffensiveShiftOpen(27, 98000001, 23 * TimeSpan.TicksPerHour, policy.OffensiveShiftHours));
+        var report = new RegionalReport(1, 2, 900, 901, 300, 400, RegionalReportKind.Attack, 0, policy.ReportExpiresAt(0));
+        var region = RegionalConflictRules.Report(Region(), report, policy);
+        Assert.Equal(40 * second, Assert.Single(region.Reports).ExpiresAt);
+        Assert.Equal(12, region.Groups[0].Pressure);
+        Assert.False(RegionalConflictRules.NeedsReport(region, report with { SeenAt = 9 * second }, policy));
+        Assert.True(RegionalConflictRules.NeedsReport(region, report with { SeenAt = 10 * second }, policy));
+        region = RegionalConflictRules.Loss(region, 1, 2, 1000, 0, policy);
+        Assert.Equal(30, region.Groups[0].Pressure);
+        Assert.Equal(15 * second, region.Groups[0].NextOffensiveAt);
+
+        RegionalRoute[] routes = [new(2, 601, 301, [300, 301], 501, 401)];
+        Assert.Null(RegionalConflictRules.Plan(region, 1, routes, [], 59 * second, 1, policy: policy));
+        var decayed = RegionalConflictRules.Advance(region, 60 * second, policy);
+        Assert.Empty(decayed.Reports);
+        Assert.Equal(25, decayed.Groups[0].Pressure);
+        var order = Assert.IsType<RegionalOperation>(RegionalConflictRules.Plan(decayed, 1, routes, [], 60 * second, 1, policy: policy));
+        var launched = RegionalConflictRules.Launch(decayed, order, 99, 1, policy);
+        Assert.Equal(105 * second, launched.Groups[0].NextLaunchAt);
+        Assert.Equal(order.ExpiresAt, Assert.Single(launched.Operations).ExpiresAt);
+    }
+
+    [Fact]
     public void ReportsExpireAndEscortPlanningNeverInventsFreight()
     {
         var region = Region();

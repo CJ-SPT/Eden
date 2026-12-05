@@ -21,8 +21,9 @@ internal sealed partial class CapsuleerHauler
     private bool TryLaunchNullsecExpedition(ResupplyProgress supplies, FittingCalculation? resupplyFit, bool equippedHunt = false)
     {
         var policy = database.Settings.Capsuleers;
-        bool ratting = !equippedHunt && policy.BeltRatting;
-        bool roaming = policy.RoamingPvp && policy.RoamPercent > 0;
+        int roamChance = policy.Patrol.ExpeditionRoamChance(policy.RoamPercent);
+        bool ratting = !equippedHunt && policy.BeltRatting && policy.Patrol.ExpeditionRattingPercent > 0;
+        bool roaming = policy.RoamingPvp && roamChance > 0;
         if (
             !policy.NullsecExpeditions
             || !(ratting || roaming)
@@ -56,8 +57,8 @@ internal sealed partial class CapsuleerHauler
         {
             return false;
         }
-        ratting &= NullsecExpeditionRules.ShouldRat(draw);
-        roaming &= NullsecExpeditionRules.ShouldRoam(draw, policy.RoamPercent);
+        ratting &= NullsecExpeditionRules.ShouldRat(draw, policy.Patrol.ExpeditionRattingPercent);
+        roaming &= NullsecExpeditionRules.ShouldRoam(draw, roamChance);
         var catalog = _operation.Catalog;
         if (
             !(ratting || roaming)
@@ -100,7 +101,8 @@ internal sealed partial class CapsuleerHauler
                 Pilot,
                 Now,
                 stagingSystem: potentialRoam.Systems[^1],
-                visitsHighSecurity: CapsuleerIndustry.PvpRouteVisitsHighSecurity(catalog, route)
+                visitsHighSecurity: CapsuleerIndustry.PvpRouteVisitsHighSecurity(catalog, route),
+                expedition: true
             );
             _operation.MarketChanged |= acquisition.MarketChanged;
             if (acquisition.Boarded)
@@ -139,7 +141,8 @@ internal sealed partial class CapsuleerHauler
             || !profile.RattingWeapons.Any(weapon => weapon.AvailableShots > 0)
             || CapsuleerDefenseRules.Retreat(
                 PilotHealthStore.Read(world, Pilot.ShipId, ShipHealth.DefenseFrom(profile.ShipAttributes), Now),
-                true
+                true,
+                policy.CombatRoutine
             )
         )
         {
@@ -245,7 +248,7 @@ internal sealed partial class CapsuleerHauler
                 NullsecExpeditionWork.Ratting => policy.BeltRatting
                     && CapsuleerTrafficRoutes.IsNullsec(database.Catalog, journey.Systems[^1]),
                 NullsecExpeditionWork.Roaming => policy.RoamingPvp
-                    && policy.RoamPercent > 0
+                    && (policy.Patrol.ExpeditionRoamingPercent >= 0 || policy.RoamPercent > 0)
                     && CapsuleerTrafficRoutes.IsRoamingSpace(database.Catalog, journey.Systems[^1]),
                 _ => false,
             }
@@ -362,7 +365,8 @@ internal sealed partial class CapsuleerHauler
             return false;
         }
 
-        var pve = database.Settings.Capsuleers.Pve;
+        var policy = database.Settings.Capsuleers;
+        var pve = policy.Pve;
         var grids = roam
             ? HuntGrids(journey.Sequence)
             : PilotAwareness
@@ -382,7 +386,7 @@ internal sealed partial class CapsuleerHauler
 
         _background = false;
         RefreshObjects();
-        long remaining = (roam ? RattingRules.MaximumMinutes * 60 : pve.RattingSortieSeconds) * TimeSpan.TicksPerSecond;
+        long remaining = (roam ? policy.Patrol.ExpeditionHuntSeconds : pve.RattingSortieSeconds) * TimeSpan.TicksPerSecond;
         if (roam)
         {
             long endsAt = journey.HuntEndsAt == 0 ? checked(Work.ActiveTicks + remaining) : journey.HuntEndsAt;
@@ -403,6 +407,7 @@ internal sealed partial class CapsuleerHauler
 
     private bool ContinueQuietRoam(RattingProgress activity)
     {
+        var policy = database.Settings.Capsuleers;
         if (
             Work.Journey is not { Kind: TrafficJourneyKind.NullsecExpedition, NullsecWork: NullsecExpeditionWork.Roaming } journey
             || activity.Patrol is not { Kind: PatrolKind.Roam, CommittedAt: 0 }
@@ -410,10 +415,10 @@ internal sealed partial class CapsuleerHauler
             || Work.Defense is not null
             || _warpBlocked
             || journey.HuntEndsAt <= Work.ActiveTicks
-            || journey.AdditionalHuntSystems >= NullsecExpeditionRules.MaximumAdditionalHuntSystems
-            || !NullsecWorkAllowed(journey, database.Settings.Capsuleers)
+            || journey.AdditionalHuntSystems >= policy.Patrol.ExpeditionAdditionalHuntSystems
+            || !NullsecWorkAllowed(journey, policy)
             || !HasPvpShip
-            || CapsuleerDefenseRules.Retreat(health.Read(pilotId, Now), true)
+            || CapsuleerDefenseRules.Retreat(health.Read(pilotId, Now), true, policy.CombatRoutine)
             || !defense.Profile(pilotId).RattingWeapons.Any(weapon => weapon.AvailableShots > 0)
         )
         {
@@ -429,7 +434,7 @@ internal sealed partial class CapsuleerHauler
             _operation.Catalog,
             Pilot.SystemId,
             (HullClass)Pilot.ShipGroupId,
-            database.Settings.Capsuleers,
+            policy,
             avoided,
             ratting: false,
             roaming: true,

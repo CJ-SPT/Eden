@@ -220,6 +220,9 @@ public sealed partial class AdministrationTests
     [InlineData(nameof(SettingsForm.BotTravelLocalLayoverSeconds), "Local layover (seconds)", "120", "20")]
     [InlineData(nameof(SettingsForm.MiningCrewSize), "Dedicated miners per system", "3", "2")]
     [InlineData(nameof(SettingsForm.BotPveMaximumBelts), "Belts per sortie", "3", "1")]
+    [InlineData(nameof(SettingsForm.BotPatrolSoloPatrolSeconds), "Solo patrol time (seconds)", "600", "240")]
+    [InlineData(nameof(SettingsForm.BotCombatGangFormationPercent), "Gang formation chance (%)", "Use ordinary roam chance", "25")]
+    [InlineData(nameof(SettingsForm.BotRegionalOperationMaximumJumps), "Regional offense and escort radius (jumps)", "3", "2")]
     public async Task AStandaloneBotRoutineEditStagesAndReportsThePendingChange(string field, string label, string previous, string entered)
     {
         await using var fixture = await Fixture.Start();

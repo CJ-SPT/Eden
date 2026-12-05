@@ -51,6 +51,7 @@ internal sealed partial class CapsuleerResupply(PilotMarketStore market)
         // Keep Single's corruption check while loading every magazine in one indexed query.
         var charges = moduleIds.Length == 0 ? [] : world.Set<OwnedItem>().Where(i => moduleIds.Contains(i.LocationId)).ToArray();
         var magazines = charges.ToLookup(i => i.LocationId);
+        int spares = world.Settings.Capsuleers.CombatRoutine.SpareMagazines;
         Dictionary<int, int> targets = [];
         foreach (var module in modules)
         {
@@ -92,11 +93,7 @@ internal sealed partial class CapsuleerResupply(PilotMarketStore market)
             }
             double volume = PilotInventoryStore.Volume(catalog, type);
             int magazine = volume > 0 ? (int)Math.Floor((catalog.RequireItem(module.TypeId).Capacity ?? 0) / volume) : 0;
-            targets[type] = checked(
-                targets.GetValueOrDefault(type)
-                + magazine * CapsuleerSupplyStore.SpareMagazines
-                + Math.Max(0, magazine - (charge?.Quantity ?? 0))
-            );
+            targets[type] = checked(targets.GetValueOrDefault(type) + magazine * spares + Math.Max(0, magazine - (charge?.Quantity ?? 0)));
         }
         List<SupplyRequirement> result = [];
         foreach (var pair in targets.OrderBy(p => p.Key))

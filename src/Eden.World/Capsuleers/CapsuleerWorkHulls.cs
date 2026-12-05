@@ -117,7 +117,8 @@ internal static class CapsuleerWorkHulls
                 && profile.HasDamage
                 && !CapsuleerDefenseRules.Retreat(
                     PilotHealthStore.Read(world, ship.Id, ShipHealth.DefenseFrom(profile.ShipAttributes), now),
-                    true
+                    true,
+                    world.Settings.Capsuleers.CombatRoutine
                 );
         }
         catch (InvalidDataException)

@@ -1,7 +1,7 @@
 @typeparam TValue
 @using System.Linq.Expressions
 
-<SettingField Label="@Label" Help="@($"{Help} Default {Default}. Range {Min}–{Max}.")">
+<SettingField Label="@Label" Help="@($"{Help} Default {DefaultText ?? Default?.ToString()}. Range {Min}–{Max}.")">
     <Control Context="field">
         <InputNumber id="@field.Input" Value="Value" ValueChanged="ValueChanged" ValueExpression="ValueExpression"
                      min="@Min" max="@Max" step="@Step" aria-describedby="@field.Help" />
@@ -14,6 +14,7 @@
     [Parameter, EditorRequired] public string Min { get; set; } = "";
     [Parameter, EditorRequired] public string Max { get; set; } = "";
     [Parameter, EditorRequired] public TValue Default { get; set; } = default!;
+    [Parameter] public string? DefaultText { get; set; }
     [Parameter] public string Step { get; set; } = "1";
     [Parameter, EditorRequired] public TValue Value { get; set; } = default!;
     [Parameter, EditorRequired] public EventCallback<TValue> ValueChanged { get; set; }

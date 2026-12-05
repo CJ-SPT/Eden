@@ -168,6 +168,24 @@ public sealed class CapsuleerTrafficRoutesTests
     }
 
     [Fact]
+    public void RegionalRoutesExtendBeyondTheDefaultRangeWithoutUsingHighsec()
+    {
+        using Fixture fixture = new();
+        int[] path = [FirstSystem + 1, FirstSystem + 2, FirstSystem + 4, FirstSystem + 5, FirstSystem + 7];
+        fixture.AddStation(FirstStation, path[0]);
+        fixture.AddStation(FirstStation + 1, path[^1]);
+        for (int index = 1; index < path.Length; index++)
+        {
+            fixture.Connect(path[index - 1], path[index]);
+        }
+        fixture.Connect(path[0], FirstSystem);
+        fixture.Connect(FirstSystem, path[^1]);
+        using CatalogDbContext catalog = new(fixture.Path);
+        Assert.Empty(CapsuleerTrafficRoutes.RegionalRoutes(catalog, FirstStation));
+        Assert.Equal(path, Assert.Single(CapsuleerTrafficRoutes.RegionalRoutes(catalog, FirstStation, maximumJumps: 4)).Systems);
+    }
+
+    [Fact]
     public void ExpeditionPathsDiversifyAcrossSeedsAndReplanAroundObservedThreats()
     {
         using Fixture fixture = new();

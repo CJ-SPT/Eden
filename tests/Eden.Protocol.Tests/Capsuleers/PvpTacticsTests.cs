@@ -10,6 +10,46 @@ namespace Eden.Protocol.Tests.Capsuleers;
 public sealed class PvpTacticsTests
 {
     [Fact]
+    public void CombatPolicyChangesThreatJudgmentAndResourceThresholds()
+    {
+        var policy = CapsuleerCombatRoutinePolicy.Default with
+        {
+            EngagementThreatPercent = 250,
+            RetreatHealthPercent = 75,
+            RepairBelowPercent = 5,
+            CapacitorBoosterBelowPercent = 65,
+            OffensiveCapacitorReservePercent = 80,
+            PropulsionCapacitorReservePercent = 40,
+        };
+        policy.Validate();
+        Assert.Throws<InvalidDataException>((policy with { GangFormationPercent = 101 }).Validate);
+        Assert.Throws<InvalidDataException>((policy with { SpareMagazines = -1 }).Validate);
+        Assert.Equal(45, policy.FormationChance(45));
+        Assert.False((policy with { GangFormationPercent = 0 }).AllowsRoaming(0, true));
+        var target = new PilotSighting(1, 10, 603, HullClass.Destroyer, 1, null, new(5_000, 0, 0), SpacePosition.Zero, 40);
+        RattingWeapon[] weapons = [new(new(1, 561, 215, new(0, 0, 10, 0), 1_000, 10_000, 5_000, 1, 40, 0), 100)];
+        Assert.Equal(0, PvpTactics.Select(SpacePosition.Zero, SpacePosition.Zero, weapons, [target], 1, 0, 0, 0).TargetId);
+        Assert.Equal(
+            target.ShipId,
+            PvpTactics.Select(SpacePosition.Zero, SpacePosition.Zero, weapons, [target], 1, 0, 0, 0, policy: policy).TargetId
+        );
+        Assert.Equal(5_000, PvpTactics.PursuitDistance(new(10_000, 0, 0), SpacePosition.Zero, 1_000, 10));
+        Assert.False(PvpTactics.Propel(5_000, 20_000, .35, false, policy));
+        Assert.True(PvpTactics.Propel(5_000, 20_000, .35, true, policy));
+
+        HullDefense defense = new(100, 100, 100, 1000, new(1, 1, 1, 1), new(1, 1, 1, 1), new(1, 1, 1, 1));
+        ShipHealth health = new(1, defense, new(10, 90, 100));
+        Assert.False(CapsuleerDefenseRules.Retreat(health, true));
+        Assert.True(CapsuleerDefenseRules.Retreat(health, true, policy));
+        bool Enabled(DogmaEffect effect, int capacitor) =>
+            CapsuleerDefenseRules.ShouldActivate(effect, 1, health, capacitor, 100, true, true, false, true, policy: policy);
+        Assert.False(Enabled(DogmaEffect.ShieldBoosting, 45));
+        Assert.True(Enabled(DogmaEffect.CapacitorBoosting, 45));
+        Assert.False(Enabled(DogmaEffect.SensorBooster, 80));
+        Assert.True(Enabled(DogmaEffect.SensorBooster, 81));
+    }
+
+    [Fact]
     public void KiterKeepsWeaponRangeWhileTacklerClosesAndBrawlerOrbits()
     {
         Assert.Equal(20_000, PvpTactics.Range(20_000, 30_000, 9_000, PvpRole.Kiter, alliedTackle: true));

@@ -13,7 +13,6 @@ namespace Eden.World.Capsuleers;
 internal sealed partial class CapsuleerHauler
 {
     private const double MilitiaHoldRadius = MilitiaComplexRules.CaptureRange / 2;
-    private static readonly long s_militiaPatrolDuration = TimeSpan.FromMinutes(30).Ticks;
 
     private bool TryLaunchMilitiaPatrol()
     {
@@ -21,22 +20,20 @@ internal sealed partial class CapsuleerHauler
         {
             return false;
         }
+        var policy = world.Settings.Capsuleers;
+        long reviewInterval = TimeSpan.FromSeconds(policy.Patrol.MilitiaReviewSeconds).Ticks;
         if (Work.MilitiaPatrol is { Phase: MilitiaPatrolPhase.Staging } staging)
         {
             if (ContinueMilitiaStaging(world, staging))
             {
                 return true;
             }
-            _work = Work with
-            {
-                MilitiaPatrol = null,
-                Journey = null,
-                MilitiaRetryAt = checked(Work.ActiveTicks + s_militiaReviewInterval),
-            };
+            _work = Work with { MilitiaPatrol = null, Journey = null, MilitiaRetryAt = checked(Work.ActiveTicks + reviewInterval) };
             return false;
         }
         if (
-            !database.Settings.Capsuleers.MilitiaPatrols
+            !policy.MilitiaPatrols
+            || policy.Patrol.MilitiaPilotsPerFactionPerFrontline == 0
             || Pilot.InStructure
             || Work.ActiveTicks < Work.MilitiaRetryAt
             || Work.Freight is { Stacks.Length: > 0 }
@@ -61,7 +58,7 @@ internal sealed partial class CapsuleerHauler
             return false;
         }
 
-        _work = Work with { MilitiaRetryAt = checked(Work.ActiveTicks + s_militiaReviewInterval) };
+        _work = Work with { MilitiaRetryAt = checked(Work.ActiveTicks + reviewInterval) };
         return TryAssignMilitiaPatrol(live, world);
     }
 
@@ -280,7 +277,12 @@ internal sealed partial class CapsuleerHauler
         var catalog = _operation.Catalog;
         var pilot = world.Pilots.Find(pilotId)!;
         var definitions = catalog.Definitions;
-        var nearby = CapsuleerTrafficRoutes.Nearby(catalog, Pilot.SystemId, (HullClass)Pilot.ShipGroupId, MilitiaRecruitmentJumps);
+        var nearby = CapsuleerTrafficRoutes.Nearby(
+            catalog,
+            Pilot.SystemId,
+            (HullClass)Pilot.ShipGroupId,
+            patrol.RefugeSearchJumps ?? CapsuleerPatrolPolicy.Default.MilitiaRecruitmentJumps
+        );
         var refuge = nearby
             .Systems.Where(entry => world.Settings.Capsuleers.CanWork(definitions, entry.SystemId))
             .Where(entry => MilitiaEnlistmentStore.CanUseDocking(world, pilot, entry.SystemId, Pilot.ShipGroupId))

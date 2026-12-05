@@ -63,6 +63,10 @@ internal sealed partial class CapsuleerScheduler
                 HaulerCheckpoint checkpoint = new(agent.PilotId, work);
                 live.HaulerCheckpoints.Add(agent.PilotId, checkpoint);
                 live.PublishHuntAssignment(agent.PilotId, work);
+                if (!work.Retreating && work.Ratting is { Phase: not RattingPhase.Returning, Patrol: { Camp: { } camp } patrol })
+                {
+                    haulers.RestoreCamp(agent.PilotId, patrol.SystemId, camp, world.ActiveTicks);
+                }
                 if (work.MilitiaPatrol is { Phase: not MilitiaPatrolPhase.Returning })
                 {
                     live.MilitiaPatrolPilots.Add(agent.PilotId);

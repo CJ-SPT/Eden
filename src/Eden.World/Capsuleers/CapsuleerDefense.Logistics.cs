@@ -23,7 +23,8 @@ internal sealed partial class CapsuleerDefense
         long now
     )
     {
-        if (CapsuleerDefenseRules.Retreat(health.Read(pilot.PilotId, now), true))
+        var combat = database.Settings.Capsuleers.CombatRoutine;
+        if (CapsuleerDefenseRules.Retreat(health.Read(pilot.PilotId, now), true, combat))
         {
             Stop(pilot.PilotId, state);
             return new(pilot, null, false, true, false);
@@ -101,12 +102,15 @@ internal sealed partial class CapsuleerDefense
             requests[index] = ongoing;
         }
 
+        double repairBelow = combat.RepairBelowPercent / 100d;
         var target =
             cycling.Count > 0
                 ? ongoing
                 : requests
-                    .Where(request => modules.Any(module => NeedsRepair(request, module)))
-                    .OrderBy(request => modules.Where(module => NeedsRepair(request, module)).Min(module => Remaining(request, module)))
+                    .Where(request => modules.Any(module => NeedsRepair(request, module, repairBelow)))
+                    .OrderBy(request =>
+                        modules.Where(module => NeedsRepair(request, module, repairBelow)).Min(module => Remaining(request, module))
+                    )
                     .ThenBy(request => request.PilotId)
                     .FirstOrDefault();
         if (target is null)
@@ -140,7 +144,7 @@ internal sealed partial class CapsuleerDefense
             locks.Add(pilot.ShipId, scan.TargetId);
             foreach (
                 var module in modules.Where(module =>
-                    NeedsRepair(target, module) && cycling.All(cycle => cycle.Module.ItemId != module.ItemId)
+                    NeedsRepair(target, module, repairBelow) && cycling.All(cycle => cycle.Module.ItemId != module.ItemId)
                 )
             )
             {
@@ -165,9 +169,8 @@ internal sealed partial class CapsuleerDefense
         return new(pilot, state with { RepairLock = scan, RemoteRepairs = cycling.ToArray() }, false, false, false);
     }
 
-    private static bool NeedsRepair(RepairRequest request, RemoteRepairModule module) =>
-        Remaining(request, module) < CapsuleerDefenseRules.RepairFraction
-        && request.Distance <= module.Optimal + module.Falloff * PvpSupport.MaximumFalloffs;
+    private static bool NeedsRepair(RepairRequest request, RemoteRepairModule module, double repairBelow) =>
+        Remaining(request, module) < repairBelow && request.Distance <= module.Optimal + module.Falloff * PvpSupport.MaximumFalloffs;
 
     private static double Remaining(RepairRequest request, RemoteRepairModule module) =>
         module.Kind == RemoteRepairKind.Shield ? request.Remaining.Shield : request.Remaining.Armor;

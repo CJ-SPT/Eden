@@ -40,11 +40,8 @@ public static class PvpTactics
     public const double KitingRange = 10_000;
     public const double TackleRangeMargin = .8;
     private const double TargetRetention = .75;
-    private const double MaximumThreatRatio = 1.5;
     public const double GangWithdrawalRatio = 2;
     private const double MinimumApplication = .05;
-    private const double EmergencyCapacitorFraction = .1;
-    private const double PropulsionReserveFraction = .25;
     private const double RangeToleranceFraction = .15;
     public const double PursuitSeconds = 20;
     private const double AccelerationAllowance = .5;
@@ -107,7 +104,12 @@ public static class PvpTactics
         return new(range * (1 - RangeToleranceFraction), range, range * (1 + RangeToleranceFraction));
     }
 
-    public static double PursuitDistance(SpacePosition separation, SpacePosition targetVelocity, double approachSpeed)
+    public static double PursuitDistance(
+        SpacePosition separation,
+        SpacePosition targetVelocity,
+        double approachSpeed,
+        double pursuitSeconds = PursuitSeconds
+    )
     {
         double current = separation.Length;
         if (!double.IsFinite(approachSpeed) || approachSpeed <= 0)
@@ -115,13 +117,17 @@ public static class PvpTactics
             return current;
         }
         // A bounded horizon and acceleration allowance avoid treating a faster hull as an instant intercept.
-        double projected = (separation + targetVelocity * PursuitSeconds).Length;
-        return Math.Min(current, Math.Max(0, projected - approachSpeed * PursuitSeconds * AccelerationAllowance));
+        double projected = (separation + targetVelocity * pursuitSeconds).Length;
+        return Math.Min(current, Math.Max(0, projected - approachSpeed * pursuitSeconds * AccelerationAllowance));
     }
 
-    public static bool Exhausted(double capacitorFraction, IReadOnlyList<RattingWeapon> weapons) =>
+    public static bool Exhausted(
+        double capacitorFraction,
+        IReadOnlyList<RattingWeapon> weapons,
+        CapsuleerCombatRoutinePolicy? policy = null
+    ) =>
         !weapons.Any(source => source.AvailableShots > 0)
-        || capacitorFraction < EmergencyCapacitorFraction
+        || capacitorFraction < (policy ?? CapsuleerCombatRoutinePolicy.Default).EmergencyCapacitorPercent / 100d
             && weapons.Where(source => source.AvailableShots > 0).All(source => source.Weapon.CapacitorNeed > 0);
 
     public static double WeaponRange(IReadOnlyList<RattingWeapon> weapons, double lockRange, double fallback)
@@ -215,9 +221,16 @@ public static class PvpTactics
         );
     }
 
-    public static bool Propel(double range, double desiredRange, double capacitorFraction, bool retreating) =>
+    public static bool Propel(
+        double range,
+        double desiredRange,
+        double capacitorFraction,
+        bool retreating,
+        CapsuleerCombatRoutinePolicy? policy = null
+    ) =>
         retreating
-        || capacitorFraction >= PropulsionReserveFraction && Math.Abs(range - desiredRange) > desiredRange * RangeToleranceFraction;
+        || capacitorFraction >= (policy ?? CapsuleerCombatRoutinePolicy.Default).PropulsionCapacitorReservePercent / 100d
+            && Math.Abs(range - desiredRange) > desiredRange * RangeToleranceFraction;
 
     public static double Application(RattingWeapon source, double distance, double angular, double signature, double speed) =>
         source.AvailableShots <= 0 || source.Weapon.CycleMilliseconds <= 0 ? 0
@@ -279,7 +292,8 @@ public static class PvpTactics
         double approachSpeed = 0,
         double sourceRadius = 0,
         double supportRange = 0,
-        PvpOpposition? opposition = null
+        PvpOpposition? opposition = null,
+        CapsuleerCombatRoutinePolicy? policy = null
     )
     {
         if (!double.IsFinite(friendlyStrength) || friendlyStrength <= 0)
@@ -288,7 +302,9 @@ public static class PvpTactics
         }
         // Nearby neutrals are not automatically one hostile fleet. Use only visible affiliations.
         opposition ??= AssessOpposition(opponents, []);
-        double maximumThreat = friendlyStrength * (cautious ? MaximumThreatRatio : MaximumThreatRatio * 1.5);
+        policy ??= CapsuleerCombatRoutinePolicy.Default;
+        double threatRatio = policy.EngagementThreatPercent / 100d;
+        double maximumThreat = friendlyStrength * (cautious ? threatRatio : threatRatio * 1.5);
         double fullDamage = weapons
             .Where(source => source.AvailableShots > 0 && source.Weapon.CycleMilliseconds > 0)
             .Sum(source => source.Weapon.Damage.Total * 1000 / source.Weapon.CycleMilliseconds);
@@ -305,7 +321,10 @@ public static class PvpTactics
             }
             double radii = sourceRadius + contact.Radius;
             double distance = Math.Max(0, position.DistanceTo(contact.Position) - radii);
-            double reachable = Math.Max(0, PursuitDistance(contact.Position - position, contact.Velocity, approachSpeed) - radii);
+            double reachable = Math.Max(
+                0,
+                PursuitDistance(contact.Position - position, contact.Velocity, approachSpeed, policy.PursuitSeconds) - radii
+            );
             if (supportOnly)
             {
                 return new(

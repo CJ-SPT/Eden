@@ -94,11 +94,13 @@ public static class RattingRules
         IReadOnlyList<RattingWeapon> weapons,
         IReadOnlyList<RattingOpponent> opponents,
         double supportCapacitorPerSecond = 0,
-        int maximumClearSeconds = MaximumClearSeconds
+        int maximumClearSeconds = MaximumClearSeconds,
+        CapsuleerCombatRoutinePolicy? combat = null
     )
     {
         RattingAssessment Reject(string reason) => new(false, double.PositiveInfinity, 0, reason);
-        if (CapsuleerDefenseRules.Retreat(pilot, weapons.Count > 0) || opponents.Count == 0)
+        combat ??= CapsuleerCombatRoutinePolicy.Default;
+        if (CapsuleerDefenseRules.Retreat(pilot, weapons.Count > 0, combat) || opponents.Count == 0)
         {
             return Reject("No safe combat fit or visible pirates.");
         }
@@ -193,7 +195,7 @@ public static class RattingRules
         {
             return Reject("Insufficient capacitor for the whole group.");
         }
-        double survival = SurvivalSeconds(pilot, opponents);
+        double survival = SurvivalSeconds(pilot, opponents, combat.RetreatStructurePercent);
         return new(
             survival >= clear * SurvivalMargin,
             clear,
@@ -208,15 +210,17 @@ public static class RattingRules
         double seconds,
         double capacitor,
         double supportCapacitorPerSecond,
-        int maximumClearSeconds = MaximumClearSeconds
+        int maximumClearSeconds = MaximumClearSeconds,
+        CapsuleerCombatRoutinePolicy? combat = null
     ) =>
         seconds > 0
         && seconds <= maximumClearSeconds
-        && !CapsuleerDefenseRules.Retreat(pilot, true)
-        && SurvivalSeconds(pilot, opponents) >= seconds * SurvivalMargin
+        && !CapsuleerDefenseRules.Retreat(pilot, true, combat)
+        && SurvivalSeconds(pilot, opponents, (combat ?? CapsuleerCombatRoutinePolicy.Default).RetreatStructurePercent)
+            >= seconds * SurvivalMargin
         && capacitor >= seconds * supportCapacitorPerSecond;
 
-    private static double SurvivalSeconds(ShipHealth pilot, IReadOnlyList<RattingOpponent> opponents)
+    private static double SurvivalSeconds(ShipHealth pilot, IReadOnlyList<RattingOpponent> opponents, int retreatStructurePercent)
     {
         DamageVector incoming = new(
             opponents.Sum(e => e.DamagePerSecond.Em),
@@ -231,7 +235,7 @@ public static class RattingRules
         return LayerTime(pilot.Remaining.Shield, pilot.Defense.ShieldResonance)
             + LayerTime(pilot.Remaining.Armor, pilot.Defense.ArmorResonance)
             + LayerTime(
-                Math.Max(0, pilot.Remaining.Structure - pilot.Defense.Structure * CapsuleerDefenseRules.RetreatStructureFraction),
+                Math.Max(0, pilot.Remaining.Structure - pilot.Defense.Structure * (retreatStructurePercent / 100d)),
                 pilot.Defense.StructureResonance
             );
     }

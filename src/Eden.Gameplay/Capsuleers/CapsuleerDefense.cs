@@ -142,8 +142,9 @@ public static class CapsuleerDefenseRules
                 )
         );
 
-    public static bool Retreat(ShipHealth health, bool hasDamage)
+    public static bool Retreat(ShipHealth health, bool hasDamage, CapsuleerCombatRoutinePolicy? policy = null)
     {
+        policy ??= CapsuleerCombatRoutinePolicy.Default;
         double Effective(double shield, double armor, double structure) =>
             shield / Math.Max(.001, health.Defense.ShieldResonance.Total / 4)
             + armor / Math.Max(.001, health.Defense.ArmorResonance.Total / 4)
@@ -152,8 +153,8 @@ public static class CapsuleerDefenseRules
         double remaining = Effective(health.Remaining.Shield, health.Remaining.Armor, health.Remaining.Structure);
         return !hasDamage
             || maximum <= 0
-            || remaining / maximum < RetreatHealthFraction
-            || Fraction(health.Remaining.Structure, health.Defense.Structure) < RetreatStructureFraction;
+            || remaining / maximum < policy.RetreatHealthPercent / 100d
+            || Fraction(health.Remaining.Structure, health.Defense.Structure) < policy.RetreatStructurePercent / 100d;
     }
 
     public static double Fraction(double current, double maximum) => maximum > 0 ? Math.Clamp(current / maximum, 0, 1) : 1;
@@ -170,25 +171,28 @@ public static class CapsuleerDefenseRules
         bool locked,
         bool blocked,
         bool shieldTank,
-        bool fightingRetreat = false
+        bool fightingRetreat = false,
+        CapsuleerCombatRoutinePolicy? policy = null
     )
     {
+        policy ??= CapsuleerCombatRoutinePolicy.Default;
         double fraction = Fraction(capacitor, capacity);
         bool affordable = double.IsFinite(cost) && cost >= 0 && capacitor >= cost;
-        bool reserved = affordable && (cost == 0 || Fraction(capacitor - cost, capacity) >= OffensiveCapacitorReserve);
+        bool reserved = affordable && (cost == 0 || Fraction(capacitor - cost, capacity) >= policy.OffensiveCapacitorReservePercent / 100d);
         bool emergency = affordable && fightingRetreat;
         double shield = Fraction(health.Remaining.Shield, health.Defense.Shield);
         double armor = Fraction(health.Remaining.Armor, health.Defense.Armor);
         double hull = Fraction(health.Remaining.Structure, health.Defense.Structure);
+        double repairBelow = policy.RepairBelowPercent / 100d;
         return effect switch
         {
-            DogmaEffect.CapacitorBoosting => fraction < CapacitorBoosterFraction,
-            DogmaEffect.ShieldBoosting or DogmaEffect.AncillaryShieldBoosting => affordable && shield < RepairFraction,
-            DogmaEffect.ArmorRepair or DogmaEffect.AncillaryArmorRepair => affordable && armor < RepairFraction,
-            DogmaEffect.StructureRepair => affordable && hull < RepairFraction,
+            DogmaEffect.CapacitorBoosting => fraction < policy.CapacitorBoosterBelowPercent / 100d,
+            DogmaEffect.ShieldBoosting or DogmaEffect.AncillaryShieldBoosting => affordable && shield < repairBelow,
+            DogmaEffect.ArmorRepair or DogmaEffect.AncillaryArmorRepair => affordable && armor < repairBelow,
+            DogmaEffect.StructureRepair => affordable && hull < repairBelow,
             DogmaEffect.ActiveShieldResistance or DogmaEffect.ActiveArmorResistance => affordable,
             DogmaEffect.AssaultDamageControl or DogmaEffect.SignatureSuppression => affordable
-                && (shieldTank ? shield : armor) < EmergencyFraction,
+                && (shieldTank ? shield : armor) < policy.EmergencyDefenseBelowPercent / 100d,
             DogmaEffect.WarpCoreStabilizer => affordable && blocked,
             DogmaEffect.Afterburner or DogmaEffect.Microwarpdrive => affordable,
             DogmaEffect.SensorBooster

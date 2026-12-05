@@ -845,10 +845,12 @@ public sealed class RegionalConflictWorldTests
         Assert.Equal(region.RecentLosses, restored.RecentLosses);
     }
 
-    [Fact]
-    public async Task RivalCommunitiesLaunchOnePaidRaidAndRetainItsObjectiveAcrossRestart()
+    [Theory]
+    [InlineData(600)]
+    [InlineData(900)]
+    public async Task RivalCommunitiesLaunchOnePaidRaidAndRetainItsObjectiveAcrossRestart(int operationSeconds)
     {
-        using var fixture = new RoamingGangTests.Fixture(regional: true);
+        using var fixture = new RoamingGangTests.Fixture(regional: true, regionalRoutine: new() { OperationSeconds = operationSeconds });
         Assert.NotEqual(fixture.Database.Catalog.Systems[Home].ConstellationId, fixture.Database.Catalog.Systems[Away].ConstellationId);
         Assert.Equal(fixture.Database.Catalog.Systems[Home].RegionId, fixture.Database.Catalog.Systems[Away].RegionId);
         Assert.NotNull(fixture.Live.Economy.Peek<SavedCapsuleerPopulation>(Away));
@@ -863,6 +865,8 @@ public sealed class RegionalConflictWorldTests
         var gang = fixture.Form();
         var order = Assert.IsType<RegionalOperation>(gang.Regional);
         Assert.Equal(RegionalObjective.Raid, order.Objective);
+        Assert.Equal(operationSeconds * TimeSpan.TicksPerSecond, order.ExpiresAt - order.IssuedAt);
+        Assert.Equal(order.ExpiresAt, gang.ReturnAt);
         Assert.Equal(Away, order.TargetSystemId);
         Assert.NotEqual(0, order.TargetGridId);
         var diagnostics = fixture.Host.GetRequiredService<IRegionalConflictDiagnostics>();

@@ -26,11 +26,18 @@ internal sealed partial class CapsuleerIndustry
     internal static bool HasPvpShip(WorldAction world, long pilot, long ship) =>
         !RequiresEarnedPvp(world) || CapsuleerCorporations.Organization(world, pilot).EarnedPvpShipId == ship;
 
-    internal static bool CanStagePvp(WorldAction world, CatalogDbContext catalog, int system)
+    internal static bool CanStagePvp(WorldAction world, CatalogDbContext catalog, int system, bool expedition = false)
     {
         var policy = world.Settings.Capsuleers;
         double security = catalog.Definition(CapsuleerProvisioningCatalog.Security, system);
-        return policy.RoamPercent > 0 && PatrolRules.Allowed(new(PatrolKind.Roam, system), security, policy)
+        if (expedition)
+        {
+            return policy.NullsecExpeditions
+                && policy.Patrol.ExpeditionRoamChance(policy.RoamPercent) > 0
+                && PatrolRules.Allowed(new(PatrolKind.Roam, system), security, policy);
+        }
+        return policy.CombatRoutine.AllowsRoaming(policy.RoamPercent, policy.RoamingGangs)
+                && PatrolRules.Allowed(new(PatrolKind.Roam, system), security, policy)
             || policy.CampPercent > 0 && policy.CampSeconds > 0 && PatrolRules.Allowed(new(PatrolKind.GateCamp, system), security, policy);
     }
 
@@ -44,14 +51,15 @@ internal sealed partial class CapsuleerIndustry
         bool visitsHighSecurity = false,
         Func<int, IEnumerable<int>, bool>? allowedMilitiaFit = null,
         CapsuleerPvpFitGoal? stagedMilitiaFit = null,
-        CapsuleerPvpFitGoal? stagedShoppingFit = null
+        CapsuleerPvpFitGoal? stagedShoppingFit = null,
+        bool expedition = false
     )
     {
         long id = pilot.PilotId;
         int station = pilot.StationId;
         int staging = stagingSystem ?? pilot.SystemId;
         if (
-            allowedMilitiaFit is null && (!RequiresEarnedPvp(world) || !CanStagePvp(world, catalog, staging))
+            allowedMilitiaFit is null && (!RequiresEarnedPvp(world) || !CanStagePvp(world, catalog, staging, expedition))
             || world.Set<SavedCapsuleerAgent>().Find(id) is not { } agent
             || !CapsuleerWorkHulls.CanLeaveShip(world, catalog, pilot)
         )

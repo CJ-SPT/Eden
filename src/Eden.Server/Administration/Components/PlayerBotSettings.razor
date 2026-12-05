@@ -119,6 +119,7 @@
             <Control Context="field"><InputNumber id="@field.Input" @bind-Value="Form.InterdictorPercent" aria-describedby="@field.Help" /></Control>
         </SettingField>
     </div>
+    <CombatBotRoutineSettings Form="Form" Group="CombatBotRoutineSettings.Section.Camp" />
 </section>
 <section class="card settings-group">
     <h3>PvP roams &amp; regional conflicts</h3>
@@ -140,7 +141,7 @@
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.NullsecExpeditions" aria-describedby="@field.Help" /></Control>
         </SettingField>
         <SettingField Label="Faction warfare patrols"
-                      Help="Let up to two pilots per faction contest complexes at each reachable Frontline in either empire warzone.">
+                      Help="Let pilots contest eligible complexes at reachable Frontlines in either empire warzone. Adjust dispatch limits below.">
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.MilitiaPatrols" aria-describedby="@field.Help" /></Control>
         </SettingField>
         <SettingField Label="Persistent roaming gangs"
@@ -152,7 +153,7 @@
             <Control Context="field"><InputNumber id="@field.Input" @bind-Value="Form.RoamingGangSize" aria-describedby="@field.Help" /></Control>
         </SettingField>
         <SettingField Label="Roam chance per departure (%)"
-                      Help="Chance per eligible departure to start a roam or independent roaming expedition. Also used for gang formation.">
+                      Help="Chance per eligible departure to start a solo roam. Independent expeditions and gangs use this value by default.">
             <Control Context="field"><InputNumber id="@field.Input" @bind-Value="Form.RoamPercent" aria-describedby="@field.Help" /></Control>
         </SettingField>
         <SettingField Label="Combat fits for new lowsec and nullsec pilots (%)"
@@ -168,6 +169,11 @@
             <Control Context="field"><InputNumber id="@field.Input" @bind-Value="Form.RegionalOperationsPerGroup" aria-describedby="@field.Help" /></Control>
         </SettingField>
     </div>
+    <CombatBotRoutineSettings Form="Form" Group="CombatBotRoutineSettings.Section.Solo" />
+    <CombatBotRoutineSettings Form="Form" Group="CombatBotRoutineSettings.Section.Militia" />
+    <CombatBotRoutineSettings Form="Form" Group="CombatBotRoutineSettings.Section.Gang" />
+    <CombatBotRoutineSettings Form="Form" Group="CombatBotRoutineSettings.Section.Tactics" />
+    <CombatBotRoutineSettings Form="Form" Group="CombatBotRoutineSettings.Section.Regional" />
 </section>
 <section class="card settings-group">
     <h3>Corporations, alliances &amp; sovereignty</h3>

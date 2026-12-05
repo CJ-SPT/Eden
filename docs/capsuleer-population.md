@@ -218,9 +218,10 @@ afford from local stock. [Replacement policy and validation](protocol/capsuleers
 
 Eligible combat pilots can form a three-ship camp at a local gate. A scout reports visible ships, a fitted tackler can
 hold a target, and a damage pilot fires after locking. Camp members share recent sightings and disperse when outnumbered.
-Nullsec camps are enabled by default, with a 20% chance per eligible departure during an open shift. A shift lasts
-240 seconds, followed by an equally long closed period. Operators can set the chance to 0–100% and the duration to
-30–1,800 seconds. The separate lowsec option defaults off and permits only legal targets when enabled.
+Nullsec camps are enabled by default, with a 20% chance per eligible departure during an open shift. The default
+shift lasts 240 seconds, followed by an equally long closed period. Operators can set the chance to 0–100% and the
+duration to 30–1,800 seconds. **Gate camp routine settings** can set a different closed period and withdrawal threshold.
+The separate lowsec option defaults off and permits only legal targets when enabled.
 
 Bubble use defaults on. With the full catalog, 12% of newly generated nullsec combat fits can be interdictors.
 Change the percentage or disable bubble launches in the simulated pilot settings. New camp Sabres have an autocannon,
@@ -232,7 +233,8 @@ New established worlds enable **Faction warfare patrols**. On an existing world,
 conflicts → Faction warfare patrols** and save for restart to enable it.
 Eligible pilots look for reachable current Frontlines in either empire warzone. They select a staging station and
 an eligible complex based on their faction, standing, fit, and access, and use normal stargates and acceleration
-gates. Each faction can send up to two pilots to each reachable Frontline. Changes in the front, access, or site
+gates. By default each faction can send up to two pilots to each reachable Frontline. The faction warfare routine
+settings allow administrators to set that cap, patrol range and duration. Changes in the front, access, or site
 availability can end a sortie and send the pilot back to an accessible dock.
 [Patrol operations and rewards](protocol/faction-warfare.md#dynamic-faction-warfare-patrols)
 
@@ -301,10 +303,12 @@ escorts and defensive objectives retain their narrower targeting policy. Friends
 ### Persistent roaming gangs
 
 With **Persistent roaming gangs** enabled (default on), eligible lowsec and nullsec pilots can assemble existing ships into a
-three-to-six-ship hunting gang. **Roaming gang size** defaults to four. The ordinary roam chance also controls formation.
+three-to-six-ship hunting gang. **Roaming gang size** defaults to four. Formation follows the ordinary roam chance
+unless a separate chance is set in **Roaming gang routine settings**.
 A gang needs at least three available combat ships, including separate scout and tackle pilots, and a connected lowsec or nullsec
-station route within three jumps or a witnessed local defensive objective. Wingmates can rally from docks up to two
-lowsec or nullsec jumps away. The gang returns if its members miss the rally deadline. Sparse communities continue using solo roams.
+station route or a witnessed local defensive objective. By default the route reaches up to three jumps and
+wingmates can rally from docks up to two lowsec or nullsec jumps away. The gang returns if its members miss the rally
+deadline. Sparse communities continue using solo roams.
 
 Gangs retain their home, roster, leader, roles and route across checkpoints and restarts. The scout departs first;
 the main body regroups at gates and shares short-lived target reports. A fitted scout can hold a player or rival bot
@@ -331,8 +335,9 @@ Defenders watch the reported grid for up to two minutes while both fleets arrive
 far end of a gate, its wing can cross after regrouping. A bot that moves or starts a target lock after jumping drops
 its gate cloak. [Fleet interception and visibility checks](protocol/capsuleers.md#rival-gang-interception-at-gates).
 
-An operation needs available crew and a public objective within three jumps through lowsec or nullsec. **Regional operations per group**
-accepts 1–3, default 1, with a two-minute launch interval. Losses delay further offensive launches for five active minutes;
+An operation needs available crew and a public objective. The default range is three jumps through lowsec or nullsec.
+**Regional operations per group** accepts 1–3, default 1. By default the launch interval is two minutes and losses
+delay further offensive launches for five active minutes. **Regional conflict routine settings** sets these values;
 defense and escort work remain available. Pressure, rivalries, losses, kills, objectives and deadlines survive restart.
 Corporations stage offensive deployments during staggered UTC shifts. Escorts and defenses can launch at any hour,
 including gate screens around an allied hub under attack. Recent combat sightings can divert a gang to exposed freight.
