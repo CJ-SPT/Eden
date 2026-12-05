@@ -254,14 +254,10 @@ internal sealed partial class CapsuleerPopulationStore(WorldDatabase database) :
                 .Select(c => c.SystemId)
                 .ToHashSet();
             using CatalogDbContext catalog = new(database.CatalogPath);
+            var definitions = catalog.Definitions;
             long seed = world.Set<SavedCapsuleerProvisioning>().Select(p => p.WorldSeed).SingleOrDefault();
-            string fingerprint = CapsuleerProvisioner.Fingerprint(
-                database,
-                catalog,
-                seed,
-                world.Settings.Capsuleers,
-                resident: live is not null
-            );
+            var policy = world.Settings.Capsuleers;
+            string fingerprint = CapsuleerProvisioner.Fingerprint(database, catalog, seed, policy, resident: live is not null);
             var systems = world
                 .Set<SavedCapsuleerSystem>()
                 .Where(s => !incremental || Enumerable.Contains(changedSystems, s.SystemId))
@@ -276,7 +272,10 @@ internal sealed partial class CapsuleerPopulationStore(WorldDatabase database) :
                     communities.Contains(s.SystemId)
                 )
                 {
-                    CurrentPolicy = s.PolicyVersion == CapsuleerProvisioningRules.Version && s.CatalogFingerprint == fingerprint,
+                    CurrentPolicy =
+                        s.PolicyVersion == CapsuleerProvisioningRules.Version
+                        && s.CatalogFingerprint
+                            == CapsuleerProvisioner.RosterFingerprint(fingerprint, policy, policy.HomeRoster(definitions, s.SystemId)),
                 })
                 .ToArray();
             if (incremental)

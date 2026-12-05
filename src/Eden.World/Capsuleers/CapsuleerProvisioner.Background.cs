@@ -32,6 +32,7 @@ internal sealed partial class CapsuleerProvisioner
         {
             return new(1, 0, 0);
         }
+        var limits = policy.HomeRoster(catalog.Definitions, system);
         if (policy.ActivePilotCap > 0)
         {
             using var owner = synchronization.Enter("capsuleer capacity snapshot");
@@ -54,12 +55,10 @@ internal sealed partial class CapsuleerProvisioner
                 world =>
                 {
                     long worldSeed = world.Set<SavedCapsuleerProvisioning>().Single().WorldSeed;
-                    string fingerprint = Fingerprint(
-                        database,
-                        catalog,
-                        worldSeed,
-                        world.Settings.Capsuleers,
-                        resident: world is EconomyTransaction
+                    string fingerprint = RosterFingerprint(
+                        Fingerprint(database, catalog, worldSeed, policy, resident: world is EconomyTransaction),
+                        policy,
+                        limits
                     );
                     var saved = world.Set<SavedCapsuleerSystem>().Find(system);
                     bool current = saved?.PolicyVersion == CapsuleerProvisioningRules.Version && saved.CatalogFingerprint == fingerprint;
@@ -78,8 +77,11 @@ internal sealed partial class CapsuleerProvisioner
         var origins = CapsuleerProvisioningCatalog.Origins(catalog);
         var mining = CapsuleerProvisioningCatalog.Mining(catalog, system);
         var miningRoster =
-            policy is { Enabled: true, Miners: true } && origins.Length > 0 && mining.Eligibility == CapsuleerEligibility.Eligible
-                ? CapsuleerProvisioningCatalog.MiningRoster(catalog, mining, seed, policy.MiningRoutine)
+            policy is { Enabled: true, Miners: true }
+            && limits.MiningCrewSize > 0
+            && origins.Length > 0
+            && mining.Eligibility == CapsuleerEligibility.Eligible
+                ? CapsuleerProvisioningCatalog.MiningRoster(catalog, mining, seed, policy.MiningRoutine, limits.MiningCrewSize)
                 : [];
         int minerCount = LiveWorld.Find(database.Path) is null ? Math.Min(1, miningRoster.Length) : miningRoster.Length;
         int minerSlot = Enumerable
@@ -95,7 +97,7 @@ internal sealed partial class CapsuleerProvisioner
         int count =
             traffic.Routes.Length == 0
                 ? 0
-                : CapsuleerEncounterRules.Haulers(seed, system, traffic.GateCount, traffic.StationCount, database.Settings.Capsuleers);
+                : CapsuleerEncounterRules.Haulers(seed, system, traffic.GateCount, traffic.StationCount, policy, limits.TrafficMultiplier);
         bool needsShips =
             origins.Length > 0
             && Enumerable.Range(0, count).Any(slot => !slots.Any(saved => saved.Career == CapsuleerCareer.Hauling && saved.Slot == slot));

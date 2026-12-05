@@ -53,7 +53,16 @@ public static class CapsuleerEncounterRules
         int gates,
         int stations,
         Eden.Gameplay.Configuration.CapsuleerPopulationPolicy policy
-    ) => CapsuleerPopulationRules.Traffic(Haulers(seed, systemId, gates, stations), seed, systemId, policy);
+    ) => Haulers(seed, systemId, gates, stations, policy, policy.TrafficMultiplier);
+
+    public static int Haulers(
+        long seed,
+        int systemId,
+        int gates,
+        int stations,
+        Eden.Gameplay.Configuration.CapsuleerPopulationPolicy policy,
+        decimal multiplier
+    ) => CapsuleerPopulationRules.Traffic(Haulers(seed, systemId, gates, stations), seed, systemId, policy, multiplier);
 
     public static HaulerEncounterOpening TrafficOpening(long seed, int systemId, int slot, int count)
     {

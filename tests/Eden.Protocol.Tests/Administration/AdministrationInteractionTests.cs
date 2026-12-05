@@ -216,6 +216,87 @@ public sealed partial class AdministrationTests
         });
     }
 
+    [Fact]
+    public async Task BotRosterOverridesStageAndClearEachFieldIndependently()
+    {
+        const int region = 10000002;
+        const int system = 30000142;
+        const string regionTraffic = "bot-region-traffic-multiplier";
+        const string regionMining = "bot-region-mining-crew-size";
+        const string systemTraffic = "bot-system-traffic-multiplier";
+        const string systemMining = "bot-system-mining-crew-size";
+
+        await using var fixture = await Fixture.Start(liveWorld: true);
+        using var scope = fixture.App.Services.CreateScope();
+        using var services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton(scope.ServiceProvider.GetRequiredService<AdministrationOperations>())
+            .AddSingleton<AuthenticationStateProvider>(new AdministratorAuthentication(fixture.Accounts.Authenticate("Corey", Password)!))
+            .BuildServiceProvider();
+        var config = fixture.World.Services.GetRequiredService<IWorldConfiguration>();
+        await using InteractionRenderer renderer = new(services);
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.Mount<SettingsPage>();
+            await renderer.Click("Player bots");
+            await SelectSystem();
+            Assert.True(renderer.Button("Save for restart").Disabled);
+
+            await renderer.Change(regionTraffic, "1.75");
+            await renderer.Change(regionMining, "2");
+            Assert.Contains($"Blank uses {1.75m:G29}× from the region rule.", renderer.Text);
+            Assert.Contains("Blank uses 2 from the region rule.", renderer.Text);
+            await renderer.Change(systemTraffic, "0");
+            await renderer.Change(systemMining, "1");
+            Assert.False(renderer.Button("Save for restart").Disabled);
+            Assert.Null(config.Read().Pending);
+            await renderer.Submit();
+            Assert.Contains("Revision 2 saved · pending restart.", renderer.Text);
+            Assert.True(renderer.Button("Save for restart").Disabled);
+
+            var staged = config.Read();
+            var active = staged.Active.Draft.Settings.Capsuleers;
+            var pending = staged.Pending!.Draft.Settings.Capsuleers;
+            Assert.Empty(active.RegionRosterOverrides);
+            Assert.Empty(active.SystemRosterOverrides);
+            var regionOverride = Assert.Single(pending.RegionRosterOverrides);
+            Assert.Equal(region, regionOverride.Key);
+            Assert.Equal(new(1.75m, 2), regionOverride.Value);
+            Assert.Equal(new(0m, 1), pending.SystemRosterOverrides[system]);
+            var running = fixture.World.Services.GetRequiredService<IWorldTuning>().Settings.Capsuleers;
+            Assert.Empty(running.RegionRosterOverrides);
+            Assert.Empty(running.SystemRosterOverrides);
+
+            var changes = ConfigurationDisplay.Compare(staged.Active.Draft, staged.Pending.Draft);
+            Assert.Contains(changes, change => change.Field == "Region population overrides");
+            Assert.Contains(changes, change => change.Field == "System population overrides");
+
+            await SelectSystem();
+            Assert.Equal("0", renderer.Input(systemTraffic).Attributes["value"]);
+            Assert.Equal("1", renderer.Input(systemMining).Attributes["value"]);
+            await renderer.Change(systemTraffic, "");
+            await renderer.Submit();
+            Assert.Contains("Revision 3 saved · pending restart.", renderer.Text);
+            pending = config.Read().Pending!.Draft.Settings.Capsuleers;
+            Assert.Equal(new(null, 1), pending.SystemRosterOverrides[system]);
+            Assert.Equal(new(1.75m, 2), pending.RegionRosterOverrides[region]);
+
+            await SelectSystem();
+            await renderer.Change(systemMining, "");
+            await renderer.Submit();
+            Assert.Contains("Revision 4 saved · pending restart.", renderer.Text);
+            pending = config.Read().Pending!.Draft.Settings.Capsuleers;
+            Assert.Empty(pending.SystemRosterOverrides);
+            Assert.Equal(new(1.75m, 2), pending.RegionRosterOverrides[region]);
+        });
+
+        async Task SelectSystem()
+        {
+            await renderer.ChangeSelection("bot-region", region.ToString(CultureInfo.InvariantCulture));
+            await renderer.ChangeSelection("bot-system", system.ToString(CultureInfo.InvariantCulture));
+        }
+    }
+
     [Theory]
     [InlineData(nameof(SettingsForm.BotTravelLocalLayoverSeconds), "Local layover (seconds)", "120", "20")]
     [InlineData(nameof(SettingsForm.MiningCrewSize), "Dedicated miners per system", "3", "2")]
@@ -361,7 +442,7 @@ public sealed partial class AdministrationTests
                 .Single(element =>
                     (element.Name is "input" or "select")
                     && element.Attributes.GetValueOrDefault("name") is string name
-                    && name.EndsWith("." + property, StringComparison.Ordinal)
+                    && (name == property || name.EndsWith("." + property, StringComparison.Ordinal))
                 );
 
         internal Task Click(string text) => Dispatch(Button(text), "onclick", new Microsoft.AspNetCore.Components.Web.MouseEventArgs());

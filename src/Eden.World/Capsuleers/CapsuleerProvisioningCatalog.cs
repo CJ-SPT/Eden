@@ -42,7 +42,8 @@ internal static class CapsuleerProvisioningCatalog
         CatalogDbContext catalog,
         CapsuleerSite site,
         long seed,
-        CapsuleerMiningPolicy policy
+        CapsuleerMiningPolicy policy,
+        int crewSize
     )
     {
         var hulls = catalog.Definition(s_miningHulls, 0);
@@ -51,7 +52,7 @@ internal static class CapsuleerProvisioningCatalog
             CapsuleerProvisioningRules.Seed(seed, site.SystemId, CapsuleerCareer.Mining),
             hulls.Barges,
             hulls.Exhumers,
-            policy
+            crewSize == policy.CrewSize ? policy : policy with { CrewSize = crewSize }
         );
     }
 

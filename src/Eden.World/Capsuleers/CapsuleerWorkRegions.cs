@@ -23,6 +23,9 @@ internal static class CapsuleerWorkRegions
     internal static bool CanWork(this CapsuleerPopulationPolicy policy, CatalogProvider catalog, int system) =>
         catalog.Systems.TryGetValue(system, out var location) && CapsuleerPopulationRules.AllowsWork(policy, system, location.RegionId);
 
+    internal static CapsuleerRosterLimits HomeRoster(this CapsuleerPopulationPolicy policy, CatalogProvider catalog, int system) =>
+        CapsuleerPopulationRules.RosterLimits(policy, system, catalog.Systems.GetValueOrDefault(system)?.RegionId ?? 0);
+
     internal static bool CanWorkAtStation(this CapsuleerPopulationPolicy policy, CatalogProvider catalog, int station) =>
         catalog.FindStation(station) is { } stop && policy.CanWork(catalog, stop.SolarSystemId);
 

@@ -10,6 +10,9 @@ namespace Eden.Server.Administration.Components;
 
 public partial class SettingsPage
 {
+    [SupplyParameterFromQuery]
+    private string? Section { get; set; }
+
     private static readonly (string Group, (SettingsActivity Activity, string Label)[] Items)[] Categories =
     [
         (
@@ -69,6 +72,14 @@ public partial class SettingsPage
     private async Task<ClaimsPrincipal> User() => (await Authentication.GetAuthenticationStateAsync()).User;
 
     protected override Task OnInitializedAsync() => Load();
+
+    protected override void OnParametersSet()
+    {
+        if (Section == "player-bots")
+        {
+            Workspace.Activity = SettingsActivity.PlayerBots;
+        }
+    }
 
     private async Task Load()
     {

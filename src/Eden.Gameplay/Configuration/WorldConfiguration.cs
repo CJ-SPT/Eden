@@ -136,6 +136,10 @@ public sealed record CapsuleerPopulationPolicy(
         ImmutableSortedDictionary<int, CapsuleerRegionAccess>.Empty;
     public ImmutableSortedDictionary<int, CapsuleerRegionAccess> SystemAccess { get; init; } =
         ImmutableSortedDictionary<int, CapsuleerRegionAccess>.Empty;
+    public ImmutableSortedDictionary<int, CapsuleerRosterOverride> RegionRosterOverrides { get; init; } =
+        ImmutableSortedDictionary<int, CapsuleerRosterOverride>.Empty;
+    public ImmutableSortedDictionary<int, CapsuleerRosterOverride> SystemRosterOverrides { get; init; } =
+        ImmutableSortedDictionary<int, CapsuleerRosterOverride>.Empty;
     public bool AutomaticRecruitment { get; init; } = true;
     public bool AutomaticAlliances { get; init; } = true;
     public bool NewSovereigntyClaims { get; init; } = true;

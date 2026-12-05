@@ -54,7 +54,12 @@ internal sealed partial class CapsuleerProvisioner
         }
         long seed = state.WorldSeed;
         var summary = world.Set<SavedCapsuleerSystem>().Find(systemId);
-        string fingerprint = Fingerprint(database, catalog, seed, policy, resident: world is EconomyTransaction);
+        var roster = policy.HomeRoster(catalog.Definitions, systemId);
+        string fingerprint = RosterFingerprint(
+            Fingerprint(database, catalog, seed, policy, resident: world is EconomyTransaction),
+            policy,
+            roster
+        );
         if (summary?.PolicyVersion == CapsuleerProvisioningRules.Version && summary.CatalogFingerprint == fingerprint)
         {
             return new(1, 0, 0);
@@ -65,15 +70,21 @@ internal sealed partial class CapsuleerProvisioner
         bool hasRoute = traffic.Routes.Length > 0;
         bool canHaul =
             hasRoute && (database.Traffic.Profiles.Count > 0 || CapsuleerFreight.Available(catalog, database.Settings.Capsuleers.Freight));
-        int count = canHaul ? CapsuleerEncounterRules.Haulers(seed, systemId, traffic.GateCount, traffic.StationCount, policy) : 0;
+        int count = canHaul
+            ? CapsuleerEncounterRules.Haulers(seed, systemId, traffic.GateCount, traffic.StationCount, policy, roster.TrafficMultiplier)
+            : 0;
         var agents = world
             .Set<SavedCapsuleerAgent>()
             .Where(a => a.CommunitySystemId == systemId)
             .Select(a => new { a.Career, a.Slot })
             .ToArray();
         var miningRoster =
-            policy.Enabled && policy.Miners && origins.Length > 0 && mining.Eligibility == CapsuleerEligibility.Eligible
-                ? CapsuleerProvisioningCatalog.MiningRoster(catalog, mining, seed, policy.MiningRoutine)
+            policy.Enabled
+            && policy.Miners
+            && roster.MiningCrewSize > 0
+            && origins.Length > 0
+            && mining.Eligibility == CapsuleerEligibility.Eligible
+                ? CapsuleerProvisioningCatalog.MiningRoster(catalog, mining, seed, policy.MiningRoutine, roster.MiningCrewSize)
                 : [];
         var newMiners = Enumerable
             .Range(0, miningRoster.Length)

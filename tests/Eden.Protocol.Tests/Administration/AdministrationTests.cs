@@ -128,7 +128,8 @@ public sealed partial class AdministrationTests
     {
         await using var fixture = await Fixture.Start();
         await fixture.SignIn();
-        string html = WebUtility.HtmlDecode(await fixture.Client.GetStringAsync("/"));
+        string html = WebUtility.HtmlDecode(await fixture.Client.GetStringAsync("/?section=player-bots"));
+        Assert.Contains("aria-pressed=\"true\" aria-controls=\"settings-PlayerBots\"", html);
         Assert.Contains("Enable player bots", html);
         Assert.Contains("Simulated mining fleets", html);
         Assert.Contains("Station traffic density (×)", html);
@@ -179,6 +180,20 @@ public sealed partial class AdministrationTests
             }
         );
         Assert.False((await unknownSystem.Content.ReadFromJsonAsync<AdminValidationResult>())!.Valid);
+        using var unknownRosterLocation = await fixture.Client.PostAsJsonAsync(
+            "/api/admin/validate",
+            draft with
+            {
+                Settings = draft.Settings with
+                {
+                    Capsuleers = policy with { RegionRosterOverrides = policy.RegionRosterOverrides.Add(1, new(TrafficMultiplier: 1)) },
+                },
+            }
+        );
+        Assert.Contains(
+            "Bot region roster overrides require region IDs from the installed catalog.",
+            (await unknownRosterLocation.Content.ReadFromJsonAsync<AdminValidationResult>())!.Messages
+        );
     }
 
     [Fact]
@@ -397,7 +412,9 @@ public sealed partial class AdministrationTests
         Assert.Contains("No regional operations have been established yet", html);
         Assert.Empty(snapshot.RegionalConflicts);
         Assert.Contains("href=\"/population\"", html);
+        Assert.Contains("href=\"/?section=player-bots\">Edit bot settings</a>", html);
         Assert.Contains("Active population settings", html);
+        Assert.Contains("<th>Station traffic</th><th>Mining crew cap</th>", html);
         Assert.Contains("Data and relic exploration: On", html);
         Assert.Contains("Prepare bots in unvisited systems: On", html);
         Assert.Contains("Saved pilots", html);

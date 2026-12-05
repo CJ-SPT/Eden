@@ -6,7 +6,10 @@
 @inject Eden.World.Catalog.CatalogProvider Catalog
 <PageTitle>Population · Eden</PageTitle>
 <h1>Autonomous population</h1>
-<button class="secondary" @onclick="Load">Refresh population</button>
+<div class="toolbar">
+    <button class="secondary" @onclick="Load">Refresh population</button>
+    <a href="/?section=player-bots">Edit bot settings</a>
+</div>
 <p class="muted">Bots can work in systems with no players. Their ships, possessions and pending work are saved at checkpoints.</p>
 @if (Error is not null)
 {
@@ -51,7 +54,8 @@
                 }
             </ul>
         }
-        <p>Ambient traffic · Station travelers: @snapshot.Policy.TrafficMultiplier× · Visitors per watched gate: @snapshot.Policy.GateVisitors</p>
+        <p>World defaults · Station traffic: @(snapshot.Policy.TrafficMultiplier.ToString("G29"))× ·
+            Mining crew cap: @snapshot.Policy.MiningRoutine.CrewSize · Visitors per watched gate: @snapshot.Policy.GateVisitors</p>
         <details>
             <summary>Active routine values</summary>
             <dl class="readings">
@@ -122,13 +126,16 @@
             </select></label>
             <button class="secondary" @onclick="Load">Refresh</button>
         </div>
-        <p class="muted">@Filtered.Count matching systems. Eligibility changes never remove an established community.</p>
-        <div class="scroll"><table><thead><tr><th>System</th><th>Bot access</th><th>Eligibility</th><th>Settings</th><th>Community</th><th>Home / destination</th></tr></thead><tbody>
+        <p class="muted">@Filtered.Count matching systems. Home roster settings apply to eligible systems with work access.</p>
+        <div class="scroll"><table><thead><tr><th>System</th><th>Bot access</th><th>Station traffic</th><th>Mining crew cap</th><th>Eligibility</th><th>Settings</th><th>Community</th><th>Home / destination</th></tr></thead><tbody>
             @foreach (var system in Filtered.Skip(Page * PageSize).Take(PageSize))
             {
+                int region = Catalog.Systems.GetValueOrDefault(system.SystemId)?.RegionId ?? 0;
+                var roster = CapsuleerPopulationRules.RosterLimits(snapshot.Policy, system.SystemId, region);
                 <tr><td>@Name(system.SystemId) (@system.SystemId)</td>
-                    <td>@CapsuleerPopulationRules.Describe(CapsuleerPopulationRules.WorkAccess(snapshot.Policy, system.SystemId,
-                            Catalog.Systems.GetValueOrDefault(system.SystemId)?.RegionId ?? 0))</td>
+                    <td>@CapsuleerPopulationRules.Describe(CapsuleerPopulationRules.WorkAccess(snapshot.Policy, system.SystemId, region))</td>
+                    <td>@(roster.TrafficMultiplier.ToString("G29"))×</td>
+                    <td>@roster.MiningCrewSize</td>
                     <td>@CapsuleerProvisioningRules.Description(system.Eligibility)</td>
                     <td>@(system.CurrentPolicy ? "Current" : "Pending preparation")</td>
                     <td>@(system.Provisioned ? "Established" : "Not provisioned")</td><td>@system.HomeStationId / @system.DestinationStationId</td></tr>

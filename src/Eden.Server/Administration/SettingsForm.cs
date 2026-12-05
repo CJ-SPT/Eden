@@ -97,6 +97,10 @@ public sealed partial class SettingsForm
         ImmutableSortedDictionary<int, CapsuleerRegionAccess>.Empty;
     public ImmutableSortedDictionary<int, CapsuleerRegionAccess> SystemAccess { get; set; } =
         ImmutableSortedDictionary<int, CapsuleerRegionAccess>.Empty;
+    public ImmutableSortedDictionary<int, CapsuleerRosterOverride> RegionRosterOverrides { get; set; } =
+        ImmutableSortedDictionary<int, CapsuleerRosterOverride>.Empty;
+    public ImmutableSortedDictionary<int, CapsuleerRosterOverride> SystemRosterOverrides { get; set; } =
+        ImmutableSortedDictionary<int, CapsuleerRosterOverride>.Empty;
     public bool AutomaticRecruitment { get; set; }
     public bool AutomaticAlliances { get; set; }
     public bool NewSovereigntyClaims { get; set; }
@@ -401,6 +405,8 @@ public sealed partial class SettingsForm
             DefaultRegionAccess = settings.Capsuleers.DefaultRegionAccess,
             RegionAccess = settings.Capsuleers.RegionAccess,
             SystemAccess = settings.Capsuleers.SystemAccess,
+            RegionRosterOverrides = settings.Capsuleers.RegionRosterOverrides,
+            SystemRosterOverrides = settings.Capsuleers.SystemRosterOverrides,
             AutomaticRecruitment = settings.Capsuleers.AutomaticRecruitment,
             AutomaticAlliances = settings.Capsuleers.AutomaticAlliances,
             NewSovereigntyClaims = settings.Capsuleers.NewSovereigntyClaims,
@@ -498,6 +504,8 @@ public sealed partial class SettingsForm
                 DefaultRegionAccess = DefaultRegionAccess,
                 RegionAccess = RegionAccess,
                 SystemAccess = SystemAccess,
+                RegionRosterOverrides = RegionRosterOverrides,
+                SystemRosterOverrides = SystemRosterOverrides,
                 AutomaticRecruitment = AutomaticRecruitment,
                 AutomaticAlliances = AutomaticAlliances,
                 NewSovereigntyClaims = NewSovereigntyClaims,

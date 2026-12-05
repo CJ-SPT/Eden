@@ -1,5 +1,6 @@
 @using Eden.Gameplay.Capsuleers
 @using Eden.Data.Catalog
+@using System.Collections.Immutable
 
 <section class="card settings-group">
     <h3>Bot population</h3>
@@ -33,6 +34,7 @@
 </section>
 <section class="card settings-group">
     <h3>Where bots work</h3>
+    <p class="muted">Set access and home rosters by region or solar system. Each blank roster field inherits its value. Use 0 to pause that roster.</p>
     <div class="settings-fields">
         <SettingField Label="Default region access"
                       Help="Transit only allows stargate travel. Use Work and transit for regions where bots can settle and work.">
@@ -43,7 +45,7 @@
                 </InputSelect>
             </Control>
         </SettingField>
-        <SettingField Label="Region" Help="Choose a catalog region to override its default access.">
+        <SettingField Label="Region" Help="Choose a catalog region to override its access or home rosters.">
             <Control Context="field">
                 <select id="@field.Input" name="bot-region" @bind="SelectedRegion" @bind:after="ClearSystem" aria-describedby="@field.Help">
                     <option value="0">Choose a region</option>
@@ -66,7 +68,11 @@
                     </select>
                 </Control>
             </SettingField>
-            <SettingField Label="Solar system" Help="Choose a system in this region to set a more specific access rule.">
+            <BotRosterOverrideFields @key="SelectedRegion" Location="@Regions[SelectedRegion]" NamePrefix="bot-region"
+                                     ParentLabel="world settings" InheritedTrafficMultiplier="Form.TrafficMultiplier"
+                                     InheritedMiningCrewSize="Form.MiningCrewSize"
+                                     Value="@Form.RegionRosterOverrides.GetValueOrDefault(SelectedRegion)" ValueChanged="SetRegionRoster" />
+            <SettingField Label="Solar system" Help="Choose a system in this region to set more specific access or home roster values.">
                 <Control Context="field">
                     <select id="@field.Input" name="bot-system" @bind="SelectedSystem" aria-describedby="@field.Help">
                         <option value="0">Choose a solar system</option>
@@ -81,6 +87,7 @@
         @if (SelectedSystem != 0)
         {
             var access = Form.RegionAccess.GetValueOrDefault(SelectedRegion, Form.DefaultRegionAccess);
+            var roster = Form.RegionRosterOverrides.GetValueOrDefault(SelectedRegion);
             <SettingField Label="@($"Access for {Systems[SelectedSystem].Name}")" Help="A system override takes precedence over its region.">
                 <Control Context="field">
                     <select @key="SelectedSystem" id="@field.Input" name="bot-system-access"
@@ -91,6 +98,10 @@
                     </select>
                 </Control>
             </SettingField>
+            <BotRosterOverrideFields @key="SelectedSystem" Location="@Systems[SelectedSystem].Name" NamePrefix="bot-system"
+                                     ParentLabel="the region rule" InheritedTrafficMultiplier="@(roster?.TrafficMultiplier ?? Form.TrafficMultiplier)"
+                                     InheritedMiningCrewSize="@(roster?.MiningCrewSize ?? Form.MiningCrewSize)"
+                                     Value="@Form.SystemRosterOverrides.GetValueOrDefault(SelectedSystem)" ValueChanged="SetSystemRoster" />
         }
     </div>
     @if (Form.RegionAccess.Count > 0)
@@ -110,6 +121,26 @@
             @foreach (var rule in Form.SystemAccess.OrderBy(rule => Systems.GetValueOrDefault(rule.Key)?.Name))
             {
                 <li>@(Systems.GetValueOrDefault(rule.Key)?.Name ?? rule.Key.ToString()) · @CapsuleerPopulationRules.Describe(rule.Value)</li>
+            }
+        </ul>
+    }
+    @if (Form.RegionRosterOverrides.Count > 0)
+    {
+        <h4>Region population overrides</h4>
+        <ul>
+            @foreach (var rule in Form.RegionRosterOverrides.OrderBy(rule => Regions.GetValueOrDefault(rule.Key)))
+            {
+                <li>@Regions.GetValueOrDefault(rule.Key, rule.Key.ToString()) · @ConfigurationDisplay.DescribeRosterOverride(rule.Value)</li>
+            }
+        </ul>
+    }
+    @if (Form.SystemRosterOverrides.Count > 0)
+    {
+        <h4>System population overrides</h4>
+        <ul>
+            @foreach (var rule in Form.SystemRosterOverrides.OrderBy(rule => Systems.GetValueOrDefault(rule.Key)?.Name))
+            {
+                <li>@(Systems.GetValueOrDefault(rule.Key)?.Name ?? rule.Key.ToString()) · @ConfigurationDisplay.DescribeRosterOverride(rule.Value)</li>
             }
         </ul>
     }
@@ -145,4 +176,22 @@
             : Form.SystemAccess.Remove(SelectedSystem);
         return Changed.InvokeAsync();
     }
+
+    private Task SetRegionRoster(CapsuleerRosterOverride roster)
+    {
+        Form.RegionRosterOverrides = SetRosterOverride(Form.RegionRosterOverrides, SelectedRegion, roster);
+        return Changed.InvokeAsync();
+    }
+
+    private Task SetSystemRoster(CapsuleerRosterOverride roster)
+    {
+        Form.SystemRosterOverrides = SetRosterOverride(Form.SystemRosterOverrides, SelectedSystem, roster);
+        return Changed.InvokeAsync();
+    }
+
+    private static ImmutableSortedDictionary<int, CapsuleerRosterOverride> SetRosterOverride(
+        ImmutableSortedDictionary<int, CapsuleerRosterOverride> overrides,
+        int id,
+        CapsuleerRosterOverride roster
+    ) => roster is { TrafficMultiplier: null, MiningCrewSize: null } ? overrides.Remove(id) : overrides.SetItem(id, roster);
 }

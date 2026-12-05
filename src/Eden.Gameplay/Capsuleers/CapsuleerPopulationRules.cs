@@ -12,6 +12,10 @@ public enum CapsuleerRegionAccess
     Excluded,
 }
 
+public sealed record CapsuleerRosterOverride(decimal? TrafficMultiplier = null, int? MiningCrewSize = null);
+
+public readonly record struct CapsuleerRosterLimits(decimal TrafficMultiplier, int MiningCrewSize);
+
 public static class CapsuleerPopulationRules
 {
     public const int MaximumTrafficMultiplier = 10;
@@ -22,7 +26,7 @@ public static class CapsuleerPopulationRules
 
     public static void Validate(CapsuleerPopulationPolicy policy)
     {
-        ValidateTraffic(policy);
+        ValidateTraffic(policy.TrafficMultiplier, policy.GateVisitors);
         policy.Freight.Validate();
         if (policy.CivilianTravel is null || policy.MiningRoutine is null || policy.Pve is null)
         {
@@ -71,6 +75,8 @@ public static class CapsuleerPopulationRules
         {
             throw new InvalidDataException("System access must be Work and transit or Transit only.");
         }
+        ValidateRosterOverrides(policy.RegionRosterOverrides);
+        ValidateRosterOverrides(policy.SystemRosterOverrides);
         if (policy.RegionalOperationsPerGroup is < 1 or > 3)
         {
             throw new InvalidDataException("Regional groups may run between one and three simultaneous operations.");
@@ -89,9 +95,25 @@ public static class CapsuleerPopulationRules
         }
     }
 
-    private static void ValidateTraffic(CapsuleerPopulationPolicy policy)
+    private static void ValidateRosterOverrides(IReadOnlyDictionary<int, CapsuleerRosterOverride> overrides)
     {
-        if (policy.TrafficMultiplier is < 0 or > MaximumTrafficMultiplier || policy.GateVisitors is < 0 or > MaximumGateVisitors)
+        if (
+            overrides is null
+            || overrides.Values.Any(value =>
+                value is null
+                || value is { TrafficMultiplier: null, MiningCrewSize: null }
+                || value.TrafficMultiplier is < 0 or > MaximumTrafficMultiplier
+                || value.MiningCrewSize is < 0 or > CapsuleerMiningRules.MaximumCrew
+            )
+        )
+        {
+            throw new InvalidDataException("Each bot roster override must set station traffic (0 to 10) or mining crew size (0 to 3).");
+        }
+    }
+
+    private static void ValidateTraffic(decimal multiplier, int gateVisitors)
+    {
+        if (multiplier is < 0 or > MaximumTrafficMultiplier || gateVisitors is < 0 or > MaximumGateVisitors)
         {
             throw new InvalidDataException("Simulated-pilot traffic density must be between 0 and 10, and gate visitors between 0 and 16.");
         }
@@ -109,6 +131,16 @@ public static class CapsuleerPopulationRules
 
     public static bool AllowsWork(CapsuleerPopulationPolicy policy, int systemId, int regionId) =>
         WorkAccess(policy, systemId, regionId) == CapsuleerRegionAccess.WorkAndTransit;
+
+    public static CapsuleerRosterLimits RosterLimits(CapsuleerPopulationPolicy policy, int systemId, int regionId)
+    {
+        var system = policy.SystemRosterOverrides.GetValueOrDefault(systemId);
+        var region = policy.RegionRosterOverrides.GetValueOrDefault(regionId);
+        return new(
+            system?.TrafficMultiplier ?? region?.TrafficMultiplier ?? policy.TrafficMultiplier,
+            system?.MiningCrewSize ?? region?.MiningCrewSize ?? policy.MiningRoutine.CrewSize
+        );
+    }
 
     public static string Describe(CapsuleerRegionAccess access) =>
         access switch
@@ -132,16 +164,19 @@ public static class CapsuleerPopulationRules
             _ => false,
         };
 
-    public static int Traffic(int baseline, long seed, int system, CapsuleerPopulationPolicy policy)
+    public static int Traffic(int baseline, long seed, int system, CapsuleerPopulationPolicy policy) =>
+        Traffic(baseline, seed, system, policy, policy.TrafficMultiplier);
+
+    public static int Traffic(int baseline, long seed, int system, CapsuleerPopulationPolicy policy, decimal multiplier)
     {
-        ValidateTraffic(policy);
+        ValidateTraffic(multiplier, policy.GateVisitors);
         ArgumentOutOfRangeException.ThrowIfNegative(baseline);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(baseline, TrafficJourneyRules.HomeRosterSlots);
         if (!policy.Enabled)
         {
             return 0;
         }
-        decimal scaled = baseline * policy.TrafficMultiplier;
+        decimal scaled = baseline * multiplier;
         int count = (int)decimal.Floor(scaled);
         // Stable fractional rounding keeps a reduced density spread across systems, including one-pilot branches.
         decimal fraction = scaled - count;

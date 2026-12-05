@@ -80,6 +80,8 @@ internal static class ConfigurationDisplay
         ["capsuleers.defaultRegionAccess"] = "Default region access",
         ["capsuleers.regionAccess"] = "Region overrides",
         ["capsuleers.systemAccess"] = "System overrides",
+        ["capsuleers.regionRosterOverrides"] = "Region population overrides",
+        ["capsuleers.systemRosterOverrides"] = "System population overrides",
         ["capsuleers.automaticRecruitment"] = "Automatic corporation formation and recruitment",
         ["capsuleers.automaticAlliances"] = "Form and grow bot alliances",
         ["capsuleers.newSovereigntyClaims"] = "Start new sovereignty claims",
@@ -431,6 +433,18 @@ internal static class ConfigurationDisplay
             ? "None"
             : string.Join(", ", rules.Select(rule => $"{rule.Key} · {CapsuleerPopulationRules.Describe(rule.Value)}"));
 
+    internal static string DescribeRosterOverride(CapsuleerRosterOverride value) =>
+        (value.TrafficMultiplier, value.MiningCrewSize) switch
+        {
+            (decimal multiplier, int miners) => $"{multiplier:G29}× station traffic · mining crew cap {miners}",
+            (decimal multiplier, _) => $"{multiplier:G29}× station traffic",
+            (_, int miners) => $"Mining crew cap {miners}",
+            _ => "Inherited",
+        };
+
+    private static string DescribeRosterOverrides(IReadOnlyDictionary<int, CapsuleerRosterOverride> rules) =>
+        rules.Count == 0 ? "None" : string.Join(", ", rules.Select(rule => $"{rule.Key} · {DescribeRosterOverride(rule.Value)}"));
+
     private static Dictionary<string, string> Values(WorldSettings settings)
     {
         Dictionary<string, string> values = [];
@@ -443,6 +457,8 @@ internal static class ConfigurationDisplay
         values["capsuleers.defaultRegionAccess"] = CapsuleerPopulationRules.Describe(settings.Capsuleers.DefaultRegionAccess);
         values["capsuleers.regionAccess"] = DescribeAccess(settings.Capsuleers.RegionAccess);
         values["capsuleers.systemAccess"] = DescribeAccess(settings.Capsuleers.SystemAccess);
+        values["capsuleers.regionRosterOverrides"] = DescribeRosterOverrides(settings.Capsuleers.RegionRosterOverrides);
+        values["capsuleers.systemRosterOverrides"] = DescribeRosterOverrides(settings.Capsuleers.SystemRosterOverrides);
         values["capsuleers.pve.explorationSites"] = settings.Capsuleers.Pve.ExplorationSites switch
         {
             CapsuleerExplorationSites.DataOnly => "Data sites",
@@ -474,7 +490,13 @@ internal static class ConfigurationDisplay
             foreach (var field in group.EnumerateObject())
             {
                 string path = prefix.Length == 0 ? field.Name : prefix + "." + field.Name;
-                if (path is "capsuleers.regionAccess" or "capsuleers.systemAccess")
+                if (
+                    path
+                    is "capsuleers.regionAccess"
+                        or "capsuleers.systemAccess"
+                        or "capsuleers.regionRosterOverrides"
+                        or "capsuleers.systemRosterOverrides"
+                )
                 {
                     continue;
                 }

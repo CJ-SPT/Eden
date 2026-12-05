@@ -23,9 +23,11 @@ active simulation time. Skill queue timestamps are in UTC. [Implementation recor
 
 ## Population controls
 
-Open **Player bots** in the server web editor. **Bot population** sets the world-wide cap. **Where bots work** sets
-work or transit access by region or solar system. Expand **Ambient traffic** for station travelers and watched-gate
-visitors. Save for restart and restart the server to apply the revision.
+Open **Player bots** in the server web editor. **Bot population** sets the world-wide cap. Under **Where bots work**,
+choose a region or solar system to set work access, station traffic density or mining crew size. A blank field inherits
+its value from the region or the world settings. Enter zero to pause that part of the home roster. Visitors and pilots
+based in other systems can still pass through under the usual access rules. Expand **Ambient traffic** for the world
+station traffic default and watched-gate visitors. Save for restart and restart the server to apply the revision.
 
 Reducing a limit pauses excess pilots and preserves their identities, ships, possessions, losses and activity. When
 slots reopen, Eden reuses eligible saved pilots before preparing new ones.
@@ -70,8 +72,8 @@ See the [startup performance record](protocol/capsuleers.md#batched-population-s
 for measurements and automated persistence checks. A running server must be rebuilt and restarted to use these changes.
 
 
-The **Population** page shows active cap usage, region and system access, and counts for saved, enabled, paused, scheduled and
-watched-system pilots. Prepared totals include saved communities in empty systems. Deferred systems keep a
+The **Population** page shows active cap usage, region and system access, effective home roster limits, and counts for
+saved, enabled, paused, scheduled and watched-system pilots. Prepared totals include saved communities in empty systems. Deferred systems keep a
 pending-preparation label. Use **Refresh population** while pilots travel. Local shows pilots currently in your
 system. Delayed Local keeps its normal privacy rules.
 

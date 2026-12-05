@@ -645,6 +645,12 @@ settings, occupied slots, saved/paused totals, individual system access and wait
   set the system to **Transit only**. Bots may still cross it by stargate. Choose **Use region rule** to remove the
   system override. Restricted home communities pause, and saved assignments that require a restricted work
   destination wait with their checkpoints intact.
+- The same region and system pickers set **Station traffic density** (0–10×) and **Mining crew size** (0–3)
+  for bots based there. Each field inherits independently. A system value overrides its region, and a region value
+  overrides the world default. Clear a field to restore inheritance or enter 0 to pause all home slots of that type.
+  Local limits still follow the world cap, work access and mining fleet eligibility. Watched-gate visitors use their
+  own setting. Draft JSON stores these values in `settings.capsuleers.regionRosterOverrides` and
+  `settings.capsuleers.systemRosterOverrides` by catalog ID, using `trafficMultiplier` and `miningCrewSize`.
 - **Mining** controls mining fleets and threat awareness. Expand **Mining routine settings** to set the number
   of dedicated miners, the belt and hull requirements for a third crew member, belt preference and cooldowns,
   and which types of mining trips may start. Lowering the crew cap pauses surplus saved slots after restart.

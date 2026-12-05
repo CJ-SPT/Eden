@@ -6,6 +6,7 @@ using Eden.Data.World.Market;
 using Eden.Data.World.Mining;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Characters;
+using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
@@ -60,14 +61,25 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
             // Reuse eligible saved pilots before creating any new roster slots.
             CapsuleerPopulationActivation.Apply(database, clock);
             world.ChangeTracker.Clear();
-            string fingerprint = Fingerprint(database, catalog, state.WorldSeed, world.Settings.Capsuleers);
-            var completed = world
+            var policy = world.Settings.Capsuleers;
+            var definitions = catalog.Definitions;
+            string fingerprint = Fingerprint(database, catalog, state.WorldSeed, policy);
+            var prepared = world
                 .Set<SavedCapsuleerSystem>()
                 .AsNoTracking()
-                .Where(row => row.PolicyVersion == CapsuleerProvisioningRules.Version && row.CatalogFingerprint == fingerprint)
-                .Select(row => row.SystemId)
-                .ToHashSet();
-            var eligible = catalog.Definitions.Systems.Values.Where(system => CapsuleerPopulationRules.AllowsTransit(system.RegionId));
+                .Where(row => row.PolicyVersion == CapsuleerProvisioningRules.Version);
+            var completed =
+                policy.RegionRosterOverrides.Count == 0 && policy.SystemRosterOverrides.Count == 0
+                    ? prepared.Where(row => row.CatalogFingerprint == fingerprint).Select(row => row.SystemId).ToHashSet()
+                    : prepared
+                        .Select(row => new { row.SystemId, row.CatalogFingerprint })
+                        .AsEnumerable()
+                        .Where(row =>
+                            row.CatalogFingerprint == RosterFingerprint(fingerprint, policy, policy.HomeRoster(definitions, row.SystemId))
+                        )
+                        .Select(row => row.SystemId)
+                        .ToHashSet();
+            var eligible = definitions.Systems.Values.Where(system => CapsuleerPopulationRules.AllowsTransit(system.RegionId));
             var systems = eligible.Select(system => system.Id).Where(system => !completed.Contains(system)).Order().ToArray();
             int total = eligible.Count();
             int cached = total - systems.Length;
@@ -164,7 +176,8 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
         }
         long seed = state.WorldSeed;
         var summary = world.Set<SavedCapsuleerSystem>().Find(systemId);
-        string fingerprint = Fingerprint(database, catalog, seed, policy);
+        var roster = policy.HomeRoster(catalog.Definitions, systemId);
+        string fingerprint = RosterFingerprint(Fingerprint(database, catalog, seed, policy), policy, roster);
         if (summary?.PolicyVersion == CapsuleerProvisioningRules.Version && summary.CatalogFingerprint == fingerprint)
         {
             return new(1, 0, 0);
@@ -175,7 +188,9 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
         bool hasRoute = traffic.Routes.Length > 0;
         bool canHaul =
             hasRoute && (database.Traffic.Profiles.Count > 0 || CapsuleerFreight.Available(catalog, database.Settings.Capsuleers.Freight));
-        int count = canHaul ? CapsuleerEncounterRules.Haulers(seed, systemId, traffic.GateCount, traffic.StationCount, policy) : 0;
+        int count = canHaul
+            ? CapsuleerEncounterRules.Haulers(seed, systemId, traffic.GateCount, traffic.StationCount, policy, roster.TrafficMultiplier)
+            : 0;
         var agents = world
             .Set<SavedCapsuleerAgent>()
             .Where(a => a.CommunitySystemId == systemId)
@@ -184,6 +199,7 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
         bool addMiner =
             policy.Enabled
             && policy.Miners
+            && roster.MiningCrewSize > 0
             && origins.Length > 0
             && mining.Eligibility == CapsuleerEligibility.Eligible
             && !agents.Any(a => a.Career == CapsuleerCareer.Mining);
@@ -325,7 +341,7 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
         WorldDatabase database,
         CatalogDbContext catalog,
         long seed,
-        Eden.Gameplay.Configuration.CapsuleerPopulationPolicy policy,
+        CapsuleerPopulationPolicy policy,
         bool resident = false
     )
     {
@@ -365,6 +381,11 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
             + regionIdentity
             + systemIdentity;
     }
+
+    internal static string RosterFingerprint(string fingerprint, CapsuleerPopulationPolicy policy, CapsuleerRosterLimits roster) =>
+        roster.TrafficMultiplier == policy.TrafficMultiplier && roster.MiningCrewSize == policy.MiningRoutine.CrewSize
+            ? fingerprint
+            : fingerprint + FormattableString.Invariant($"|home-roster={roster.TrafficMultiplier:G29},{roster.MiningCrewSize}");
 
     private static CapsuleerTrafficRoute SelectRoute(
         CatalogDbContext catalog,

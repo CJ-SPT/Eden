@@ -1,0 +1,39 @@
+@using Eden.Gameplay.Capsuleers
+
+<SettingField Label="@($"Station traffic in {Location}")"
+              Help="Scale the station travelers based in each eligible system from 0 to 10 times its usual roster. Watched-gate visitors have their own setting.">
+    <Control Context="field">
+        <InputNumber id="@field.Input" name="@($"{NamePrefix}-traffic-multiplier")" @bind-Value:get="TrafficMultiplier"
+                     @bind-Value:set="SetTrafficMultiplier" min="0" max="@CapsuleerPopulationRules.MaximumTrafficMultiplier"
+                     step="any" aria-describedby="@($"{field.Input}-inherited {field.Help}")" />
+        <small id="@($"{field.Input}-inherited")" class="muted">Blank uses @(InheritedTrafficMultiplier.ToString("G29"))× from @ParentLabel.</small>
+    </Control>
+</SettingField>
+<SettingField Label="@($"Mining crew cap in {Location}")"
+              Help="Limit founding mining pilots per eligible system. Enter 0 to pause its mining roster. The world mining switch and local eligibility still apply.">
+    <Control Context="field">
+        <InputNumber id="@field.Input" name="@($"{NamePrefix}-mining-crew-size")" @bind-Value:get="MiningCrewSize"
+                     @bind-Value:set="SetMiningCrewSize" min="0" max="@CapsuleerMiningRules.MaximumCrew"
+                     aria-describedby="@($"{field.Input}-inherited {field.Help}")" />
+        <small id="@($"{field.Input}-inherited")" class="muted">Blank uses @InheritedMiningCrewSize from @ParentLabel.</small>
+    </Control>
+</SettingField>
+
+@code {
+    [Parameter, EditorRequired] public string Location { get; set; } = "";
+    [Parameter, EditorRequired] public string NamePrefix { get; set; } = "";
+    [Parameter, EditorRequired] public string ParentLabel { get; set; } = "";
+    [Parameter, EditorRequired] public decimal InheritedTrafficMultiplier { get; set; }
+    [Parameter, EditorRequired] public int InheritedMiningCrewSize { get; set; }
+    [Parameter] public CapsuleerRosterOverride? Value { get; set; }
+    [Parameter] public EventCallback<CapsuleerRosterOverride> ValueChanged { get; set; }
+
+    private decimal? TrafficMultiplier => Value?.TrafficMultiplier;
+    private int? MiningCrewSize => Value?.MiningCrewSize;
+
+    private Task SetTrafficMultiplier(decimal? multiplier) =>
+        ValueChanged.InvokeAsync((Value ?? new()) with { TrafficMultiplier = multiplier });
+
+    private Task SetMiningCrewSize(int? cap) =>
+        ValueChanged.InvokeAsync((Value ?? new()) with { MiningCrewSize = cap });
+}

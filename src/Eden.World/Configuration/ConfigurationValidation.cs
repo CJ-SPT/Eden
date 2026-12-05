@@ -65,6 +65,14 @@ internal static class ConfigurationValidation
         {
             throw new InvalidDataException("Bot system overrides require solar system IDs from the installed catalog.");
         }
+        if (settings.Capsuleers.RegionRosterOverrides.Keys.Any(region => !catalog.Regions.ContainsKey(region)))
+        {
+            throw new InvalidDataException("Bot region roster overrides require region IDs from the installed catalog.");
+        }
+        if (settings.Capsuleers.SystemRosterOverrides.Keys.Any(system => !catalog.Systems.ContainsKey(system)))
+        {
+            throw new InvalidDataException("Bot system roster overrides require solar system IDs from the installed catalog.");
+        }
         var supply = settings.DevelopmentSupply;
         NpcSupplyRules.ValidateStock(supply.InstitutionalStock);
         if (

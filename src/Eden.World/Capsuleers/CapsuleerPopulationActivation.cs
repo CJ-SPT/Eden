@@ -15,6 +15,7 @@ internal static class CapsuleerPopulationActivation
         using var catalogScope = new CatalogReadScope().Begin();
         using WorldDbContext world = new(database.Path);
         using CatalogDbContext catalog = new(database.CatalogPath);
+        var definitions = catalog.Definitions;
         using var transaction = world.Database.BeginTransaction();
         var policy = world.Settings.Capsuleers;
         long seed = world.Set<SavedCapsuleerProvisioning>().SingleOrDefault()?.WorldSeed ?? 0;
@@ -22,18 +23,26 @@ internal static class CapsuleerPopulationActivation
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var suspended = world.Set<SavedCapsuleerSuspension>().ToDictionary(s => s.PilotId);
         var agents = world.Set<SavedCapsuleerAgent>().AsNoTracking().ToArray();
-        var outsideTrafficSpace = OutsideTrafficSpace(world, catalog.Definitions);
+        var outsideTrafficSpace = OutsideTrafficSpace(world, definitions);
         var eligibleAgents = agents
             .Where(agent => !outsideTrafficSpace.Contains(agent.PilotId))
             .GroupBy(agent => agent.CommunitySystemId)
-            .Where(community => policy.CanWork(catalog.Definitions, community.Key))
+            .Where(community => policy.CanWork(definitions, community.Key))
             .SelectMany(community =>
             {
                 var traffic = CapsuleerTrafficRoutes.Geography(catalog, community.Key);
-                int count = CapsuleerEncounterRules.Haulers(seed, community.Key, traffic.GateCount, traffic.StationCount, policy);
+                var roster = policy.HomeRoster(definitions, community.Key);
+                int count = CapsuleerEncounterRules.Haulers(
+                    seed,
+                    community.Key,
+                    traffic.GateCount,
+                    traffic.StationCount,
+                    policy,
+                    roster.TrafficMultiplier
+                );
                 return community.Where(agent =>
                     CapsuleerPopulationRules.Included(agent.Career, agent.Slot, count, policy)
-                    && (agent.Career != CapsuleerCareer.Mining || agent.Slot < policy.MiningRoutine.CrewSize)
+                    && (agent.Career != CapsuleerCareer.Mining || agent.Slot < roster.MiningCrewSize)
                 );
             });
         if (policy.ActivePilotCap > 0)

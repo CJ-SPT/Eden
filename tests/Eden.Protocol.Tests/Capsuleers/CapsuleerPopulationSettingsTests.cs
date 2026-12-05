@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text.Json;
 using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Docking;
@@ -11,6 +12,7 @@ using Eden.Gameplay.Information;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Docking;
 using Eden.Protocol.Flight;
+using Eden.Protocol.Tests.Fixtures;
 using Eden.Server;
 using Eden.Server.Chat;
 using Eden.Server.Maintenance;
@@ -449,6 +451,117 @@ public sealed class CapsuleerPopulationSettingsTests(Xunit.Abstractions.ITestOut
     }
 
     [Fact]
+    public async Task LocalRosterLimitsPreparePauseAndReuseFoundersWithoutChangingGateVisitors()
+    {
+        const int region = 10000002;
+        using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
+        CapsuleerPopulationPolicy policy = new(GateVisitors: 2)
+        {
+            PrepareUnvisitedSystems = false,
+            MiningRoutine = CapsuleerMiningPolicy.Default with { MineOre = false },
+            RegionRosterOverrides = ImmutableSortedDictionary<int, CapsuleerRosterOverride>.Empty.Add(region, new(2, 0)),
+            SystemRosterOverrides = ImmutableSortedDictionary<int, CapsuleerRosterOverride>.Empty.Add(Source, new(MiningCrewSize: 2)),
+        };
+        Save(fixture, policy, chargeServiceCosts: false);
+        WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        PassiveCatalogFixture.LoadMining(fixture.Database.CatalogPath);
+        long[] founders;
+        long firstVisitor;
+        using (var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true))
+        {
+            using var observer = host.GetRequiredService<IHumanPresence>().Select(90000001, Source);
+            host.PrepareActivatedPopulations();
+            var population = host.GetRequiredService<ICapsuleerPopulation>();
+            var agents = population.Agents(Source);
+            Assert.Equal([0, 1], agents.Where(agent => agent.Career == CapsuleerCareer.Mining).Select(agent => agent.Slot).Order());
+            Assert.Equal([0, 1], agents.Where(agent => agent.Career == CapsuleerCareer.Hauling).Select(agent => agent.Slot).Order());
+            Assert.True(Assert.Single(population.Systems(), row => row.SystemId == Source).CurrentPolicy);
+            founders = agents.Select(agent => agent.PilotId).Order().ToArray();
+            firstVisitor = host.GetRequiredService<CapsuleerProvisioner>().EnsureInbound(s_gate, visitor: 0)!.Value;
+            Assert.Equal(founders.Length + 1, population.Summary().EnabledAgents);
+            await host.GetRequiredService<LiveWorld>().FlushAsync();
+        }
+        var original = Assets(fixture);
+
+        Save(fixture, policy with { SystemRosterOverrides = policy.SystemRosterOverrides.SetItem(Source, new(TrafficMultiplier: 0)) });
+        WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        Assert.Equal(original, Assets(fixture));
+        long secondVisitor;
+        using (var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true))
+        {
+            var live = host.GetRequiredService<LiveWorld>();
+            var population = host.GetRequiredService<ICapsuleerPopulation>();
+            Assert.Equal(
+                founders,
+                live.Economy.Inspect(world => world.Set<SavedCapsuleerSuspension>().Select(p => p.PilotId).Order().ToArray())
+            );
+            Assert.Equal(1, population.Summary().EnabledAgents);
+            Assert.False(Assert.Single(population.Systems(), row => row.SystemId == Source).CurrentPolicy);
+            using var observer = host.GetRequiredService<IHumanPresence>().Select(90000001, Source);
+            host.PrepareActivatedPopulations();
+            Assert.True(Assert.Single(population.Systems(), row => row.SystemId == Source).CurrentPolicy);
+            var provisioner = host.GetRequiredService<CapsuleerProvisioner>();
+            Assert.Equal(firstVisitor, provisioner.EnsureInbound(s_gate, visitor: 0));
+            secondVisitor = provisioner.EnsureInbound(s_gate, visitor: 1)!.Value;
+            Assert.NotEqual(firstVisitor, secondVisitor);
+            Assert.Equal(2, population.Summary().EnabledAgents);
+            Assert.Equal(founders.Length + 2, population.Summary().Agents);
+            await live.FlushAsync();
+        }
+        var paused = Assets(fixture);
+
+        Save(fixture, policy);
+        WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        using (var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true))
+        {
+            using var observer = host.GetRequiredService<IHumanPresence>().Select(90000001, Source);
+            host.PrepareActivatedPopulations();
+            var population = host.GetRequiredService<ICapsuleerPopulation>();
+            Assert.Equal(founders.Length + 2, population.Summary().EnabledAgents);
+            Assert.Equal(0, population.Summary().PausedAgents);
+            await host.GetRequiredService<LiveWorld>().FlushAsync();
+        }
+        Assert.Equal(paused, Assets(fixture));
+    }
+
+    [Fact]
+    public void LocalRosterLimitsResolveEachFieldAndRejectValuesOutsideTheirRanges()
+    {
+        const int region = 10000002;
+        CapsuleerPopulationPolicy policy = new(TrafficMultiplier: 3)
+        {
+            RegionRosterOverrides = ImmutableSortedDictionary<int, CapsuleerRosterOverride>.Empty.Add(region, new(0.5m, 1)),
+            SystemRosterOverrides = ImmutableSortedDictionary<int, CapsuleerRosterOverride>.Empty.Add(Source, new(MiningCrewSize: 0)),
+        };
+        var limits = CapsuleerPopulationRules.RosterLimits(policy, Source, region);
+        Assert.Equal(0.5m, limits.TrafficMultiplier);
+        Assert.Equal(0, limits.MiningCrewSize);
+        limits = CapsuleerPopulationRules.RosterLimits(policy, s_gate.SourceSystemId, region);
+        Assert.Equal(0.5m, limits.TrafficMultiplier);
+        Assert.Equal(1, limits.MiningCrewSize);
+        limits = CapsuleerPopulationRules.RosterLimits(policy, s_gate.SourceSystemId, 0);
+        Assert.Equal(policy.TrafficMultiplier, limits.TrafficMultiplier);
+        Assert.Equal(policy.MiningRoutine.CrewSize, limits.MiningCrewSize);
+        CapsuleerPopulationRules.Validate(policy);
+        Assert.Throws<InvalidDataException>(() =>
+            CapsuleerPopulationRules.Validate(
+                policy with
+                {
+                    RegionRosterOverrides = policy.RegionRosterOverrides.SetItem(region, new(TrafficMultiplier: 10.1m)),
+                }
+            )
+        );
+        Assert.Throws<InvalidDataException>(() =>
+            CapsuleerPopulationRules.Validate(
+                policy with
+                {
+                    SystemRosterOverrides = policy.SystemRosterOverrides.SetItem(Source, new(MiningCrewSize: -1)),
+                }
+            )
+        );
+    }
+
+    [Fact]
     public void RattingPausePreservesTargetsLootBudgetsAndRemainingCombatDeadlines()
     {
         const long delay = 100;
@@ -531,15 +644,20 @@ public sealed class CapsuleerPopulationSettingsTests(Xunit.Abstractions.ITestOut
         Assert.Throws<InvalidDataException>(() => CapsuleerPopulationRules.Traffic(6, 1, Source, new(TrafficMultiplier: 10.1m)));
     }
 
-    private static void Save(CapsuleerHaulerTests.Fixture fixture, CapsuleerPopulationPolicy policy)
+    private static void Save(CapsuleerHaulerTests.Fixture fixture, CapsuleerPopulationPolicy policy, bool? chargeServiceCosts = null)
     {
         WorldConfigurationStore store = new(fixture.Database, fixture.Clock);
         var state = store.Read();
+        var settings = state.Active.Draft.Settings;
         store.Save(
             state.Generation,
             state.Active.Draft with
             {
-                Settings = state.Active.Draft.Settings with { Capsuleers = policy },
+                Settings = settings with
+                {
+                    Economy = settings.Economy with { ChargeServiceCosts = chargeServiceCosts ?? settings.Economy.ChargeServiceCosts },
+                    Capsuleers = policy,
+                },
             },
             "test"
         );
