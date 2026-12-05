@@ -13,6 +13,7 @@ CLIENT = os.environ.get('EDEN_TEST_CLIENT_ROOT')
 REPOSITORY = Path(__file__).resolve().parents[3]
 FLEET = 'eve/client/script/ui/shared/fleet/fleet.pyj'
 FLEET_SERVICE = 'eve/client/script/parklife/fleetSvc.pyj'
+FLEET_WINDOW = 'eve/client/script/ui/shared/fleet/fleetwindow.pyj'
 SCROLL = 'carbonui/control/scroll.pyj'
 
 
@@ -40,6 +41,7 @@ class FleetClientTests(unittest.TestCase):
             for variant, archive in [('stock', stock), ('patched', patched)]:
                 (cls.work / f'{variant}-panel.pyc').write_bytes(zlib.decompress(archive.read(FLEET)))
                 (cls.work / f'{variant}-service.pyc').write_bytes(zlib.decompress(archive.read(FLEET_SERVICE)))
+                (cls.work / f'{variant}-window.pyc').write_bytes(zlib.decompress(archive.read(FLEET_WINDOW)))
             (cls.work / 'scroll.pyc').write_bytes(zlib.decompress(stock.read(SCROLL)))
             cls.scroll_unchanged = stock.read(SCROLL) == patched.read(SCROLL)
 
@@ -49,6 +51,9 @@ class FleetClientTests(unittest.TestCase):
 
     def test_self_join_initializes_the_restored_fleet_after_character_selection(self):
         self.run_compiler(self.root, self.work, REPLAY_HELPERS + RECONNECT_REPLAY, self.python2)
+
+    def test_creator_can_leave_while_the_restored_roster_is_missing(self):
+        self.run_compiler(self.root, self.work, REPLAY_HELPERS + LEAVE_REPLAY, self.python2)
 
 
 REPLAY_HELPERS = r'''
@@ -198,6 +203,74 @@ def replay_reconnect(path, restores_roster):
 
 replay_reconnect('stock-service.pyc', False)
 replay_reconnect('patched-service.pyc', True)
+'''
+
+
+LEAVE_REPLAY = r'''
+class Menu(list):
+    def AddEntry(self, label, action=None, **kwargs):
+        self.append((label, action))
+
+    def AddSeparator(self):
+        self.append((None, None))
+
+    AddCheckbox = AddEntry
+
+
+session = Node(charid=2, fleetid=100, fleetrole=1)
+calls = []
+manager = Node(ForceLeaveFleet=lambda: calls.append('force leave'))
+sm = Node(RemoteSvc=lambda name: {'fleetMgr': manager}[name], GetService=lambda name: Node())
+service = Node(
+    fleet=None, members={1: Node(charID=1)}, options=Node(isRegistered=False),
+    Clear=lambda: calls.append('clear'), GetSetups=lambda: [], HasActiveBeacon=lambda charid: False,
+    IsCommanderOrBoss=lambda: True, IsBoss=lambda: session.charid in service.members,
+)
+for name in ('GetMembers', 'LeaveFleet', 'TakesFleetWarp', 'AcceptsConduitJumps', 'AcceptsFleetRegroups', 'GetOptions'):
+    setattr(service, name, read_method('stock-service.pyc', 'FleetSvc', name, {
+        'session': session, 'sm': sm,
+    }).__get__(service))
+
+window = Node(fleetSvc=service, _GetBroadcastMenu=lambda: [])
+globals_ = {
+    'session': session, 'sm': sm, 'MenuData': Menu, 'MenuLabel': lambda name: name,
+    'evefleet': Node(fleetRoleLeader=1, fleetRoleWingCmdr=2, fleetRoleSquadCmdr=3),
+    'FLEET_VIEW_FLAT_LIST_SETTING': Node(is_enabled=lambda: False),
+    'SessionSettingBool': lambda value: Node(on_change=Node(connect=lambda callback: None)),
+    'ExportLootHistory': None,
+}
+stock = read_method('stock-window.pyc', 'FleetWindow', 'GetFleetMenuTop', globals_).__get__(window)
+patched = read_method('patched-window.pyc', 'FleetWindow', 'GetFleetMenuTop', globals_).__get__(window)
+
+try:
+    stock()
+except KeyError as error:
+    assert error.args == (session.charid,), error
+else:
+    raise AssertionError('Stock menu should fail with no own roster entry')
+
+leave_label = 'UI/Fleet/LeaveMyFleet'
+menu = patched()
+assert [label for label, _ in menu] == [leave_label], menu
+menu[0][1]()
+assert calls == ['force leave'], calls
+
+service.fleet = Node(LeaveFleet=lambda: calls.append('bound leave'))
+patched()[0][1]()
+assert calls == ['force leave', 'bound leave', 'clear'], calls
+
+service.members[session.charid] = Node(memberOptOuts=Node(
+    acceptsFleetWarp=True, acceptsConduitJumps=True, acceptsFleetRegroups=True,
+))
+labels = [label for label, _ in patched()]
+assert labels == [label for label, _ in stock()], labels
+assert labels.count(leave_label) == 1 and 'UI/Fleet/DisbandFleet' in labels, labels
+
+session.fleetid = None
+service.members.clear()
+labels = [label for label, _ in patched()]
+assert labels == [label for label, _ in stock()], labels
+assert 'UI/Fleet/FleetWindow/FormFleet' in labels and leave_label not in labels, labels
 '''
 
 

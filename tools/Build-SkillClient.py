@@ -120,6 +120,18 @@ def ReloadScrollEntry(self, headerNode):
         pass
     return _eden_original(self, headerNode)
 '''),
+    'eve/client/script/ui/shared/fleet/fleetwindow.pyj': ('<module>.FleetWindow.GetFleetMenuTop', '''
+def GetFleetMenuTop(self):
+    fleetSvc = self.fleetSvc
+    # Leave must remain available while the restored roster is loading.
+    if session.fleetid is not None and session.charid not in fleetSvc.GetMembers():
+        menuData = MenuData()
+        menuData.AddEntry(MenuLabel('UI/Fleet/LeaveMyFleet'), fleetSvc.LeaveFleet)
+        return menuData
+    def _eden_original(self):
+        pass
+    return _eden_original(self)
+'''),
 }
 
 

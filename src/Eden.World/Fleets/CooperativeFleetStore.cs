@@ -296,6 +296,8 @@ internal sealed partial class CooperativeFleetStore(TimeProvider clock, IPilotSe
 
     public void Leave(long actor, long fleet) => Write(() => _world.Leave(actor, fleet));
 
+    public void LeaveCurrent(long actor) => Write(() => _world.LeaveCurrent(actor));
+
     public void Kick(long actor, long fleet, long target) => Write(() => _world.Kick(actor, fleet, target));
 
     public void Disband(long actor, long fleet) => Write(() => _world.Disband(actor, fleet));

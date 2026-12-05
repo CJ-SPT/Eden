@@ -477,6 +477,15 @@ internal sealed partial class CooperativeFleetHandler(
         long actor = context.Pilot.PilotId;
         try
         {
+            if (service == "fleetMgr" && method == "ForceLeaveFleet")
+            {
+                if (args.Length != 0 || keywords is { Count: > 0 })
+                {
+                    throw new InvalidDataException("ForceLeaveFleet does not accept arguments.");
+                }
+                fleets.LeaveCurrent(actor);
+                return PilotCallResult.None;
+            }
             if (service == "fleetProxy")
             {
                 if (keywords is { Count: > 0 })
@@ -578,11 +587,6 @@ internal sealed partial class CooperativeFleetHandler(
             }
             if (service == "fleetMgr")
             {
-                if (method == "ForceLeaveFleet" && args.Length == 0)
-                {
-                    fleets.Leave(actor, id);
-                    return PilotCallResult.None;
-                }
                 if (method is "BroadcastToSystem" or "BroadcastToBubble")
                 {
                     SendBroadcast(actor, id, args, method == "BroadcastToSystem" ? FleetBroadcastRange.System : FleetBroadcastRange.Bubble);

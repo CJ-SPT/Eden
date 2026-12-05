@@ -514,6 +514,14 @@ public sealed partial class FleetWorld(long seed)
 
     public void Leave(long actor, long fleetId) => RemoveMember(MemberFleet(actor, fleetId), actor);
 
+    public void LeaveCurrent(long actor)
+    {
+        if (ActiveIdentity(actor) is { } identity)
+        {
+            Leave(actor, identity.FleetId);
+        }
+    }
+
     private void RemoveMember(Fleet fleet, long actor, bool disbanding = false)
     {
         if (!disbanding)

@@ -13,6 +13,55 @@ public sealed partial class CooperativeFleetTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void CreatorCanLeaveRetainedFleetAfterEveryoneLogsOff(bool forceLeave)
+    {
+        TestClock clock = new();
+        using TestWorld world = new(liveWorld: true, clock: clock);
+        long fleetId;
+        using (FleetClient creator = new(world, 1000001))
+        using (FleetClient member = new(world, 1000002))
+        {
+            fleetId = Join(creator, member);
+            Assert.True(Assert.IsType<bool>(creator.ServiceReply("userSvc", "UserLogOffCharacter", [])));
+            Assert.True(Assert.IsType<bool>(member.ServiceReply("userSvc", "UserLogOffCharacter", [])));
+        }
+        clock.AdvanceWallTime(FleetRules.ReconnectGrace / 2);
+
+        using FleetClient returnedCreator = new(world, 1000001);
+        var identity = Assert.IsType<FleetIdentity>(returnedCreator.Context.Pilot.Identity.Fleet);
+        Assert.Equal((fleetId, FleetRole.Commander, FleetRules.BossJob), (identity.FleetId, identity.Role, identity.Job));
+        var joined = Assert.Single(returnedCreator.Context.Notifications.OfType<FleetJoinNotification>());
+        Assert.Equal(returnedCreator.PilotId, joined.Member.Pilot.Id);
+        if (forceLeave)
+        {
+            Assert.IsType<PilotCallResult.Failure>(returnedCreator.CallService("fleetMgr", "ForceLeaveFleet", [fleetId]));
+            Assert.Equal(identity, returnedCreator.Context.Pilot.Identity.Fleet);
+            Assert.Null(returnedCreator.ServiceReply("fleetMgr", "ForceLeaveFleet", []));
+        }
+        else
+        {
+            returnedCreator.Bind(fleetId);
+            Assert.Null(returnedCreator.Reply("LeaveFleet", []));
+            Assert.Null(returnedCreator.Context.ResolveReference(returnedCreator.Reference!.Id));
+        }
+        Assert.Null(returnedCreator.Context.Pilot.Identity.Fleet);
+        var left = Assert.Single(returnedCreator.Context.Notifications.OfType<FleetLeaveNotification>());
+        Assert.Equal(returnedCreator.PilotId, left.PilotId);
+        Assert.Null(returnedCreator.ServiceReply("fleetMgr", "ForceLeaveFleet", []));
+        Assert.Single(returnedCreator.Context.Notifications.OfType<FleetLeaveNotification>());
+        Assert.IsType<PilotCallResult.Failure>(returnedCreator.CallService("fleetObjectHandler", "MachoBindObject", [fleetId, null]));
+
+        using FleetClient returnedMember = new(world, 1000002);
+        var successor = Assert.IsType<FleetIdentity>(returnedMember.Context.Pilot.Identity.Fleet);
+        Assert.Equal((fleetId, FleetRules.BossJob), (successor.FleetId, successor.Job));
+        var fleet = world.Services.GetRequiredService<ICooperativeFleets>().Read(returnedMember.PilotId, fleetId);
+        Assert.Equal(returnedMember.PilotId, Assert.Single(fleet.Members).Pilot.Id);
+        Assert.True(returnedCreator.Create() > fleetId);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public async Task FullyLoggedOffFleetExpiresWithoutResurrectingOnSelection(bool reopen)
     {
         TestClock clock = new();

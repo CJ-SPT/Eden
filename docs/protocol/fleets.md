@@ -137,6 +137,29 @@ in 33 seconds on the final fleet build.
 
 ## Fleet departure and bridge notifications
 
+After a character returns to a fleet, the pinned fleet window can receive a menu request before its roster is ready.
+`FleetWindow.GetFleetMenuTop` adds Leave Fleet and then calls the opt-out getters, which read the pilot's member row.
+If the row is missing, the menu fails to open. Client composition 11 keeps the native Leave Fleet action available while
+that row is loading and uses the full native menu once it arrives.
+
+The client uses bound `LeaveFleet()` when it holds a fleet moniker and calls `fleetMgr.ForceLeaveFleet()` when it
+only has a fleet session ID. The fallback now checks and removes the caller's current membership under the fleet owner
+and acknowledges a repeated request after the slot is gone. Bound calls still require a valid membership. If the creator
+leaves within the reconnect window, the remaining roster retains the fleet and the usual boss succession applies.
+
+Inert inspection of build **3662168** confirms the menu and fallback at `FleetWindow.GetFleetMenuTop` (201),
+`FleetSvc.LeaveFleet` (431) and `FleetSvc.TakesFleetWarp` (495). The `fleetwindow.pyj` member SHA-256 is
+`696b561b7d94352a7a7389ee511c97273382dd34082350dc9033f69f89750633`. EVE.js **261130.2** also accepts the fallback
+when membership has already ended in `fleetMgrService.js` and `fleetRuntime.forceLeaveFleet`.
+[Fleet interface](https://wiki.eveuniversity.org/Fleet_interface)
+
+On `42f81384`, both cases of `CreatorCanLeaveRetainedFleetAfterEveryoneLogsOff` could leave on the first request but
+failed the repeated fallback request. With the fix, both cases passed in 8.87 seconds after the 16.51-second feature
+build. They cover logout, bound and fallback leave, revoked access, boss succession and forming a new fleet. The fleet,
+character logoff and shared ship access filter passed all 97 cases in 27.23 seconds. All three pinned fleet replays
+passed in 0.55 seconds. The menu replay reproduces the stock exception and exercises both leave calls through the
+patched menu.
+
 When an observer's departure is followed by enough pending events to overflow its queue, the fleet owner
 replaces the queued leave with a resync for a pilot who is no longer in a fleet. The adapter now accepts that
 resync when the client's prior session still shows membership and sends `OnFleetLeave(pilotID)`. A pilot who

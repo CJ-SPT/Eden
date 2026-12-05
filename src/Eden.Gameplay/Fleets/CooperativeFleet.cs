@@ -241,6 +241,7 @@ public interface ICooperativeFleets
     void Accept(long actor, long fleet);
     void Reject(long actor, long fleet, bool alreadyInFleet = false);
     void Leave(long actor, long fleet);
+    void LeaveCurrent(long actor);
     void Kick(long actor, long fleet, long target);
     void Disband(long actor, long fleet);
     void Move(long actor, long fleet, long target, FleetPlacement placement);
