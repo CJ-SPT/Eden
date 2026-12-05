@@ -78,6 +78,81 @@ public sealed class PilotAwarenessTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task MinerWithStrippedHomeBeltsVisitsProductiveNeighborAndReturnsAcrossRestart(bool allowWork)
+    {
+        const int home = 30000141;
+        const int neighbor = 30000142;
+        const int newBelt = 40009059;
+        using CapsuleerHaulerTests.Fixture f = new(isolateRoute: true);
+        using (CatalogDbContext catalog = new(f.Database.CatalogPath, writable: true))
+        {
+            TestCatalog.SetSystemSecurity(catalog, home, 0.9);
+            TestCatalog.SetSystemSecurity(catalog, neighbor, allowWork ? 0.8 : 0.2);
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,X,Y,Z)
+                    SELECT 40009059,30000142,TypeId,GroupId,X,Y,Z FROM Celestial WHERE Id=40009051;
+                INSERT INTO SourceRecord VALUES('client/asteroidcountbytypeidbeltid','40009059','{{"1230":2}}');
+                """
+            );
+        }
+        MinerObservation Advance(ServiceProvider host, Func<MinerObservation, bool> until)
+        {
+            for (int turn = 0; turn < 2000; turn++)
+            {
+                var miner = CapsuleerTestDriver.Miner(host, f.Clock);
+                if (until(miner))
+                {
+                    return miner;
+                }
+            }
+            throw new InvalidOperationException("The miner did not complete the expected leg.");
+        }
+
+        long ship;
+        using (var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true))
+        {
+            var working = Advance(host, miner => miner.Work.Activity == MinerActivity.Mining);
+            ship = working.Pilot.ShipId;
+            using (WorldActionScope scope = new(f.Database, new(systems: [home])))
+            {
+                foreach (var rock in scope.World.Set<WorldAsteroid>().Where(rock => rock.BeltId == working.Work.WorkingBelt))
+                {
+                    rock.Quantity = 0;
+                }
+                scope.World.SaveChanges();
+                scope.Commit();
+            }
+            var next = Advance(host, miner => miner.Work.BeltTrip is not null || miner.Work.Activity == MinerActivity.Waiting);
+            if (!allowWork)
+            {
+                Assert.Null(next.Work.BeltTrip);
+                Assert.Equal("Waiting to revisit stripped belts.", next.Work.WaitingReason);
+                return;
+            }
+            Assert.Equal(newBelt, next.Work.BeltTrip?.BeltId);
+            await host.GetRequiredService<LiveWorld>().FlushAsync();
+        }
+        using var reopened = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
+        var remote = Advance(reopened, miner => miner.Pilot.SystemId == neighbor && miner.Work.Activity == MinerActivity.Mining);
+        Assert.Equal(newBelt, remote.Work.WorkingBelt);
+        using (WorldActionScope scope = new(f.Database, new(systems: [neighbor])))
+        {
+            foreach (var rock in scope.World.Set<WorldAsteroid>().Where(rock => rock.BeltId == newBelt))
+            {
+                rock.Quantity = rock.Id == remote.Work.TargetId ? 1 : 0;
+            }
+            scope.Commit();
+        }
+        var returned = Advance(reopened, miner => miner.Pilot.SystemId == home && miner.Pilot.Position is null);
+        Assert.Equal(ship, returned.Pilot.ShipId);
+        Assert.Null(returned.Work.BeltTrip);
+        Assert.Contains(reopened.GetRequiredService<IPilotInventory>().List(returned.Pilot.PilotId, ship), item => item.TypeId == 1230);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task MinerChangesBeltsWithCargoAndRemembersTheStrippedCircuitAfterRestart(bool strippedOnArrival)

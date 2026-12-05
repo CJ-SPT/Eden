@@ -179,6 +179,10 @@ internal sealed partial class CapsuleerMiner
         {
             ContinueExpedition(expedition);
         }
+        else if (Work.BeltTrip is { } trip)
+        {
+            ContinueBeltTrip(trip);
+        }
         else if (!ContinueCorporationRelocation(world))
         {
             throw new InvalidDataException("The miner no longer has an active route.");

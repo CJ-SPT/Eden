@@ -386,6 +386,38 @@ public sealed class CapsuleerBackgroundPreparationTests
     }
 
     [Fact]
+    public void UnattendedFoundersReachASecondRegionBeforeAnotherRosterInTheFirst()
+    {
+        using CapsuleerHaulerTests.Fixture f = new(legacyFounders: false, isolateRoute: true);
+        AddOtherRegion(f.Database);
+        using (CatalogDbContext catalog = new(f.Database.CatalogPath, writable: true))
+        {
+            foreach (int system in new[] { Source, 30000142, Third, Fourth })
+            {
+                TestCatalog.SetSystemSecurity(catalog, system, -0.3);
+            }
+        }
+        PrepareStartup(f, new(Miners: false, TrafficMultiplier: 4, GateVisitors: 0) { ActivePilotCap = 16 });
+        using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
+        host.GetRequiredService<CapsuleerActivitySource>().StartUnattended();
+        var preparation = host.GetRequiredService<ICapsuleerBackgroundPreparation>();
+        var live = host.GetRequiredService<LiveWorld>();
+        for (int turn = 0; turn < 32; turn++)
+        {
+            Assert.Null(preparation.PrepareNext().Failure);
+            var homes = live.Economy.Inspect(world =>
+                world.Set<SavedCapsuleerAgent>().Select(agent => agent.CommunitySystemId).Distinct().Order().ToArray()
+            );
+            if (homes.Length > 1)
+            {
+                Assert.Equal(new[] { Source, Third }, homes);
+                return;
+            }
+        }
+        Assert.Fail("A second community never admitted a pilot.");
+    }
+
+    [Fact]
     public void UnattendedPreparationBuildsNeighboringBorderCrewsAndHighsecTrafficUnderOneCap()
     {
         const int highsec = 30000142;

@@ -70,6 +70,9 @@ public sealed record MinerProgress(
     public int LastMotionStamp { get; init; } = int.MinValue;
     public bool DeepCoreProvisioned { get; init; }
     public MercoxitExpedition? Mercoxit { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public MiningBeltTrip? BeltTrip { get; init; }
     public CapsuleerFactoryStage? FactoryStage { get; init; }
     public long? MoonExtractionId { get; init; }
     public int? RefineryIceType { get; init; }
@@ -78,6 +81,8 @@ public sealed record MinerProgress(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long HuntRetryAt { get; init; }
 }
+
+public sealed record MiningBeltTrip(int StationId, int HomeSystemId, int SystemId, int BeltId, bool Returning = false);
 
 public sealed record MercoxitExpedition(int StationId, int[] Systems, bool Returning = false)
 {

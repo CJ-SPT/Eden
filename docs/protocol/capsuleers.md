@@ -1359,6 +1359,24 @@ Not performed; agent client testing is disabled.
 In administration, turn off one activity under Player bots, save for restart, and verify its active value on Population
 after restart.
 
+## Regional crews and alternate work sites
+
+Background provisioning still prepares complete station crews and rotates the security bands. Within a band it takes
+the next station in each region before returning to a region's queue. The early lowsec and nullsec crews can still
+seed opposite ends of a reciprocal gate.
+
+An ordinary highsec miner facing stripped home belts can choose a usable belt one gate away. The choice uses catalog
+ore for unvisited belts and resident asteroid quantities for populated belts. The saved trip carries its home dock,
+target system and belt through the existing gate and mining deadlines. The miner returns there with its own ore.
+
+An eligible highsec combat pilot can relocate to its corporation's headquarters or established forward depot in
+roaming space when the station has a reachable lawful route, a replacement hull, and a complete kit in corporate
+stock. The relocation uses ordinary docking and existing corporate affiliation and operating-station rules.
+
+The exact founder, stripped-belt, and stocked staging selection plus adjacent border, mining restart, and depot
+recovery cases passed all eight tests in 15.14 seconds. The build took 1.43 seconds. The alternate-belt fixture
+reopens on the outbound leg, collects ore from a paid cycle, and docks again in the original station and ship.
+
 ## Roam dispatch and nullsec coverage
 
 An equipped hunter can depart on an independent expedition at the same dock review that chooses a gang, local patrol,

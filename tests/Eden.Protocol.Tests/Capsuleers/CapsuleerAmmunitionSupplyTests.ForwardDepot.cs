@@ -16,6 +16,7 @@ using Eden.World.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
 using Eden.World.Docking;
+using Eden.World.Inventory;
 using Eden.World.Market;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -26,6 +27,73 @@ namespace Eden.Protocol.Tests.Capsuleers;
 
 public sealed partial class CapsuleerAmmunitionSupplyTests
 {
+    [Fact]
+    public void HighsecCombatPilotChoosesReachableSuppliedCorporateStaging()
+    {
+        const int source = 30000142;
+        using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
+        PrepareRegionalTrade(fixture);
+        using (var edit = new CatalogDbContext(fixture.Database.CatalogPath, writable: true))
+        {
+            TestCatalog.SetSystemSecurity(edit, Home, -0.2);
+            TestCatalog.SetSystemSecurity(edit, source, 0.9);
+        }
+        UseLocalOrders(fixture, earnedPatrol: true);
+        WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        using CatalogDbContext catalog = new(fixture.Database.CatalogPath);
+        using var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
+        using var world = host.GetRequiredService<LiveWorld>().Economy.Begin();
+        var agents = world
+            .Set<SavedCapsuleerAgent>()
+            .Where(agent => agent.Career == CapsuleerCareer.Hauling)
+            .OrderBy(a => a.PilotId)
+            .Take(2)
+            .ToArray();
+        var leader = world.Pilots.Find(agents[0].PilotId)!;
+        leader.ActiveShip.StationId = Depot;
+        int corporation = Charter(world, catalog, leader.Id, "Staging Patrol", "STGP", fixture.Clock.Now);
+        var fighter = world.Pilots.Find(agents[1].PilotId)!;
+        CorporationMembershipStore.Move(world, fighter, corporation, fixture.Clock.Now);
+        fighter.ActiveShip.StationId = FactoryStation;
+        world.RemoveRange(world.Filter<OwnedItem>(item => item.OwnerId == fighter.Id).ToArray());
+        var fit = TrafficSnapshotTests.Profile() with
+        {
+            HullTypeId = (int)TechOneHullType.Merlin,
+            Equipment =
+            [
+                new((int)CombatWeaponType.GatlingRailgun75mm, (int)InventoryFlag.HighSlot0, 1),
+                new(CapsuleerAmmunitionSupplyRules.ChargeType, (int)InventoryFlag.HighSlot0, 200),
+            ],
+        };
+        TrafficFitting.Apply(world, catalog, fighter.Id, fighter.ActiveShipId, fit, fixture.Clock.Now);
+        var pilot = host.GetRequiredService<SqliteWorld>().FindPilot(world, -1, fighter.Id)!;
+        var organization = CapsuleerCorporations.Organization(world, pilot.PilotId);
+        Assert.False(CapsuleerIndustry.CanSeekCombatStaging(world, catalog, pilot, organization));
+        organization = organization with { EarnedPvpShipId = fighter.ActiveShipId };
+        CapsuleerCorporations.SaveOrganization(world, fighter.Id, organization);
+        Assert.True(CapsuleerIndustry.CanSeekCombatStaging(world, catalog, pilot, organization));
+        Assert.Null(CapsuleerIndustry.CombatStaging(world, catalog, pilot, new HashSet<int>()));
+        foreach (var part in CapsuleerReplacementRules.MerlinParts)
+        {
+            InventoryPersistence.MergeOutput(
+                world,
+                catalog,
+                corporation,
+                Depot,
+                CorporationStorageRules.MarketDeliveriesFlag,
+                part.TypeId,
+                part.Quantity
+            );
+        }
+        Assert.Null(CapsuleerIndustry.CombatStaging(world, catalog, pilot, new HashSet<int> { Home }));
+        var move = Assert.IsType<CapsuleerRelocation>(CapsuleerIndustry.CombatStaging(world, catalog, pilot, new HashSet<int>()));
+        Assert.Equal(Depot, move.DestinationId);
+        CapsuleerCorporations.SaveOrganization(world, fighter.Id, organization with { Relocation = move });
+        var route = Assert.IsType<CapsuleerTrafficRoute>(CapsuleerCorporations.StartRelocation(world, catalog, pilot, fixture.Clock.Now));
+        Assert.Equal(new[] { source, Home }, route.Systems);
+        Assert.Equal(fighter.ActiveShipId, CapsuleerCorporations.Organization(world, fighter.Id).Relocation?.ShipId);
+    }
+
     [Fact]
     public async Task PaidForwardDepotRestocksAfterCourierLossAndPersistsReadiness()
     {

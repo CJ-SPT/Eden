@@ -664,6 +664,7 @@ internal sealed partial class CapsuleerMiner(
                     DeepCoreProvisioned = previous?.DeepCoreProvisioned == true,
                     HuntRetryAt = previous?.HuntRetryAt ?? 0,
                     Mercoxit = Pilot.Position is null ? null : previous?.Mercoxit,
+                    BeltTrip = Pilot.Position is null ? null : previous?.BeltTrip,
                     ActiveTicks = anchor,
                     ClockOffsetTicks = previous?.ClockOffsetTicks ?? anchor,
                     Stamp = previous?.Stamp ?? 0,
@@ -981,6 +982,10 @@ internal sealed partial class CapsuleerMiner(
         var field = NextBelt(out long retryAt, out bool knownBelts);
         if (field is null)
         {
+            if (knownBelts && Work.StrippedBelts.Length > 0 && TryVisitNeighboringBelt())
+            {
+                return;
+            }
             _work = Work with
             {
                 Activity = MinerActivity.Waiting,
@@ -1181,6 +1186,7 @@ internal sealed partial class CapsuleerMiner(
                     Activity = MinerActivity.Docked,
                     TargetId = 0,
                     Mercoxit = null,
+                    BeltTrip = null,
                     MoonExtractionId = null,
                     RefineryIceType = null,
                     ReplacementJourney = Pilot.ShipGroupId == FleetDefinitions.CapsuleGroup ? Work.ReplacementJourney : null,
@@ -1407,6 +1413,11 @@ internal sealed partial class CapsuleerMiner(
         if (Work.ReplacementJourney is { } replacement)
         {
             BeginStationLeg(replacement.Systems, replacement.DestinationStationId);
+            return;
+        }
+        if (Work.BeltTrip is { } trip)
+        {
+            ContinueBeltTrip(trip with { Returning = true });
             return;
         }
         if (Work.Mercoxit is null && _operation.World is EconomyTransaction world && ContinueCorporationRelocation(world))

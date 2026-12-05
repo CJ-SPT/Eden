@@ -57,7 +57,13 @@ internal static partial class CapsuleerCorporations
             : organization;
     }
 
-    internal static CapsuleerTrafficRoute? StartRelocation(WorldAction world, CatalogDbContext catalog, DockedPilot pilot, long now)
+    internal static CapsuleerTrafficRoute? StartRelocation(
+        WorldAction world,
+        CatalogDbContext catalog,
+        DockedPilot pilot,
+        long now,
+        IReadOnlySet<int>? avoided = null
+    )
     {
         var organization = Organization(world, pilot.PilotId);
         if (organization.Relocation is not { } move || pilot.Position is not null || pilot.ShipGroupId == FleetDefinitions.CapsuleGroup)
@@ -83,7 +89,7 @@ internal static partial class CapsuleerCorporations
         {
             return null;
         }
-        var route = RelocationRoute(catalog, pilot.StationId, move.DestinationId, (HullClass)pilot.ShipGroupId, policy);
+        var route = RelocationRoute(catalog, pilot.StationId, move.DestinationId, (HullClass)pilot.ShipGroupId, policy, avoided);
         if (route is null)
         {
             SaveOrganization(world, pilot.PilotId, organization with { Relocation = null });
@@ -154,7 +160,8 @@ internal static partial class CapsuleerCorporations
         int source,
         int destination,
         HullClass hull,
-        CapsuleerPopulationPolicy policy
+        CapsuleerPopulationPolicy policy,
+        IReadOnlySet<int>? avoided = null
     ) =>
         catalog.FindStation(source) is not null && catalog.FindStation(destination) is not null
             ? CapsuleerTrafficRoutes.ToStation(
@@ -162,6 +169,7 @@ internal static partial class CapsuleerCorporations
                 source,
                 destination,
                 hull,
+                avoided,
                 maximumJumps: CapsuleerRecruitmentRules.MaximumJumps,
                 policy: policy
             )

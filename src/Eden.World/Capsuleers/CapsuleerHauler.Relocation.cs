@@ -7,9 +7,30 @@ internal sealed partial class CapsuleerHauler
 {
     private bool TryCorporationRelocation()
     {
-        if (_operation.World is not EconomyTransaction world || CapsuleerCorporations.Organization(world, pilotId).Relocation is null)
+        if (_operation.World is not EconomyTransaction world)
         {
             return false;
+        }
+        var organization = CapsuleerCorporations.Organization(world, pilotId);
+        IReadOnlySet<int>? avoided = null;
+        if (organization.Relocation is null)
+        {
+            if (
+                !RoamingGangRules.CanRecruit(Work)
+                || Work.Journey?.Kind
+                    is not (null or TrafficJourneyKind.Local or TrafficJourneyKind.Regional or TrafficJourneyKind.LongDistance)
+                || Work.PlanetaryProduction is not null
+                || !CapsuleerIndustry.CanSeekCombatStaging(world, _operation.Catalog, Pilot, organization)
+            )
+            {
+                return false;
+            }
+            avoided = NullsecThreats();
+            if (CapsuleerIndustry.CombatStaging(world, _operation.Catalog, Pilot, avoided) is not { } move)
+            {
+                return false;
+            }
+            CapsuleerCorporations.SaveOrganization(world, pilotId, organization with { Relocation = move });
         }
         if (Work.Freight is { Stacks.Length: > 0 } freight)
         {
@@ -20,7 +41,7 @@ internal sealed partial class CapsuleerHauler
             CapsuleerFreight.Deliver(world, pilotId, Pilot.ShipId, Pilot.StationId, freight);
             _work = Work with { Freight = null };
         }
-        if (CapsuleerCorporations.StartRelocation(world, _operation.Catalog, Pilot, Now) is not { } route)
+        if (CapsuleerCorporations.StartRelocation(world, _operation.Catalog, Pilot, Now, avoided) is not { } route)
         {
             return false;
         }

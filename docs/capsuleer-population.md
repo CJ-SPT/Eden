@@ -37,7 +37,8 @@ See [configuration details](world-configuration.md#autonomous-population).
 The station-traffic multiplier scales each established system's geography-based traveler roster. With **Prepare bots in
 unvisited systems** enabled, occupied systems get first call on available slots. Eden then rotates new pilots between
 nullsec, lowsec and highsec stations. It starts with lowsec and nullsec communities on opposite ends of a usable gate
-so rival crews can form within reach of one another. A world with a full cap needs an open slot for a new founder.
+so rival crews can form within reach of one another. Within each security band, the next full crew goes to a different
+region before another station in the first region. A world with a full cap needs an open slot for a new founder.
 Pilots already admitted can still travel. The regional work permissions apply to all three bands.
 Existing travelers can continue through empty systems and dedicated miners can work the belts in their home systems.
 
@@ -97,6 +98,8 @@ exhumers train the prerequisite skills and use Strip Miner I. A catalog without 
 
 Fleet members join a belt already being worked, pick separate rocks where available, and start locking within their
 fitted range. They share reports of empty and threatened belts. Miners take their own ore home when their holds fill.
+When the home belts are stripped, an idle crew member can take a gate to a usable highsec belt and bring the ore
+back to its current base.
 Mining crews use the same population switch and local activity rules as solo miners.
 [Implementation and validation](protocol/capsuleers.md#capsuleer-mining-fleets)
 
@@ -255,6 +258,8 @@ applies to new pilots. Existing pilots use the combat ships they already own or 
 Local patrols visit up to four belts and gates, hold briefly on each grid and return to their station.
 Equipped hunters consider a gang first and reserve one third of solo departures for local patrols or camps. On their
 other solo departures they can take the expedition draw before checking for a local patrol.
+An eligible highsec combat pilot can also stage at its corporation's lowsec or nullsec headquarters or forward depot
+after the destination has a replacement hull and kit in stock.
 Armed travelers also use the roam chance at outbound lowsec and nullsec gates, including in stationless systems. A pilot selected
 to hunt waits 18–40 seconds for a visible target, can stay longer in a fight, then continues the original trip.
 Pilots delivering freight, shopping for supplies or retreating continue through the gate. In lowsec a hunter

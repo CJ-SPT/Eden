@@ -203,7 +203,18 @@ internal sealed class CapsuleerBackgroundPreparation(
             stations
                 .Keys.GroupBy(system => stations[system])
                 .OrderBy(group => group.Key)
-                .Select(group => new Queue<int>(group.OrderBy(BorderPriority).ThenBy(system => system)))
+                .Select(group => new Queue<int>(
+                    group
+                        .Select(system => (System: system, Region: definitions.Systems[system].RegionId, Border: BorderPriority(system)))
+                        .GroupBy(site => site.Region)
+                        .SelectMany(region =>
+                            region.OrderBy(site => site.Border).ThenBy(site => site.System).Select((site, position) => (site, position))
+                        )
+                        .OrderBy(entry => entry.position)
+                        .ThenBy(entry => entry.site.Border)
+                        .ThenBy(entry => entry.site.System)
+                        .Select(entry => entry.site.System)
+                ))
         );
     }
 

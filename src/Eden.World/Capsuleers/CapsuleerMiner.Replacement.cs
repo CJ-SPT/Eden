@@ -106,6 +106,7 @@ internal sealed partial class CapsuleerMiner
             WorkingBelt = 0,
             LeaveAfterCycle = false,
             Mercoxit = null,
+            BeltTrip = null,
             FactoryStage = null,
         };
         UndockMiner();
