@@ -528,6 +528,7 @@ public sealed class CapsuleerPopulationSettingsTests(Xunit.Abstractions.ITestOut
         Assert.Throws<InvalidDataException>(() => CapsuleerPopulationRules.Validate(new(TrafficMultiplier: 10.1m)));
         Assert.Throws<InvalidDataException>(() => CapsuleerPopulationRules.Validate(new(GateVisitors: -1)));
         Assert.Throws<InvalidDataException>(() => CapsuleerPopulationRules.Validate(new(GateVisitors: 17)));
+        Assert.Throws<InvalidDataException>(() => CapsuleerPopulationRules.Traffic(6, 1, Source, new(TrafficMultiplier: 10.1m)));
     }
 
     private static void Save(CapsuleerHaulerTests.Fixture fixture, CapsuleerPopulationPolicy policy)

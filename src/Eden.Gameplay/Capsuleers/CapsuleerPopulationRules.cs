@@ -22,6 +22,7 @@ public static class CapsuleerPopulationRules
 
     public static void Validate(CapsuleerPopulationPolicy policy)
     {
+        ValidateTraffic(policy);
         policy.Freight.Validate();
         if (policy.RatDamageReductionPercent is < 0 or > 100)
         {
@@ -59,6 +60,10 @@ public static class CapsuleerPopulationRules
         {
             throw new InvalidDataException("Patrol percentages must be between 0 and 100.");
         }
+    }
+
+    private static void ValidateTraffic(CapsuleerPopulationPolicy policy)
+    {
         if (policy.TrafficMultiplier is < 0 or > MaximumTrafficMultiplier || policy.GateVisitors is < 0 or > MaximumGateVisitors)
         {
             throw new InvalidDataException("Simulated-pilot traffic density must be between 0 and 10, and gate visitors between 0 and 16.");
@@ -102,7 +107,7 @@ public static class CapsuleerPopulationRules
 
     public static int Traffic(int baseline, long seed, int system, CapsuleerPopulationPolicy policy)
     {
-        Validate(policy);
+        ValidateTraffic(policy);
         ArgumentOutOfRangeException.ThrowIfNegative(baseline);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(baseline, TrafficJourneyRules.HomeRosterSlots);
         if (!policy.Enabled)

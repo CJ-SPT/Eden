@@ -186,6 +186,37 @@ public sealed partial class AdministrationTests
     }
 
     [Fact]
+    public async Task ChangingOnlyBotRatDamageReductionEnablesSaveAndReportsRevisionChange()
+    {
+        await using var fixture = await Fixture.Start();
+        using var scope = fixture.App.Services.CreateScope();
+        using var services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton(scope.ServiceProvider.GetRequiredService<AdministrationOperations>())
+            .AddSingleton<AuthenticationStateProvider>(new AdministratorAuthentication(fixture.Accounts.Authenticate("Corey", Password)!))
+            .BuildServiceProvider();
+        await using InteractionRenderer renderer = new(services);
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.Mount<SettingsPage>();
+            await renderer.Click("Player bots");
+            Assert.True(renderer.Button("Save for restart").Disabled);
+            await renderer.Change(nameof(SettingsForm.RatDamageReductionPercent), "40");
+            Assert.Contains("Unsaved changes", renderer.Text);
+            Assert.False(renderer.Button("Save for restart").Disabled);
+            await renderer.Submit();
+            Assert.Contains("Revision 2 saved · pending restart.", renderer.Text);
+            Assert.True(renderer.Button("Save for restart").Disabled);
+
+            var state = fixture.World.Services.GetRequiredService<IWorldConfiguration>().Read();
+            var pending = state.Pending!;
+            Assert.Equal(25, state.Active.Draft.Settings.Capsuleers.RatDamageReductionPercent);
+            Assert.Equal(40, pending.Draft.Settings.Capsuleers.RatDamageReductionPercent);
+            Assert.Contains(new("Rat damage reduction (%)", "25", "40"), ConfigurationDisplay.Compare(state.Active.Draft, pending.Draft));
+        });
+    }
+
+    [Fact]
     public async Task ProgressionBaseRatesAndPresetsUpdatePreviewsValidateAndSaveForRestart()
     {
         await using var fixture = await Fixture.Start(liveWorld: true);

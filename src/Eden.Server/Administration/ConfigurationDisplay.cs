@@ -102,6 +102,7 @@ internal static class ConfigurationDisplay
         ["capsuleers.freight.cargoTypeIds"] = "Freight cargo type IDs (comma-separated, blank for standard goods)",
         ["capsuleers.situationalAwareness"] = "React to ships and remember dangerous belts",
         ["capsuleers.beltRatting"] = "Run belt-ratting sorties",
+        ["capsuleers.ratDamageReductionPercent"] = "Rat damage reduction (%)",
         ["capsuleers.anomalyRatting"] = "Run ordinary combat anomalies",
         ["capsuleers.exploration"] = "Explore data and relic sites",
         ["capsuleers.wreckSalvage"] = "Salvage NPC wrecks",
