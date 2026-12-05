@@ -20,7 +20,7 @@ internal static partial class CapsuleerTrafficRoutes
     internal static bool IsNullsec(CatalogProvider catalog, int system) => catalog.SystemContentSecurity(system) is <= 0;
 
     internal static bool IsRoamingSpace(CatalogProvider catalog, int system) =>
-        PatrolRules.IsRoamingSpace(catalog.SystemContentSecurity(system));
+        catalog.CanEnter(system) && PatrolRules.IsRoamingSpace(catalog.SystemContentSecurity(system));
 
     internal static NullsecDestination? NullsecExpedition(
         CatalogDbContext catalog,

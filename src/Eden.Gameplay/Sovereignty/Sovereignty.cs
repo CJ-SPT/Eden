@@ -1,3 +1,5 @@
+using Eden.Gameplay.Maps;
+
 namespace Eden.Gameplay.Sovereignty;
 
 public sealed record SovereigntyClaim(int SystemId, long HubId, int CorporationId, int AllianceId, long ClaimedAt);
@@ -26,9 +28,6 @@ public static class SovereigntyRules
     private const int FirstKnownSpaceSystem = 30000000;
     private const int FirstWormholeSystem = 31000000;
     private const int ZarzakhSystem = 30100000;
-    private const int UuaF4Region = 10000004;
-    private const int J7hzFRegion = 10000017;
-    private const int A821ARegion = 10000019;
     private const int PochvenRegion = 10000070;
     public const int HubGroupId = 1012;
     public const int SovereigntyCategoryId = 40;
@@ -46,7 +45,8 @@ public static class SovereigntyRules
         system.SystemId is >= FirstKnownSpaceSystem and < FirstWormholeSystem
         && system.SystemId != ZarzakhSystem
         && system.RegionId > 0
-        && system.RegionId is not (UuaF4Region or J7hzFRegion or A821ARegion or PochvenRegion)
+        && system.RegionId != PochvenRegion
+        && !JoveEmpire.ContainsRegion(system.RegionId)
         && double.IsFinite(system.Security)
         && system.Security <= 0
         && system.FactionId is null or 0

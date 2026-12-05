@@ -1,4 +1,5 @@
 using Eden.Data.World.Capsuleers;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Storage;
@@ -21,7 +22,9 @@ internal static class CapsuleerPopulationActivation
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
         var suspended = world.Set<SavedCapsuleerSuspension>().ToDictionary(s => s.PilotId);
         var agents = world.Set<SavedCapsuleerAgent>().AsNoTracking().ToArray();
+        var outsideTrafficSpace = OutsideTrafficSpace(world, catalog.Definitions);
         var eligibleAgents = agents
+            .Where(agent => !outsideTrafficSpace.Contains(agent.PilotId))
             .GroupBy(agent => agent.CommunitySystemId)
             .Where(community => policy.CanWork(catalog.Definitions, community.Key))
             .SelectMany(community =>
@@ -73,5 +76,30 @@ internal static class CapsuleerPopulationActivation
         }
         world.SaveChanges();
         transaction.Commit();
+    }
+
+    private static HashSet<long> OutsideTrafficSpace(WorldDbContext world, CatalogProvider catalog)
+    {
+        var systems = catalog.Systems.Values.Where(system => !CapsuleerPopulationRules.AllowsTransit(system.RegionId)).Select(s => s.Id);
+        var excluded = systems.ToHashSet();
+        if (excluded.Count == 0)
+        {
+            return [];
+        }
+        var stations = catalog.Stations.Values.Where(station => excluded.Contains(station.SolarSystemId)).Select(station => station.Id);
+        var excludedStations = stations.ToHashSet();
+        var structures = world.Set<SavedStructure>().Where(structure => excluded.Contains(structure.SystemId)).Select(s => s.Id);
+        // In space the active position is authoritative. StationId can still refer to the previous dock.
+        return (
+            from agent in world.Set<SavedCapsuleerAgent>()
+            join pilot in world.Pilots on agent.PilotId equals pilot.Id
+            let ship = pilot.ActiveShip
+            let system = ship.Position!.SystemId
+            where
+                system.HasValue ? excluded.Contains(system.Value)
+                : ship.StructureId.HasValue ? structures.Contains(ship.StructureId.Value)
+                : excludedStations.Contains(ship.StationId)
+            select agent.PilotId
+        ).ToHashSet();
     }
 }

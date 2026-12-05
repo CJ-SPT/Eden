@@ -29,6 +29,10 @@ visitors. Save for restart and restart the server to apply the revision.
 
 Reducing a limit pauses excess pilots and preserves their identities, ships, possessions, losses and activity. When
 slots reopen, Eden reuses eligible saved pilots before preparing new ones.
+
+UUA-F4, J7HZ-F, and A821-A are excluded from bot work and transit. Saved bots based or physically present there
+are suspended during startup and free their active slots for eligible pilots.
+
 Station traffic and gate visitors have independent limits. A zero station density can still admit configured gate visitors;
 the main population switch pauses both, including miners. Reciprocal gate observers share visitor identities.
 Suspended jobs retain their remaining timing and cannot produce offline rewards or duplicate starter grants.

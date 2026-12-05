@@ -353,15 +353,7 @@ internal sealed partial class CapsuleerHauler(
                 departure.Position
                 + new SpacePosition(departure.Radius + Pilot.Flight.ShipRadius + CapsuleerTrafficFlight.ApproachRange, 0, 0);
             SqliteWorld.SetPosition(operation.World, operation.Catalog, Pilot.ShipId, departurePosition, Pilot.SystemId, Now);
-            var transfer = PilotGateTravelStore.TransferDetailed(
-                operation.World,
-                operation.Catalog,
-                pilotId,
-                Pilot.ShipId,
-                departure.Id,
-                exit,
-                Now
-            );
+            var transfer = operation.Jump(pilotId, Pilot.ShipId, departure.Id, exit, Now);
             _pilot = ReadPilot(operation.World, transfer.AccountId);
             _navigation.AdoptHull();
             _operation = operation;
@@ -1652,15 +1644,7 @@ internal sealed partial class CapsuleerHauler(
         using var phase = SessionPerformance.Phase("traffic.completeJump");
         long arrivalGateId = _target!.DestinationGateId!.Value;
         long arrivalAt = Now;
-        var transfer = PilotGateTravelStore.TransferDetailed(
-            _operation.World,
-            _operation.Catalog,
-            Pilot.PilotId,
-            Pilot.ShipId,
-            Work.TargetId,
-            arrivalGateId,
-            arrivalAt
-        );
+        var transfer = _operation.Jump(Pilot.PilotId, Pilot.ShipId, Work.TargetId, arrivalGateId, arrivalAt);
         string? revision = _operation.World.FitRevision(pilotId);
         _pilot =
             revision is not null && revision == _snapshotFitRevision && database.Catalog.Identity.Generation == _snapshotCatalogGeneration

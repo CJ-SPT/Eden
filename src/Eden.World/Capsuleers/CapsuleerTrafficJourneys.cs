@@ -401,7 +401,8 @@ internal static partial class CapsuleerTrafficRoutes
         var security = catalog.Definitions.SystemSecurity;
         bool unrestricted = TrafficRules.RouteAllows(hull, true);
         bool Allows(int system) =>
-            unrestricted || TrafficRules.SecurityBand(security.GetValueOrDefault(system)) != TrafficSecurityBand.High;
+            catalog.Definitions.CanEnter(system)
+            && (unrestricted || TrafficRules.SecurityBand(security.GetValueOrDefault(system)) != TrafficSecurityBand.High);
         if (
             !Allows(source)
             || !Allows(destination)
@@ -464,7 +465,7 @@ internal static partial class CapsuleerTrafficRoutes
     {
         var graph = catalog.Definitions.GlobalDefinition(s_graph);
         bool Allows(int system) => unrestricted || IsRoamingSpace(catalog.Definitions, system);
-        if (!Allows(source))
+        if (!catalog.Definitions.CanEnter(source) || !Allows(source))
         {
             return new([], []);
         }

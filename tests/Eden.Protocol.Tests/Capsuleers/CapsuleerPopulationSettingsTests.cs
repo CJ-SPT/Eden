@@ -3,6 +3,7 @@ using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Docking;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
+using Eden.Data.World.Structures;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Flight;
@@ -14,6 +15,7 @@ using Eden.Server;
 using Eden.Server.Chat;
 using Eden.Server.Maintenance;
 using Eden.World.Capsuleers;
+using Eden.World.Catalog;
 using Eden.World.Configuration;
 using Eden.World.Runtime;
 using Eden.World.Storage;
@@ -27,6 +29,100 @@ public sealed class CapsuleerPopulationSettingsTests(Xunit.Abstractions.ITestOut
 {
     private const int Source = 30000141;
     private static readonly WatchedTrafficGate s_gate = new(Source, 30000142, 50009991, 50009992);
+
+    [Fact]
+    public void LegacyJoveResidentsAreSuspendedBeforePopulationAdmission()
+    {
+        const int blocked = 30009990;
+        const int station = 60009990;
+        const long structureId = 1099000001;
+        using CapsuleerHaulerTests.Fixture fixture = new(
+            legacyFounders: false,
+            isolateRoute: true,
+            additionalCatalogData: path =>
+            {
+                using CatalogDbContext catalog = new(path, writable: true);
+                catalog.Database.ExecuteSql(
+                    $"""
+                    INSERT INTO Region VALUES (10000004,'UUA-F4');
+                    INSERT INTO Constellation(Id,RegionId,Name) VALUES (20009990,10000004,'Jove');
+                    INSERT INTO SolarSystem(Id,ConstellationId,Name) VALUES ({blocked},20009990,'Jove system');
+                    INSERT INTO Station(Id,TypeId,OwnerId,SolarSystemId,OperationId,OrbitId,X,Y,Z)
+                        VALUES ({station},52678,1000035,{blocked},14,40009087,1,2,3);
+                    INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,X,Y,Z) VALUES
+                        (50099990,{Source},16,10,1,2,3),(50099991,{blocked},16,10,4,5,6);
+                    INSERT INTO Stargate(Id,SolarSystemId,DestinationId) VALUES
+                        (50099990,{Source},50099991),(50099991,{blocked},50099990);
+                    """
+                );
+            }
+        );
+        CapsuleerPopulationPolicy policy = new(GateVisitors: 6);
+        Save(fixture, policy);
+        WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        using CapsuleerProvisioner provision = new(fixture.Database, fixture.Clock);
+        Assert.Equal(0, provision.EnsureSystem(blocked).CreatedCommunities);
+        var visitors = Enumerable.Range(0, 6).Select(v => provision.EnsureInbound(s_gate, visitor: v)!.Value).Order().ToArray();
+        using (WorldDbContext world = new(fixture.Database.Path))
+        {
+            var agents = world.Set<SavedCapsuleerAgent>().OrderBy(agent => agent.PilotId).ToArray();
+            var ships = world
+                .Pilots.Include(p => p.ActiveShip)
+                    .ThenInclude(ship => ship.Position)
+                .Where(p => visitors.Contains(p.Id))
+                .OrderBy(p => p.Id)
+                .AsEnumerable()
+                .Select(p => p.ActiveShip)
+                .ToArray();
+            // An allowed home with a ship in Jove space, at a Jove NPC station, or at a Jove structure.
+            ships[0].Position ??= new() { ShipId = ships[0].Id };
+            ships[0].Position!.SystemId = blocked;
+            ships[1].StationId = station;
+            ships[1].Position = null;
+            world.Add(
+                new SavedStructure
+                {
+                    Id = structureId,
+                    SystemId = blocked,
+                    Name = "Jove structure",
+                }
+            );
+            ships[2].StructureId = structureId;
+            ships[2].Position = null;
+            // A Jove founding community remains closed even if the pilot was last seen outside it.
+            world.Add(
+                new SavedCapsuleerPopulation
+                {
+                    SystemId = blocked,
+                    HomeStationId = station,
+                    Version = 1,
+                }
+            );
+            agents[3].CommunitySystemId = blocked;
+            // The last station of a ship in space may be on the other side of the boundary.
+            ships[4].StationId = station;
+            ships[4].Position ??= new() { ShipId = ships[4].Id };
+            ships[4].Position!.SystemId = Source;
+            world.SaveChanges();
+        }
+        var assets = Assets(fixture);
+        Save(fixture, policy with { ActivePilotCap = 1 });
+        WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        Assert.Equal(assets, Assets(fixture));
+        using var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
+        var live = host.GetRequiredService<LiveWorld>();
+        var paused = live.Economy.Inspect(world => world.Set<SavedCapsuleerSuspension>().Select(p => p.PilotId).Order().ToArray());
+        Assert.Equal(visitors.Where(id => id != visitors[4]), paused);
+        var population = live.Economy.MapPopulation(new(0, 1, [blocked]));
+        Assert.DoesNotContain(blocked, population.Keys);
+        Assert.Equal(1, population[Source].InSpace);
+        Assert.All(paused, id => Assert.Null(host.GetRequiredService<ChatRuntime>().User(id)));
+        Assert.All(paused, id => Assert.False(host.GetRequiredService<SharedStationGuests>().IsOnline(id)));
+        Assert.Equal(0, host.GetRequiredService<CapsuleerProvisioner>().EnsureSystem(blocked).CreatedCommunities);
+        using CapsuleerOperation jump = new(fixture.Database, new(visitors[4], 0, 0, 0, CapsuleerAction.GateTransfer), new());
+        Assert.Throws<InvalidDataException>(() => jump.Jump(visitors[4], 0, 50099990, 50099991, 0));
+        Assert.False(jump.HasWorld);
+    }
 
     [Theory]
     [InlineData(false)]

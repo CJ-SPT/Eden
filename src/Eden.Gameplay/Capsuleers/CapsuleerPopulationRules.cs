@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using Eden.Gameplay.Configuration;
+using Eden.Gameplay.Maps;
 
 namespace Eden.Gameplay.Capsuleers;
 
@@ -8,6 +9,7 @@ public enum CapsuleerRegionAccess
 {
     WorkAndTransit,
     TransitOnly,
+    Excluded,
 }
 
 public static class CapsuleerPopulationRules
@@ -30,14 +32,14 @@ public static class CapsuleerPopulationRules
             throw new InvalidDataException("The active bot cap must be between 0 (unlimited) and 1,000,000.");
         }
         if (
-            !Enum.IsDefined(policy.DefaultRegionAccess)
+            !Configurable(policy.DefaultRegionAccess)
             || policy.RegionAccess is null
-            || policy.RegionAccess.Values.Any(value => !Enum.IsDefined(value))
+            || policy.RegionAccess.Values.Any(value => !Configurable(value))
         )
         {
             throw new InvalidDataException("Region access must be Work and transit or Transit only.");
         }
-        if (policy.SystemAccess is null || policy.SystemAccess.Values.Any(value => !Enum.IsDefined(value)))
+        if (policy.SystemAccess is null || policy.SystemAccess.Values.Any(value => !Configurable(value)))
         {
             throw new InvalidDataException("System access must be Work and transit or Transit only.");
         }
@@ -63,16 +65,26 @@ public static class CapsuleerPopulationRules
         }
     }
 
+    private static bool Configurable(CapsuleerRegionAccess access) =>
+        access is CapsuleerRegionAccess.WorkAndTransit or CapsuleerRegionAccess.TransitOnly;
+
+    public static bool AllowsTransit(int regionId) => !JoveEmpire.ContainsRegion(regionId);
+
     public static CapsuleerRegionAccess WorkAccess(CapsuleerPopulationPolicy policy, int systemId, int regionId) =>
-        policy.SystemAccess.TryGetValue(systemId, out var access)
-            ? access
-            : policy.RegionAccess.GetValueOrDefault(regionId, policy.DefaultRegionAccess);
+        AllowsTransit(regionId)
+            ? policy.SystemAccess.GetValueOrDefault(systemId, policy.RegionAccess.GetValueOrDefault(regionId, policy.DefaultRegionAccess))
+            : CapsuleerRegionAccess.Excluded;
 
     public static bool AllowsWork(CapsuleerPopulationPolicy policy, int systemId, int regionId) =>
         WorkAccess(policy, systemId, regionId) == CapsuleerRegionAccess.WorkAndTransit;
 
     public static string Describe(CapsuleerRegionAccess access) =>
-        access == CapsuleerRegionAccess.WorkAndTransit ? "Work and transit" : "Transit only";
+        access switch
+        {
+            CapsuleerRegionAccess.WorkAndTransit => "Work and transit",
+            CapsuleerRegionAccess.TransitOnly => "Transit only",
+            _ => "Excluded",
+        };
 
     public static int AvailableSlots(int activePilotCap, int admitted) =>
         activePilotCap == 0 ? int.MaxValue : Math.Max(0, activePilotCap - admitted);

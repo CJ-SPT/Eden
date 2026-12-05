@@ -13,6 +13,63 @@ public sealed class CapsuleerTrafficRoutesTests
     private const int FirstSystem = 30001001;
     private const int FirstStation = 60001001;
 
+    [Theory]
+    [InlineData(10000004)]
+    [InlineData(10000017)]
+    [InlineData(10000019)]
+    public void JoveRegionsExcludeBotWorkEvenWithOverrides(int region)
+    {
+        var policy = new CapsuleerPopulationPolicy();
+        policy = policy with
+        {
+            RegionAccess = policy.RegionAccess.Add(region, CapsuleerRegionAccess.WorkAndTransit),
+            SystemAccess = policy.SystemAccess.Add(FirstSystem, CapsuleerRegionAccess.WorkAndTransit),
+        };
+        Assert.Equal(CapsuleerRegionAccess.Excluded, CapsuleerPopulationRules.WorkAccess(policy, FirstSystem, region));
+        Assert.False(CapsuleerPopulationRules.AllowsTransit(region));
+        Assert.False(CapsuleerPopulationRules.AllowsWork(policy, FirstSystem, region));
+        Assert.True(CapsuleerPopulationRules.AllowsWork(policy, FirstSystem, 10000002));
+    }
+
+    [Fact]
+    public void JoveSystemsCannotHostOrConnectBotTraffic()
+    {
+        const int blocked = FirstSystem + 2;
+        const int destination = FirstSystem + 5;
+        const int detour = FirstSystem + 1;
+        using Fixture fixture = new();
+        fixture.AddStation(FirstStation, FirstSystem);
+        fixture.AddStation(FirstStation + 1, blocked);
+        fixture.AddStation(FirstStation + 2, destination);
+        fixture.Connect(FirstSystem, blocked);
+        fixture.Connect(blocked, destination);
+        fixture.Connect(FirstSystem, detour);
+        fixture.Connect(detour, destination);
+        using (CatalogDbContext edit = new(fixture.Path, writable: true))
+        {
+            edit.Database.ExecuteSql(
+                $"""
+                INSERT INTO Region VALUES (10000004,'UUA-F4');
+                INSERT INTO Constellation(Id,RegionId,Name) VALUES (20000021,10000004,'Jove');
+                UPDATE SolarSystem SET ConstellationId=20000021 WHERE Id={blocked};
+                """
+            );
+        }
+        using CatalogDbContext catalog = new(fixture.Path);
+        Assert.Empty(CapsuleerTrafficRoutes.Neighbours(catalog, blocked));
+        Assert.Empty(CapsuleerTrafficRoutes.Read(catalog, blocked).Routes);
+        Assert.Empty(CapsuleerTrafficRoutes.Nearby(catalog, blocked, HullClass.Frigate, 3).Systems);
+        Assert.Null(CapsuleerTrafficRoutes.Inbound(catalog, new(FirstSystem, blocked, 50010000, 50010001)));
+        Assert.Null(CapsuleerTrafficRoutes.ToStation(catalog, FirstStation + 1, FirstStation + 1, HullClass.Frigate));
+        Assert.Null(CapsuleerTrafficRoutes.EscapeRoute(catalog, blocked));
+        Assert.False(CapsuleerTrafficRoutes.IsRoamingSpace(catalog.Definitions, blocked));
+        var route = CapsuleerTrafficRoutes.ToStation(catalog, FirstStation, FirstStation + 2, HullClass.Frigate);
+        Assert.Equal([FirstSystem, detour, destination], route!.Systems);
+        Assert.False(
+            new CapsuleerPopulationPolicy().CanUse(catalog.Definitions, route with { Systems = [FirstSystem, blocked, destination] })
+        );
+    }
+
     [Fact]
     public void RoamingExpeditionsFavorSystemsWithCapsuleersAndAvoidReportedThreats()
     {

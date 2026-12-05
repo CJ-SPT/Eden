@@ -135,7 +135,7 @@ internal static partial class CapsuleerTrafficRoutes
             return null;
         }
         var graph = catalog.Definitions.GlobalDefinition(s_graph);
-        bool CanStop(int system) => policy?.CanWork(definitions, system) != false;
+        bool CanStop(int system) => policy?.CanWork(definitions, system) ?? definitions.CanEnter(system);
         if (!CanStop(gate.ObserverSystemId) || !CanStop(gate.SourceSystemId))
         {
             return null;
@@ -226,7 +226,7 @@ internal static partial class CapsuleerTrafficRoutes
         var available = catalog.StaticGateSystems();
         var links = definitions
             .Gates.Values.Where(gate => gate.SolarSystemId != gate.DestinationSystemId)
-            .Where(gate => definitions.Systems.ContainsKey(gate.SolarSystemId) && definitions.Systems.ContainsKey(gate.DestinationSystemId))
+            .Where(gate => definitions.CanEnter(gate.SolarSystemId) && definitions.CanEnter(gate.DestinationSystemId))
             .Where(gate => available.TryGetValue(gate.Id, out int system) && system == gate.SolarSystemId)
             .Where(gate => available.TryGetValue(gate.DestinationId, out int system) && system == gate.DestinationSystemId)
             .Where(gate =>
@@ -237,9 +237,7 @@ internal static partial class CapsuleerTrafficRoutes
             .GroupBy(gate => gate.SolarSystemId)
             .ToFrozenDictionary(group => group.Key, group => group.Select(gate => gate.DestinationSystemId).Distinct().Order().ToArray());
         var stations = definitions
-            .Stations.Values.Where(station =>
-                definitions.Systems.ContainsKey(station.SolarSystemId) && definitions.Items.ContainsKey(station.TypeId)
-            )
+            .Stations.Values.Where(station => definitions.CanEnter(station.SolarSystemId) && definitions.Items.ContainsKey(station.TypeId))
             .GroupBy(station => station.SolarSystemId)
             .ToFrozenDictionary(
                 group => group.Key,

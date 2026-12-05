@@ -1,5 +1,6 @@
 using Eden.Gameplay.Capsuleers;
 using Eden.World.Catalog;
+using Eden.World.Docking;
 using Eden.World.Market;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -30,6 +31,20 @@ internal sealed class CapsuleerOperation(
     internal List<HaulerCheckpoint> GangEnrollments { get; } = [];
     internal MinerCheckpoint? IncomingMiner { get; set; }
     internal HaulerCheckpoint? IncomingHauler { get; set; }
+
+    internal PilotGateTravelStore.GateTransferResult Jump(long pilotId, long shipId, long gateId, long exitId, long now)
+    {
+        // Revalidate the next hop of a checkpoint written before the current region rules.
+        if (
+            gateId is > 0 and <= int.MaxValue
+            && Catalog.Definitions.Gates.TryGetValue((int)gateId, out var gate)
+            && !Catalog.Definitions.CanEnter(gate.DestinationSystemId)
+        )
+        {
+            throw new InvalidDataException("The destination region is closed to simulated capsuleers.");
+        }
+        return PilotGateTravelStore.TransferDetailed(World, Catalog, pilotId, shipId, gateId, exitId, now);
+    }
 
     internal WorldAction World
     {

@@ -164,7 +164,7 @@ internal sealed partial class CapsuleerMiner
             throw new InvalidDataException("The miner's jump has no reciprocal gate.");
         }
         var world = _operation.World;
-        var transfer = PilotGateTravelStore.TransferDetailed(world, _operation.Catalog, pilotId, Pilot.ShipId, _target.Id, exit, Now);
+        var transfer = _operation.Jump(pilotId, Pilot.ShipId, _target.Id, exit, Now);
         _pilot = Pilot with { Location = new(transfer.Position, transfer.System) };
         using var destination = Live?.UseSystem(Pilot.SystemId);
         _navigation.AdoptHull();

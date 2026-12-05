@@ -67,13 +67,14 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
                 .Where(row => row.PolicyVersion == CapsuleerProvisioningRules.Version && row.CatalogFingerprint == fingerprint)
                 .Select(row => row.SystemId)
                 .ToHashSet();
-            var systems = catalog.Definitions.Systems.Keys.Order().Where(system => !completed.Contains(system)).ToArray();
-            int total = catalog.Definitions.Systems.Count;
+            var eligible = catalog.Definitions.Systems.Values.Where(system => CapsuleerPopulationRules.AllowsTransit(system.RegionId));
+            var systems = eligible.Select(system => system.Id).Where(system => !completed.Contains(system)).Order().ToArray();
+            int total = eligible.Count();
             int cached = total - systems.Length;
             progress?.Invoke(new(cached, total, 0));
             if (systems.Length == 0 || maximumCommunities == 0)
             {
-                return new(catalog.Definitions.Systems.Count, 0, systems.Length);
+                return new(total, 0, systems.Length);
             }
             int processed = 0;
             int created = 0;
@@ -106,7 +107,7 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
                 _startupBlueprints?.Dispose();
                 _startupBlueprints = null;
             }
-            return new(catalog.Definitions.Systems.Count, created, systems.Length - processed + deferred);
+            return new(total, created, systems.Length - processed + deferred);
         }
     }
 

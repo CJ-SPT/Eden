@@ -1379,6 +1379,38 @@ all four tests in 12.97 seconds after a 17.44-second integrated build. The offsc
 and the expiry of the attackers considered by the wing. The adjacent tactics, scout commitment, and rival raid
 selection passed all 21 cases in 23 seconds.
 
+The opt-in `ReplaySustainedBotThroughput` comparison used two private copies of the November 24 HostCram checkpoint
+(`23a4bca1`, 09:46:37 UTC, catalog build 3662168), each with 5,770 scheduled bots, one observer in X-7OMU, and a
+90-second measurement window. It compared gameplay revisions `ac651812` and `07a823f9` with the same replay counters.
+The tests passed in 2 minutes 36.84 seconds and 2 minutes 34.30 seconds including save setup and flush.
+
+| Observed outcome | Control | Roaming and engagement changes |
+| --- | ---: | ---: |
+| Nullsec roaming pilot-hours | 0.293 | 0.432 |
+| Nullsec systems sampled with roaming pilots | 22 | 22 |
+| Scans with legal bot rivals | 3 | 3 |
+| Bot pairs dealing damage | 0 | 0 |
+
+The window captured more time spent roaming. It was too short to establish a change in regional coverage or
+natural fight frequency. A separate 180-second release replay on a 6,000-pilot save from November 22 sampled no
+nullsec hunters in either build. That save started with no pilots in fitted PvP ships.
+
+## Jove Empire population exclusion
+
+Build 3662168 identifies UUA-F4 (`10000004`), J7HZ-F (`10000017`), and A821-A (`10000019`) as Jove Empire
+regions. Bot population policy excludes all three from admission, work, and gate travel. The routing graph has no
+bot endpoints or transit links there. The gate transfer also checks the destination of an existing saved route.
+
+At startup, bots already homed or physically present in those regions are suspended before cap allocation. Their
+characters, assets, and checkpoints are preserved. The admission and presence owners omit them from the active
+station and space populations. Older star-map samples expire on their normal rolling window.
+
+The three exact Jove methods passed all five cases in 8.81 seconds after a 15.53-second build. The fixture
+reopens saved pilots in space, at an NPC station, and at a structure within the excluded region. It checks that
+they keep their assets, disappear from active presence, and leave capacity for a pilot in regular space. It also
+checks a stale gate transfer before the bot opens a mutation. Twelve adjacent travel, presence, and combat cases
+passed in 14 seconds.
+
 ## Regional crews and alternate work sites
 
 Background provisioning still prepares complete station crews and rotates the security bands. Within a band it takes

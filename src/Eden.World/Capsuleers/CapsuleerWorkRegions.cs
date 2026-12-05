@@ -17,13 +17,17 @@ internal static class CapsuleerWorkRegions
         && policy.RegionAccess.Count == 0
         && policy.SystemAccess.Count == 0;
 
+    internal static bool CanEnter(this CatalogProvider catalog, int system) =>
+        catalog.Systems.TryGetValue(system, out var location) && CapsuleerPopulationRules.AllowsTransit(location.RegionId);
+
     internal static bool CanWork(this CapsuleerPopulationPolicy policy, CatalogProvider catalog, int system) =>
-        policy.Unrestricted()
-        || catalog.Systems.TryGetValue(system, out var location) && CapsuleerPopulationRules.AllowsWork(policy, system, location.RegionId);
+        catalog.Systems.TryGetValue(system, out var location) && CapsuleerPopulationRules.AllowsWork(policy, system, location.RegionId);
 
     internal static bool CanWorkAtStation(this CapsuleerPopulationPolicy policy, CatalogProvider catalog, int station) =>
-        policy.Unrestricted() || catalog.FindStation(station) is { } stop && policy.CanWork(catalog, stop.SolarSystemId);
+        catalog.FindStation(station) is { } stop && policy.CanWork(catalog, stop.SolarSystemId);
 
     internal static bool CanUse(this CapsuleerPopulationPolicy policy, CatalogProvider catalog, CapsuleerTrafficRoute route) =>
-        policy.CanWorkAtStation(catalog, route.SourceStationId) && policy.CanWorkAtStation(catalog, route.DestinationStationId);
+        policy.CanWorkAtStation(catalog, route.SourceStationId)
+        && policy.CanWorkAtStation(catalog, route.DestinationStationId)
+        && route.Systems.All(catalog.CanEnter);
 }
