@@ -18,7 +18,7 @@ internal static class ShipSkinLicenseRequests
         IPilotShipSkinLicenses? licenses
     )
     {
-        if (type != Api + "GetOwnedRequest")
+        if (type != Api + "GetOwnedRequest" && type != Api + "GetRequest")
         {
             return null;
         }
@@ -34,6 +34,32 @@ internal static class ShipSkinLicenseRequests
 
         try
         {
+            if (type == Api + "GetRequest")
+            {
+                var request = GetRequest.Parser.ParseFrom(payload);
+                int skinId = request.License?.Skin?.SkinId ?? 0;
+                if (skinId > 0)
+                {
+                    var license = licenses.Read(pilotId, skinId);
+                    if (license is { } lic)
+                    {
+                        return new(HttpStatusCode.OK, new GetResponse
+                        {
+                            License = new SkinLicense
+                            {
+                                SkinId = lic.SkinId,
+                                Expires = lic.Expires is long fileTime
+                                    ? Timestamp.FromDateTime(DateTime.FromFileTimeUtc(fileTime))
+                                    : new Timestamp(),
+                                IsSingleUse = lic.IsSingleUse,
+                            }
+                        });
+                    }
+                }
+                // Empty 200 response — the client must not receive a 501 for this known request.
+                return new(HttpStatusCode.OK, new GetResponse());
+            }
+
             GetOwnedRequest.Parser.ParseFrom(payload);
             var owned = licenses.List(pilotId);
             var response = new GetOwnedResponse();
