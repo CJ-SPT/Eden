@@ -35,7 +35,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Eden.World.Capsuleers;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed class CapsuleerHaulerFactory(
+internal sealed partial class CapsuleerHaulerFactory(
     WorldDatabase database,
     SqliteWorld ships,
     CapsuleerGeometry systems,
@@ -255,7 +255,7 @@ internal sealed partial class CapsuleerHauler(
             long ready = CapsuleerWarpRules.Begin(navigation, WarpOrder(_target), elapsed);
             resumed = resumed with { WarpReadyAt = ready, Navigation = navigation.Capture() };
         }
-        long due = Math.Max(checked(elapsed + (pausedAt is null ? TimeSpan.TicksPerSecond : 1)), checked(job.DueTicks + delay));
+        long due = ResumeDeadline(job, elapsed, delay, pausedAt);
         var next = job.Next(flying ? Math.Min(latestFlightPulse, due) : due, job.Action);
         using CapsuleerOperation operation = new(database, job, marketSignal);
         operation.Commit(next, null, new HaulerCheckpoint(pilotId, resumed));
@@ -263,6 +263,9 @@ internal sealed partial class CapsuleerHauler(
         _work = resumed;
         return next;
     }
+
+    internal static long ResumeDeadline(CapsuleerJob job, long elapsed, long delay, long? pausedAt) =>
+        Math.Max(checked(elapsed + (pausedAt is null ? TimeSpan.TicksPerSecond : 1)), checked(job.DueTicks + delay));
 
     internal CapsuleerJob Reappear(CapsuleerJob job, long elapsed, int systemId)
     {

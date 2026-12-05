@@ -496,6 +496,8 @@ public sealed partial class ServerPerformanceReplayTests
             var encountersAtStart = live.CapsuleerReplayEncounters;
             long earlyMiningChecksAtStart = scheduler.EarlyMiningChecks;
             long quietMiningChecksAtStart = scheduler.QuietMiningChecks;
+            long resumedHaulersAtStart = scheduler.ResumedHaulers;
+            long dockedHaulerResumesAtStart = scheduler.DockedHaulersResumedWithoutWorker;
             long parallelBatchesAtStart = scheduler.ParallelSubwarpBatches;
             long parallelSamplesAtStart = scheduler.ParallelSubwarpSamples;
             int generation2AtStart = GC.CollectionCount(2);
@@ -655,6 +657,13 @@ public sealed partial class ServerPerformanceReplayTests
                 Early = scheduler.EarlyMiningChecks - earlyMiningChecksAtStart,
                 Quiet = scheduler.QuietMiningChecks - quietMiningChecksAtStart,
             };
+            var haulerResumes = new
+            {
+                BeforeMeasurement = resumedHaulersAtStart,
+                DockedWithoutWorkerBeforeMeasurement = dockedHaulerResumesAtStart,
+                DuringMeasurement = scheduler.ResumedHaulers - resumedHaulersAtStart,
+                DockedWithoutWorkerDuringMeasurement = scheduler.DockedHaulersResumedWithoutWorker - dockedHaulerResumesAtStart,
+            };
             var workAtEnd = live.CapsuleerReplayWork;
             var productiveWork = new
             {
@@ -758,6 +767,7 @@ public sealed partial class ServerPerformanceReplayTests
                         scheduler.EarlyMiningChecks,
                         scheduler.QuietMiningChecks,
                         MiningChecksDuringReplay = miningChecks,
+                        HaulerResumes = haulerResumes,
                         ParallelSubwarpBatches = scheduler.ParallelSubwarpBatches - parallelBatchesAtStart,
                         ParallelSubwarpSamples = scheduler.ParallelSubwarpSamples - parallelSamplesAtStart,
                         scheduler.PaidCollections,
@@ -765,6 +775,7 @@ public sealed partial class ServerPerformanceReplayTests
                         Samples = samples,
                         Requests = requests,
                         Ownership = ownership,
+                        SlowTrafficActions = live.TrafficActions.SlowActions,
                         WarmupSeconds = LatencyWarmupSeconds,
                         ReportedPilots = LatencyReportedPilots,
                         Communities = communities,

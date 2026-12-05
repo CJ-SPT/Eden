@@ -6,6 +6,31 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Offscreen docked hauler resume
+
+The scheduler can resume an unloaded offscreen hauler from resident state when its active ship is docked and its
+saved Trade job has no active navigation, defense, or other specialized work. It commits the same pause adjustment
+and exact deadline through the ordinary capsuleer transaction. The next Trade action loads the route and fit normally.
+Observed systems, ships in space, and other hauler activities use the existing worker resume path.
+
+The sustained replay reports total hauler resumes and the number that completed without loading a worker. It also
+retains a bounded list of slow traffic actions with elapsed time, phase durations, GC pause time and checkpoint
+overlap.
+
+### Automated validation
+
+Both exact deadline cases passed in 12.81 seconds after an 18.66-second Debug feature build. They compare the
+offscreen result with the hydrated path after checkpoint reopening and after the next Trade action. The scheduler
+integration case and five neighboring admission cases passed in 15.79 seconds.
+
+The Release solution built without warnings in 17.29 seconds. The expanded selection passed 63 tests in
+29 seconds, covering hauler behavior, global population, handoff, scheduling, frozen catalogs and replay
+percentiles. Both Python policy suites and changed-file formatting passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
 ## Disk checkpoints copy a pinned generation
 
 On the 10,000-pilot HostCram replay, one native SQLite step held persistence for 1.22 seconds. Disk-backed

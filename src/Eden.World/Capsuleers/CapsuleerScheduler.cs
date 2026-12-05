@@ -60,6 +60,8 @@ internal sealed partial class CapsuleerScheduler(
     internal long Reconciliations { get; private set; }
     internal long PopulationRowsLoaded { get; private set; }
     internal long PresentationReads { get; private set; }
+    internal long ResumedHaulers { get; private set; }
+    internal long DockedHaulersResumedWithoutWorker { get; private set; }
     internal int RetainedRoleWorkers => _miners.Count + _haulers.Count;
     private static readonly TimeSpan DiagnosticInterval = TimeSpan.FromMilliseconds(250);
     private long? _diagnosticTimestamp;
@@ -551,9 +553,24 @@ internal sealed partial class CapsuleerScheduler(
                     {
                         var saved = Current[pilot];
                         long paused = _paused.GetValueOrDefault(pilot)?.ElapsedTicks ?? 0;
-                        var resumed =
-                            MinerWorker(pilot)?.Resume(saved, entry, paused, activity.ActiveSystems.Contains(system))
-                            ?? HaulerWorker(pilot)!.Resume(saved, entry, paused);
+                        CapsuleerJob resumed;
+                        if (MinerWorker(pilot) is { } worker)
+                        {
+                            resumed = worker.Resume(saved, entry, paused, observed);
+                        }
+                        else
+                        {
+                            var docked =
+                                !observed && live is not null && !_haulers.ContainsKey(pilot)
+                                    ? haulers.ResumeDocked(live, saved, system, entry, paused)
+                                    : null;
+                            resumed = docked ?? HaulerWorker(pilot)!.Resume(saved, entry, paused);
+                            ResumedHaulers++;
+                            if (docked is not null)
+                            {
+                                DockedHaulersResumedWithoutWorker++;
+                            }
+                        }
                         Current[pilot] = resumed;
                         _resuming.Remove(pilot);
                         _paused.Remove(pilot);

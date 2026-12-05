@@ -10,8 +10,14 @@ internal sealed record TrafficActionTiming(
     IReadOnlyList<int> Systems,
     bool CheckpointOverlap,
     PerformanceSample Total,
-    IReadOnlyList<PerformanceSample> Phases
+    IReadOnlyList<PerformanceSample> Phases,
+    long CompletedTimestamp,
+    TimeSpan GcPause,
+    TimeSpan? OwnerReacquire,
+    IReadOnlyList<SlowTrafficPhase> SlowPhases
 );
+
+internal readonly record struct SlowTrafficPhase(string Name, TimeSpan Elapsed);
 
 internal sealed class TrafficActionDiagnostics
 {
@@ -42,7 +48,7 @@ internal sealed class TrafficActionDiagnostics
             || reportedTrade
             || _lastSlow.TryGetValue(job.Action, out long last) && Stopwatch.GetElapsedTime(last) < TimeSpan.FromMinutes(1);
         List<PerformanceSample>? phases = detail ? [] : null;
-        List<(string Name, TimeSpan Elapsed)>? slowPhases = null;
+        List<SlowTrafficPhase>? slowPhases = null;
         return SessionPerformance.Capture(
             "traffic.measuredAction",
             sample =>
@@ -65,7 +71,11 @@ internal sealed class TrafficActionDiagnostics
                     systems,
                     before.Copying || checkpointCopies().Count != before.Count,
                     sample,
-                    phases?.AsReadOnly() ?? (IReadOnlyList<PerformanceSample>)[]
+                    phases?.AsReadOnly() ?? (IReadOnlyList<PerformanceSample>)[],
+                    Stopwatch.GetTimestamp(),
+                    GC.GetTotalPauseDuration() - gcPauseAtStart,
+                    ownerReacquire?.Invoke(),
+                    slowPhases?.AsReadOnly() ?? (IReadOnlyList<SlowTrafficPhase>)[]
                 );
                 if (reportedTrade)
                 {
@@ -75,8 +85,7 @@ internal sealed class TrafficActionDiagnostics
                 {
                     return;
                 }
-                double gcPause = (GC.GetTotalPauseDuration() - gcPauseAtStart).TotalMilliseconds;
-                _lastSlow[job.Action] = Stopwatch.GetTimestamp();
+                _lastSlow[job.Action] = timing.CompletedTimestamp;
                 Retain(_slow, timing);
                 string breakdown = string.Join(
                     ", ",
@@ -89,9 +98,7 @@ internal sealed class TrafficActionDiagnostics
                         .Take(4)
                         .Select(p => $"{p.Name}={p.Elapsed.TotalMilliseconds:F2} ms (SQL={p.Commands}, connections={p.Connections})")
                 );
-                string wait = ownerReacquire?.Invoke() is { } elapsed
-                    ? $"ownerReacquire={elapsed.TotalMilliseconds:F2} ms, "
-                    : string.Empty;
+                string wait = timing.OwnerReacquire is { } elapsed ? $"ownerReacquire={elapsed.TotalMilliseconds:F2} ms, " : string.Empty;
                 string arrivalBreakdown = slowPhases is null
                     ? string.Empty
                     : " Slow phases: " + string.Join(", ", slowPhases.Select(p => $"{p.Name}={p.Elapsed.TotalMilliseconds:F2} ms"));
@@ -99,12 +106,12 @@ internal sealed class TrafficActionDiagnostics
                     $"Slow traffic action {job.Action} pilot={job.PilotId}: "
                         + $"total={sample.Elapsed.TotalMilliseconds:F2} ms, SQL={sample.Commands}, connections={sample.Connections}, "
                         + $"fits={sample.Fittings}, allocated={sample.AllocatedBytes}, "
-                        + $"{wait}gcPause={gcPause:F2} ms, checkpointOverlap={timing.CheckpointOverlap}, "
+                        + $"{wait}gcPause={timing.GcPause.TotalMilliseconds:F2} ms, checkpointOverlap={timing.CheckpointOverlap}, "
                         + $"sqlElapsed={sample.SqlMilliseconds:F2} ms. {breakdown}{arrivalBreakdown}"
                 );
             },
             includePhases: detail,
-            slowPhase: job.Action == CapsuleerAction.Arrival ? (name, elapsed) => (slowPhases ??= []).Add((name, elapsed)) : null
+            slowPhase: job.Action == CapsuleerAction.Arrival ? (name, elapsed) => (slowPhases ??= []).Add(new(name, elapsed)) : null
         );
     }
 

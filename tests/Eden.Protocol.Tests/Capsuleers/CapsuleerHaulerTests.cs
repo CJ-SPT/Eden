@@ -43,6 +43,92 @@ public sealed class CapsuleerHaulerTests
     private const int Load = 1000;
 
     [Theory]
+    [InlineData(3)]
+    [InlineData(8)]
+    public async Task OffscreenDockedResumeMatchesHydratedTradeAndPersistsExactDeadline(int dueSeconds)
+    {
+        var hydrated = await ResumeAndTrade(fast: false);
+        var docked = await ResumeAndTrade(fast: true);
+        Assert.Equal(hydrated, docked);
+
+        async Task<(CapsuleerJob Resumed, string Progress, CapsuleerJob Traded, string NextProgress)> ResumeAndTrade(bool fast)
+        {
+            using Fixture f = new();
+            var founder = f.Founder();
+            long pilot = founder.PilotId;
+            long pausedAt = TimeSpan.FromSeconds(4).Ticks;
+            long elapsed = TimeSpan.FromSeconds(12).Ticks;
+            long due = TimeSpan.FromSeconds(dueSeconds).Ticks;
+            CapsuleerJob original;
+            using (WorldDbContext saved = new(f.Database.Path))
+            {
+                var row = saved.Set<SavedCapsuleerJob>().Single(row => row.PilotId == pilot);
+                row.DueTicks = due;
+                row.Action = CapsuleerAction.Trade;
+                saved.Set<SavedCapsuleerHauler>().Single(row => row.PilotId == pilot).RouteSystems = [SourceSystem, DestinationSystem];
+                saved.SaveChanges();
+                original = new(pilot, row.Revision, row.Sequence, row.DueTicks, row.Action);
+                new HaulerCheckpoint(
+                    pilot,
+                    new(
+                        HaulerActivity.Docked,
+                        Stamp: 2,
+                        DueStamp: dueSeconds,
+                        founder.FounderShipId,
+                        Destination,
+                        TargetId: 0,
+                        new NavigationState().Capture(),
+                        ActiveTicks: TimeSpan.FromSeconds(2).Ticks,
+                        DueTicks: due
+                    )
+                ).Apply(saved);
+            }
+
+            CapsuleerJob resumed;
+            using (var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true))
+            {
+                var live = host.GetRequiredService<LiveWorld>();
+                var factory = host.GetRequiredService<CapsuleerHaulerFactory>();
+                using (live.Enter())
+                {
+                    live.Economy.Warm();
+                    live.CapsuleerJobs[pilot] = original;
+                    resumed = fast
+                        ? Assert.IsType<CapsuleerJob>(factory.ResumeDocked(live, original, SourceSystem, elapsed, pausedAt))
+                        : factory.Create(pilot).Resume(original, elapsed, pausedAt);
+                }
+                Assert.Equal(original.Next(Math.Max(elapsed + 1, due + elapsed - pausedAt), CapsuleerAction.Trade), resumed);
+                await live.FlushAsync();
+            }
+
+            string durableProgress;
+            using (WorldDbContext saved = new(f.Database.Path))
+            {
+                var row = saved.Set<SavedCapsuleerJob>().Single(row => row.PilotId == pilot);
+                Assert.Equal(resumed, new(row.PilotId, row.Revision, row.Sequence, row.DueTicks, row.Action));
+                durableProgress = saved.Set<SavedCapsuleerHauler>().Single(row => row.PilotId == pilot).Progress!;
+            }
+
+            CapsuleerJob traded;
+            using (var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true))
+            {
+                var live = host.GetRequiredService<LiveWorld>();
+                var factory = host.GetRequiredService<CapsuleerHaulerFactory>();
+                using (live.Enter())
+                {
+                    live.CapsuleerJobs[pilot] = resumed;
+                    traded = factory.Create(pilot).Execute(resumed, destinyStamp: dueSeconds, background: true);
+                }
+                Assert.Equal(resumed.Revision + 1, traded.Revision);
+                await live.FlushAsync();
+            }
+            using WorldDbContext reopened = new(f.Database.Path);
+            string nextProgress = reopened.Set<SavedCapsuleerHauler>().Single(row => row.PilotId == pilot).Progress!;
+            return (resumed, durableProgress, traded, nextProgress);
+        }
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void HaulerScansContactsOnlyForAggressorsAndKeepsCombatOrder(bool attackers)

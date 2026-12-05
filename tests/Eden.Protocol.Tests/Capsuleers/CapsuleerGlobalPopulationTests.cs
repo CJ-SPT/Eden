@@ -375,6 +375,32 @@ public sealed class CapsuleerGlobalPopulationTests
         Assert.Equal(afterEntry, scheduler.Jobs().ToDictionary(job => job.PilotId));
     }
 
+    [Fact]
+    public void RestartResumesDockedOffscreenTravelersThroughMaintenance()
+    {
+        using CapsuleerHaulerTests.Fixture f = new(legacyFounders: false, isolateRoute: true);
+        CapsuleerProvisioningTests.AddSystem(f.Database, Third);
+        Restart(f, new(Miners: false, TrafficMultiplier: 10, GateVisitors: 0));
+        using (WorldDbContext saved = new(f.Database.Path))
+        {
+            saved.Set<SavedCapsuleerClock>().Single().ElapsedTicks = TimeSpan.FromMinutes(5).Ticks;
+            saved.SaveChanges();
+        }
+
+        using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
+        using var observer = host.GetRequiredService<IHumanPresence>().Select(90000001, Source);
+        var scheduler = host.GetRequiredService<CapsuleerScheduler>();
+        for (int turn = 0; turn < 100 && scheduler.DockedHaulersResumedWithoutWorker == 0; turn++)
+        {
+            scheduler.RunMaintenance(turn, CapsuleerJobQueue.ActionsPerTurn, CancellationToken.None);
+            f.Clock.Milliseconds += (long)CapsuleerJobQueue.WakeInterval.TotalMilliseconds;
+        }
+
+        Assert.True(scheduler.DockedHaulersResumedWithoutWorker > 0);
+        Assert.True(scheduler.ResumedHaulers > scheduler.DockedHaulersResumedWithoutWorker);
+        Assert.Equal(0, scheduler.Read().Failures);
+    }
+
     [Theory]
     [InlineData(49, 2)]
     [InlineData(50, 1)]
