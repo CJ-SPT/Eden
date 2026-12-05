@@ -776,6 +776,43 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## First paid fits for local gang roles
+
+A pilot reviewing its first paid fit at a roaming station checks a bounded set of eligible allies docked at that station.
+With two armed peers and no tackle, it can prefer an armed fit with a warp disruptor or scrambler. With damage and tackle
+already available, it can choose a remote repair fit for the logistics role. The preference uses the same availability checks
+as recruitment and considers peers in their active paid ships.
+
+Each role candidate must be flyable now and fully listed at the station. The bot compares the price of the complete fit plus
+one additional load of its ammunition. The extra load is a readiness estimate. Replenishment uses the existing market and
+ship resupply actions. The pilot can buy a regular fit when a role candidate lacks stock or exceeds its budget. Saved fit goals
+continue through the normal training and buying path. Supply quotes use the native matching priority of amended personal orders.
+
+The EVE.js 261130.2 station market reference is `server/src/services/market/marketProxyService.js`. Eden uses catalog build
+3662168 for fitting skills, effects and ammunition.
+[EVE University fitting guidelines](https://wiki.eveuniversity.org/Fitting_Guidelines)
+
+### Automated validation
+
+The exact `FirstPaidFitFillsLocalGangNeedOnlyWhenItCanBeSupplied` filter passed four cases in 31.20 seconds including build.
+The paid tackle and logistics cases formed three-member gangs with the intended roles. The scarce ammunition case
+and the damaged-peer case bought the affordable damage fit. The replay checked Standard-market settlement and stock
+depletion, wallet debits, online fittings, the parked work hull, and the assigned role after checkpoint reopen.
+
+`SupplyQuoteUsesTheSettlementOrderOfAmendedAsks` and `MatchingUsesPriceThenTimeAndModificationRematchesWithEscrowAndFeeRollback`
+passed three cases in 9.24 seconds after an 8.18-second build. The new case compared the quote's order priority to the
+first order actually filled and verified that the original issue date still appears in the market reply.
+The adjacent `RoamingGangTests` and `EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen` selection passed
+27 cases in 26 seconds. The Release build passed in 11.75 seconds with zero warnings or errors.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Activity-funded PvP ships
 
 ### Funded refits for existing pilots

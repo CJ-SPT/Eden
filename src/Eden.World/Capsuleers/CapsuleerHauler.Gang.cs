@@ -287,19 +287,7 @@ internal sealed partial class CapsuleerHauler
                 continue;
             }
             var work = Live!.HaulerCheckpoints.GetValueOrDefault(row.PilotId)?.Work ?? HaulerCheckpoint.Read(row.Progress);
-            if (
-                work is { Gang.Phase: not RoamingGangPhase.Complete }
-                || work?.Freight?.Stacks.Length > 0
-                || work?.Ratting is not null
-                || work?.Exploration is not null
-                || work?.MilitiaPatrol is not null
-                || work?.RegionalEscort is not null
-                || work?.Journey?.Kind is TrafficJourneyKind.PvpShopping or TrafficJourneyKind.CorporationRelocation
-                || work?.Resupply?.DestinationStationId is not null
-                || work?.CorporationSupply is not null
-                || work?.SovereigntyExpedition is not null
-                || work?.FactorySupply is not null
-            )
+            if (!RoamingGangRules.CanRecruit(work))
             {
                 continue;
             }
@@ -311,14 +299,7 @@ internal sealed partial class CapsuleerHauler
             var other = ships.FindPilot(world, saved.AccountId, saved.Id)!;
             if (
                 world is Eden.World.Runtime.Economy.EconomyTransaction economy
-                && CapsuleerIndustry.Employer(economy, saved.Id, saved.CorporationId) is not null
-                && (
-                    !CapsuleerIndustry.RequiresEarnedPvp(economy)
-                        && CapsuleerIndustry.ReadyHuntReplacements(economy, _operation.Catalog, other)
-                            < CapsuleerWorkRules.MinimumHuntingReplacements
-                    || CapsuleerIndustry.HasStationFactoryJob(economy, other.PilotId, other.StationId)
-                    || CapsuleerIndustry.HasWorkDemand(economy, _operation.Catalog, other, Now)
-                )
+                && CapsuleerIndustry.HasConflictingGangWork(economy, _operation.Catalog, other, Now)
             )
             {
                 continue;

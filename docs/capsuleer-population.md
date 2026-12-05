@@ -84,6 +84,8 @@ its starting cash on PvP fits. It can shop at a reachable market for the full fi
 higher-stage hull or a better-equipped fit at the same stage and keeps its previous ships.
 After losing its PvP ship, a surviving capsule can return through stargates to its parked work ship. A blocked route
 or unavailable work station sends the capsule to an ordinary refuge.
+When local allies already have suitable ships, a bot can choose its first fit to fill a missing tackle or logistics role.
+The station needs stock for the whole fit and another ammunition load within the pilot's budget.
 [Import zKillboard traffic](#zkill-backed-travelers) · [Fit progression and validation](protocol/capsuleers.md#bot-pvp-fit-progression-and-rat-damage)
 
 ## Mining fleets

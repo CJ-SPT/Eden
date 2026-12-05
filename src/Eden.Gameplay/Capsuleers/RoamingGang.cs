@@ -90,6 +90,19 @@ public static class RoamingGangRules
             capacitorSeconds
         );
 
+    public static bool CanRecruit(HaulerProgress? work) =>
+        work is not { Gang.Phase: not RoamingGangPhase.Complete }
+        && work?.Freight?.Stacks.Length is not > 0
+        && work?.Ratting is null
+        && work?.Exploration is null
+        && work?.MilitiaPatrol is null
+        && work?.RegionalEscort is null
+        && work?.Journey?.Kind is not (TrafficJourneyKind.PvpShopping or TrafficJourneyKind.CorporationRelocation)
+        && work?.Resupply?.DestinationStationId is null
+        && work?.CorporationSupply is null
+        && work?.SovereigntyExpedition is null
+        && work?.FactorySupply is null;
+
     public static RoamingGangMember[] SelectRoster(IReadOnlyList<RoamingGangRecruit> available, int size)
     {
         if (

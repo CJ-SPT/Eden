@@ -414,7 +414,7 @@ internal sealed partial class PilotMarketStore
                 && (buyerCorporationId == null || o.CorporationId != buyerCorporationId)
             )
             .AsEnumerable()
-            .Select(o => o.Snapshot());
+            .Select(o => o.Snapshot() with { Issued = o.Modified });
         return SortSupplyOrders(npc.Concat(personal));
     }
 
@@ -471,7 +471,7 @@ internal sealed partial class PilotMarketStore
                 && (buyerId == null || o.PilotId != buyerId)
                 && (buyerCorporationId == null || o.CorporationId != buyerCorporationId)
             )
-            .Select(ProjectPersonalOrder);
+            .Select(order => ProjectPersonalOrder(order) with { Issued = order.Modified });
         return SortSupplyOrders(npc.Concat(personal));
     }
 

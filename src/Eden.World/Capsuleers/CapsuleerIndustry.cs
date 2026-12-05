@@ -8,6 +8,7 @@ using Eden.Data.World.Market;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Ammunition;
 using Eden.Gameplay.Capsuleers;
+using Eden.Gameplay.Combat;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
@@ -42,7 +43,9 @@ internal sealed partial class CapsuleerIndustry(
     PilotMarketStore market,
     PilotFittingStore fitting,
     PilotPlanetaryIndustryStore planetary,
-    CapsuleerCareerTraining careerTraining
+    CapsuleerCareerTraining careerTraining,
+    SqliteWorld ships,
+    IPilotHealth health
 )
 {
     private static readonly CatalogDefinition<bool> s_ironCompatible = new(

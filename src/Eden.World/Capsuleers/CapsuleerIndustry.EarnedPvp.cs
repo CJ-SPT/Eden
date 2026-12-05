@@ -108,7 +108,18 @@ internal sealed partial class CapsuleerIndustry
             {
                 return default;
             }
-            goal = SelectSnapshotPvpGoal(world, catalog, snapshot, pilot, station, owned, staging, visitsHighSecurity, allowedMilitiaFit);
+            goal = SelectSnapshotPvpGoal(
+                world,
+                catalog,
+                snapshot,
+                pilot,
+                station,
+                owned,
+                staging,
+                visitsHighSecurity,
+                allowedMilitiaFit,
+                roleReviewAt: now
+            );
             if (goal is null)
             {
                 if (stagingSystem is null && snapshot.Profiles.Count != 0)
@@ -158,7 +169,8 @@ internal sealed partial class CapsuleerIndustry
                 current: null,
                 staging,
                 visitsHighSecurity,
-                affordableReadyBudget: budget
+                affordableReadyBudget: budget,
+                roleReviewAt: now
             );
             if (
                 affordable?.Kit() is { } starter

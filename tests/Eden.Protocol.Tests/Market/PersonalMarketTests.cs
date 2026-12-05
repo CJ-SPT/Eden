@@ -615,6 +615,29 @@ public sealed class PersonalMarketTests
         Assert.Single(f.Market.Transactions(Seller));
     }
 
+    [Fact]
+    public void SupplyQuoteUsesTheSettlementOrderOfAmendedAsks()
+    {
+        using Fixture fixture = new(live: true);
+        fixture.List(20, 1_100);
+        var first = fixture.Order();
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromSeconds(1));
+        fixture.List(30, 1_000);
+        long second = fixture.Market.PersonalOrders(Seller).Single(order => order.Id != first.Id).Id;
+        fixture.Clock.AdvanceWallTime(TimeSpan.FromMinutes(5));
+        fixture.Market.Modify(Seller, fixture.Modification(first, 1_000));
+
+        var live = fixture.Db.Services.GetRequiredService<LiveWorld>();
+        using (var world = live.Economy.Begin())
+        using (var catalog = new CatalogDbContext(new WorldDatabase(fixture.Db.Path).CatalogPath))
+        {
+            var offers = fixture.Market.SupplyOrders(world, catalog, fixture.Pilot.StationId, [Ammo], Buyer);
+            Assert.Equal(new[] { second, first.Id }, offers.Where(order => !order.IsNpc).Select(order => order.Id));
+        }
+        Assert.Equal(first.Issued, fixture.Market.PersonalOrders(Seller).Single(order => order.Id == first.Id).Issued);
+        Assert.Equal(second, Assert.Single(fixture.Buy(10).Trades).OrderId);
+    }
+
     [Theory]
     [InlineData(0, 1000, 1)]
     [InlineData(-1, 1000, 1)]

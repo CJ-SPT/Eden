@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
 using Eden.Data.Catalog;
 using Eden.Data.Catalog.Capsuleers;
+using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
@@ -29,7 +30,10 @@ internal sealed partial class CapsuleerIndustry
         long KillId,
         ReplacementKit Kit,
         ReplacementPart[] Parts,
+        ReplacementPart[] Reloads,
         bool DealsDamage,
+        bool HasTackle,
+        bool Repairs,
         (int Stage, int AdvancedModules, int Modules) Progress
     );
 
@@ -84,7 +88,8 @@ internal sealed partial class CapsuleerIndustry
         int stagingSystem,
         bool visitsHighSecurity,
         Func<int, IEnumerable<int>, bool>? allowedMilitiaFit = null,
-        long? affordableReadyBudget = null
+        long? affordableReadyBudget = null,
+        long? roleReviewAt = null
     )
     {
         if (snapshot.Profiles.Count == 0)
@@ -126,6 +131,22 @@ internal sealed partial class CapsuleerIndustry
             .Concat(market.SupplyOrders(world, catalog, station, types.Where(type => !fits.ByHull.ContainsKey(type)).ToArray(), id))
             .ToLookup(ask => ask.TypeId);
         Dictionary<ReplacementPart, (bool Available, decimal Cost)> quotes = [];
+        long roleBudget =
+            current is null
+            && station == pilot.StationId
+            && stagingSystem == pilot.SystemId
+            && allowedMilitiaFit is null
+            && canFlySupport
+            && world.Set<SavedCapsuleerAgent>().Find(id) is { } agent
+                ? affordableReadyBudget ?? PvpAcquisitionBudget(world, id, agent.StartingCents)
+                : 0;
+        var role = roleBudget > 0 && roleReviewAt is long now ? MissingLocalGangRole(world, catalog, pilot, now) : null;
+        bool estimateCost = affordableReadyBudget.HasValue || role.HasValue;
+        if (role is { } missing && ReadyGangFit(missing, roleBudget) is { } roleFit)
+        {
+            return new(roleFit.Kit.HullTypeId, roleFit.Kit.Slots, roleFit.Kit.Magazines);
+        }
+
         foreach (
             var fit in candidates
                 .OrderByDescending(fit => fit.DealsDamage)
@@ -153,16 +174,43 @@ internal sealed partial class CapsuleerIndustry
         {
             if (!quotes.TryGetValue(part, out var quote))
             {
-                var purchase = QuoteInput(
-                    offers[part.TypeId],
-                    part.TypeId,
-                    part.Quantity,
-                    affordableReadyBudget.HasValue,
-                    out decimal cost
-                );
+                var purchase = QuoteInput(offers[part.TypeId], part.TypeId, part.Quantity, estimateCost, out decimal cost);
                 quotes[part] = quote = (purchase?.Quantity == part.Quantity, cost);
             }
             return quote.Available;
+        }
+
+        SnapshotPvpFit? ReadyGangFit(PvpRole missing, long budget) =>
+            candidates
+                .Where(fit => missing == PvpRole.Tackle ? fit.HasTackle && fit.DealsDamage : fit.Repairs && !fit.DealsDamage)
+                .Where(fit => fit.Parts.All(part => usable!.Contains(part.TypeId)))
+                .OrderBy(fit => fit.Progress)
+                .ThenBy(fit => TravelerRoutineRules.Mix((ulong)id ^ TravelerRoutineRules.Mix((ulong)fit.KillId)))
+                .Take(RoleFitQuoteLimit)
+                .Select(fit => (Fit: fit, Quote: QuoteGangFit(fit)))
+                .Where(option => option.Quote <= budget)
+                .OrderBy(option => option.Quote)
+                .Select(option => option.Fit)
+                .FirstOrDefault(fit => PvpFitQualified(world, catalog, pilot, fit.Kit, fit.Parts, out _));
+
+        decimal? QuoteGangFit(SnapshotPvpFit fit)
+        {
+            if (!fit.Parts.All(Available))
+            {
+                return null;
+            }
+            decimal cost = fit.Parts.Sum(part => quotes[part].Cost);
+            foreach (var reload in fit.Reloads)
+            {
+                var remaining = AfterPurchase(offers[reload.TypeId], reload.Quantity);
+                var quote = QuoteInput(remaining, reload.TypeId, reload.Quantity, estimateCost: true, out decimal reloadCost);
+                if (quote?.Quantity != reload.Quantity)
+                {
+                    return null;
+                }
+                cost += reloadCost;
+            }
+            return cost;
         }
     }
 
@@ -345,8 +393,21 @@ internal sealed partial class CapsuleerIndustry
 
         ReplacementKit kit = new(profile.HullTypeId, slots, effects.Keys.ToHashSet(), [], magazines.ToArray());
         var parts = kit.Parts();
+        var reloads = magazines
+            .GroupBy(magazine => magazine.TypeId)
+            .Select(group => new ReplacementPart(group.Key, group.Sum(magazine => magazine.Quantity)))
+            .ToArray();
         return SupportedKit(catalog, kit, parts)
-            ? new(profile.KillId, kit, parts, dealsDamage, PvpFitProgress(catalog, kit.HullTypeId, slots.Select(slot => slot.TypeId)))
+            ? new(
+                profile.KillId,
+                kit,
+                parts,
+                reloads,
+                dealsDamage,
+                effects.Values.Any(effect => effect is DogmaEffect.WarpDisruptor or DogmaEffect.WarpScrambler),
+                effects.Values.Any(PvpSupport.RemoteRepair),
+                PvpFitProgress(catalog, kit.HullTypeId, slots.Select(slot => slot.TypeId))
+            )
             : null;
     }
 }
