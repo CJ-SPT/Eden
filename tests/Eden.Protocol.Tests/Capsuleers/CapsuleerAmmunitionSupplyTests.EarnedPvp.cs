@@ -389,6 +389,13 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 var organization = CapsuleerCorporations.Organization(work, pilotId);
                 Assert.Null(organization.EarnedPvpShipId);
                 Assert.Equal(remoteSupplier || fundedRefit ? null : incursus, organization.PvpFitGoal?.HullTypeId);
+                if (!remoteSupplier && !fundedRefit)
+                {
+                    var pacing = Assert.IsType<CapsuleerPvpPacing>(organization.PvpPacing);
+                    Assert.Equal(CapsuleerPvpPurchaseBlock.InsufficientBudget, pacing.PurchaseBlock);
+                    Assert.NotNull(pacing.FirstReviewAt);
+                    Assert.Null(pacing.FirstPurchaseAt);
+                }
                 Assert.Empty(work.Filter<MarketExecution>(row => row.PilotId == pilotId));
                 work.Commit();
             }
@@ -490,6 +497,13 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 {
                     Assert.Empty(work.Filter<MarketExecution>(row => row.PilotId == pilotId));
                     Assert.False(CapsuleerIndustry.CanStagePvp(work, catalog, listingStation.SolarSystemId));
+                    if (goalBlocker == PvpGoalBlocker.Skills)
+                    {
+                        Assert.Equal(
+                            CapsuleerPvpPurchaseBlock.Training,
+                            CapsuleerCorporations.Organization(work, pilotId).PvpPacing?.PurchaseBlock
+                        );
+                    }
                 }
                 work.Commit();
             }
@@ -597,6 +611,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                         Assert.Null(organization.EarnedPvpShipId);
                         Assert.Equal(nextHull, organization.PvpFitGoal?.HullTypeId);
                         Assert.True(organization.PvpSupplierReviewAt > fixture.Clock.Now);
+                        Assert.Equal(CapsuleerPvpPurchaseBlock.MissingStock, organization.PvpPacing?.PurchaseBlock);
                         Assert.Equal(fundedBalance, world.Set<PilotWallet>().Find(pilotId)!.Cents);
                         Assert.Empty(world.Filter<MarketExecution>(row => row.PilotId == pilotId));
                         return 0;
@@ -610,7 +625,16 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 Assert.NotEqual(workShipId, paidShipId);
                 Assert.Equal(incursus, work.Ships.Find(paidShipId)!.TypeId);
                 Assert.Equal(listingStation.Id, work.Ships.Find(workShipId)!.StationId);
-                Assert.Equal(paidShipId, CapsuleerCorporations.Organization(work, pilotId).EarnedPvpShipId);
+                var organization = CapsuleerCorporations.Organization(work, pilotId);
+                Assert.Equal(paidShipId, organization.EarnedPvpShipId);
+                var pacing = Assert.IsType<CapsuleerPvpPacing>(organization.PvpPacing);
+                Assert.True(pacing.FirstPurchaseAt >= pacing.FirstReviewAt);
+                Assert.Equal(
+                    fundedRefit ? CapsuleerPvpPurchaseFunding.World : CapsuleerPvpPurchaseFunding.PilotEarnings,
+                    pacing.FirstPurchaseFunding
+                );
+                Assert.Null(pacing.PurchaseBlock);
+                Assert.Null(pacing.FirstSortieAt);
                 Assert.True(CapsuleerIndustry.HasPvpShip(work, pilotId, paidShipId));
                 Assert.False(CapsuleerIndustry.HasPvpShip(work, pilotId, workShipId));
 
@@ -687,7 +711,9 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         {
             var current = reopened.GetRequiredService<SqliteWorld>().FindPilot(review, CapsuleerCommunityStore.MinerAccountId, pilotId)!;
             Assert.Equal(paidShipId, current.ShipId);
-            Assert.Equal(paidShipId, CapsuleerCorporations.Organization(review, pilotId).EarnedPvpShipId);
+            var restoredOrganization = CapsuleerCorporations.Organization(review, pilotId);
+            Assert.Equal(paidShipId, restoredOrganization.EarnedPvpShipId);
+            var firstPurchaseAt = Assert.IsType<long>(restoredOrganization.PvpPacing?.FirstPurchaseAt);
             var supply = reopened.GetRequiredService<CapsuleerIndustry>();
             if (progress)
             {
@@ -718,6 +744,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 Assert.Equal(upgraded, organization.EarnedPvpShipId);
                 Assert.Equal(workShipId, organization.PvpWorkShipId);
                 Assert.Null(organization.PvpFitGoal);
+                Assert.Equal(firstPurchaseAt, organization.PvpPacing?.FirstPurchaseAt);
                 Assert.True(wallet.Cents >= openingCents);
                 review.Commit();
                 return;
@@ -766,6 +793,9 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         Assert.Equal(paidShipId, launched.Pilot.ShipId);
         Assert.Equal(highsecHome ? lowsecObjective : Home, launched.Pilot.SystemId);
         Assert.NotNull(launched.Pilot.Position);
+        var inspection = Assert.IsType<CapsuleerPilotInspection>(reopened.GetRequiredService<ICapsuleerInspection>().Pilot(pilotId));
+        var pvp = Assert.IsType<CapsuleerPvpPacingInspection>(inspection.PvpPacing);
+        Assert.True(pvp.ToFirstSortie >= pvp.ToFirstPurchase);
         if (remoteSupplier)
         {
             return;
@@ -806,8 +836,13 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             var organization = CapsuleerCorporations.Organization(world, pilotId);
             Assert.Null(organization.EarnedPvpShipId);
             Assert.Null(organization.PvpWorkShipId);
+            Assert.True(organization.PvpPacing?.LatestLossAt >= organization.PvpPacing?.FirstSortieAt);
+            Assert.Null(organization.PvpPacing?.LatestReturnAt);
             Assert.Empty(world.Filter<SavedPersonalOrder>(row => row.PilotId == pilotId && row.Status == PersonalOrderStatus.Open));
             return 0;
         });
+        var afterLoss = reopened.GetRequiredService<ICapsuleerInspection>().Pilot(pilotId)?.PvpPacing;
+        Assert.True(afterLoss?.Recovering);
+        Assert.NotNull(afterLoss?.LatestRecovery);
     }
 }

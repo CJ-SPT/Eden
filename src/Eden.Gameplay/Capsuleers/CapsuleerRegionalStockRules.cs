@@ -15,6 +15,8 @@ public static class CapsuleerRegionalStockRules
 
 public sealed record CapsuleerFleetLoss(long ShipId, int CorporationId, long Time);
 
+public sealed record RegionalStockPriceBlock(int StationId, int TypeId);
+
 public sealed record RegionalStockTrip(int Headquarters, int Supplier, MarketPurchase[] Purchases)
 {
     public int? DeliveryStation { get; init; }

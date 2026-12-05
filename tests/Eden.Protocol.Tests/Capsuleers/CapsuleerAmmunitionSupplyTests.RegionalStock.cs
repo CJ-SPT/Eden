@@ -53,6 +53,18 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         PrepareRegionalTrade(fixture);
         UseLocalOrders(fixture);
         WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        // This replay checks delivery and escrow. Keep the single factory's job fees consistent between batches.
+        using (WorldDbContext saved = new(fixture.Database.Path))
+        {
+            saved.Add(
+                new SavedManufacturingIndex
+                {
+                    SystemId = factorySystem,
+                    Index = saved.Set<SavedEconomicPolicy>().Single().DefaultManufacturingIndex,
+                }
+            );
+            saved.SaveChanges();
+        }
         long producer;
         long courier;
         int buyer;
@@ -158,13 +170,18 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 var corporation = setup.Set<SavedCorporation>().Find(buyer)!;
                 var hauler = host.GetRequiredService<SqliteWorld>().FindPilot(setup, -1, courier)!;
                 corporation.BalanceCents = 1;
-                Assert.Null(CapsuleerIndustry.PlanRegionalStock(setup, catalog, live, hauler, new HashSet<int>(), fixture.Clock.Now));
+                Assert.Null(
+                    host.GetRequiredService<CapsuleerIndustry>()
+                        .PlanRegionalStock(setup, catalog, live, hauler, new HashSet<int>(), fixture.Clock.Now)
+                );
                 corporation.BalanceCents = buyerFunds;
                 Assert.Null(
-                    CapsuleerIndustry.PlanRegionalStock(setup, catalog, live, hauler, new HashSet<int> { factorySystem }, fixture.Clock.Now)
+                    host.GetRequiredService<CapsuleerIndustry>()
+                        .PlanRegionalStock(setup, catalog, live, hauler, new HashSet<int> { factorySystem }, fixture.Clock.Now)
                 );
                 Assert.Empty(setup.Set<SavedPersonalOrder>());
-                var planned = CapsuleerIndustry.PlanRegionalStock(setup, catalog, live, hauler, new HashSet<int>(), fixture.Clock.Now);
+                var planned = host.GetRequiredService<CapsuleerIndustry>()
+                    .PlanRegionalStock(setup, catalog, live, hauler, new HashSet<int>(), fixture.Clock.Now);
                 Assert.NotNull(planned);
                 Assert.Equal(
                     reserve.Select(part => part.TypeId).Order(),
@@ -237,6 +254,15 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                     fixture.Clock.AdvanceWallTime(TimeSpan.FromTicks(next - fixture.Clock.Now));
                 }
             }
+            live.Economy.Inspect(world =>
+            {
+                var remaining = Bids(world).Where(bid => bid.Remaining > 0 && (!partialFill || bid.TypeId == hull)).ToArray();
+                Assert.True(
+                    remaining.Length == 0,
+                    $"Unfilled factory orders: {string.Join(", ", remaining.Select(bid => $"{bid.TypeId} x{bid.Remaining}"))}"
+                );
+                return true;
+            });
             if (partialFill)
             {
                 live.Economy.Inspect(world =>

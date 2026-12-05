@@ -19,6 +19,15 @@ public sealed record CapsuleerSkillInspection(int TypeId, int Level, DateTimeOff
 
 public sealed record CapsuleerWorkInspection(string Activity, string? Goal = null, int? StationId = null, int? SystemId = null);
 
+public sealed record CapsuleerPvpPacingInspection(
+    CapsuleerPvpPurchaseBlock? PurchaseBlock,
+    CapsuleerPvpPurchaseFunding? FirstPurchaseFunding,
+    TimeSpan? ToFirstPurchase,
+    TimeSpan? ToFirstSortie,
+    TimeSpan? LatestRecovery,
+    bool Recovering
+);
+
 public sealed record CapsuleerPilotInspection(
     long Id,
     string Name,
@@ -45,7 +54,11 @@ public sealed record CapsuleerPilotInspection(
     int? WorkBaseId,
     long? CorporationApplicationId,
     int? ProspectiveCorporationId
-);
+)
+{
+    public CapsuleerPvpPacingInspection? PvpPacing { get; init; }
+    public RegionalStockPriceBlock? RegionalStockPriceBlock { get; init; }
+}
 
 public sealed record CapsuleerMemberInspection(long Id, string Name, CapsuleerCareer? Career, bool Suspended);
 

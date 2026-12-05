@@ -182,7 +182,9 @@ internal sealed partial class CapsuleerIndustry
         }
     }
 
-    private MarketPurchase[]? QuotePvpGoal(
+    private readonly record struct PvpGoalQuote(MarketPurchase[]? Purchases, CapsuleerPvpPurchaseBlock? Block = null);
+
+    private PvpGoalQuote QuotePvpGoal(
         EconomyTransaction world,
         CatalogDbContext catalog,
         long pilot,
@@ -193,7 +195,7 @@ internal sealed partial class CapsuleerIndustry
     {
         if (budget <= 0)
         {
-            return null;
+            return new(null, CapsuleerPvpPurchaseBlock.InsufficientBudget);
         }
         var offers = market
             .SupplyOrders(world, catalog, station, parts.Select(part => part.TypeId).ToArray(), pilot)
@@ -205,16 +207,16 @@ internal sealed partial class CapsuleerIndustry
             var quote = QuoteInput(offers[part.TypeId], part.TypeId, part.Quantity, estimateCost: true, out decimal partCost);
             if (quote is null || quote.Quantity != part.Quantity)
             {
-                return null;
+                return new(null, CapsuleerPvpPurchaseBlock.MissingStock);
             }
             cost += partCost;
             if (cost > budget)
             {
-                return null;
+                return new(null, CapsuleerPvpPurchaseBlock.InsufficientBudget);
             }
             purchases.Add(quote);
         }
-        return purchases.ToArray();
+        return new(purchases.ToArray());
     }
 
     private static bool PvpRouteAllows(CatalogDbContext catalog, int type, bool visitsHighSecurity) =>

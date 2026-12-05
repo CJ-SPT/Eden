@@ -50,6 +50,29 @@
                 {
                     <div><dt>PvP fit goal</dt><dd>@TypeName(pvpHull)</dd></div>
                 }
+                @if (bot.PvpPacing is { } pacing)
+                {
+                    @if (pacing.PurchaseBlock is { } block)
+                    {
+                        <div><dt>Last PvP fit review</dt><dd>@PurchaseBlock(block)</dd></div>
+                    }
+                    @if (pacing.ToFirstPurchase is { } purchase)
+                    {
+                        <div><dt>First PvP fit purchase</dt><dd>@purchase.ToString("c") active · @PurchaseFunding(pacing.FirstPurchaseFunding)</dd></div>
+                    }
+                    @if (pacing.ToFirstSortie is { } sortie)
+                    {
+                        <div><dt>First paid-fit sortie</dt><dd>@sortie.ToString("c") active since first fit review</dd></div>
+                    }
+                    @if (pacing.LatestRecovery is { } recovery)
+                    {
+                        <div><dt>Latest PvP recovery</dt><dd>@recovery.ToString("c") active @(pacing.Recovering ? "and counting" : "until redeparture")</dd></div>
+                    }
+                }
+                @if (bot.RegionalStockPriceBlock is { } priceBlock)
+                {
+                    <div><dt>Regional supply</dt><dd>@Location(priceBlock.StationId) cannot manufacture @TypeName(priceBlock.TypeId) within the bid limit.</dd></div>
+                }
             </dl>
             <h4>Training</h4>
             <dl class="readings">
@@ -221,6 +244,26 @@
 </section>
 
 @code {
+    private static string PurchaseBlock(CapsuleerPvpPurchaseBlock reason) => reason switch
+    {
+        CapsuleerPvpPurchaseBlock.NoStationMarket => "The station has no market.",
+        CapsuleerPvpPurchaseBlock.NoListedFit => "The station has no suitable complete fit for sale.",
+        CapsuleerPvpPurchaseBlock.UnsupportedFit => "The saved fit is unavailable for purchase.",
+        CapsuleerPvpPurchaseBlock.OwnedShipElsewhere => "The assigned ship is unavailable at this station.",
+        CapsuleerPvpPurchaseBlock.RestrictedRoute => "The route is restricted for this hull.",
+        CapsuleerPvpPurchaseBlock.Training => "The fit requires more training.",
+        CapsuleerPvpPurchaseBlock.MissingStock => "Some parts of the fit are out of stock.",
+        CapsuleerPvpPurchaseBlock.InsufficientBudget => "The fit exceeds spendable earnings.",
+        _ => "The fit purchase is pending.",
+    };
+
+    private static string PurchaseFunding(CapsuleerPvpPurchaseFunding? funding) => funding switch
+    {
+        CapsuleerPvpPurchaseFunding.World => "server funded",
+        CapsuleerPvpPurchaseFunding.PilotEarnings => "paid from pilot earnings",
+        _ => "funding unrecorded",
+    };
+
     private RenderFragment Organization(CapsuleerOrganizationLink? organization, CapsuleerDirectory directory) => @<text>
         @if (organization is { Inspectable: true })
         {

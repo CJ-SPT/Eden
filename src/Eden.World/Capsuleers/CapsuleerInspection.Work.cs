@@ -14,6 +14,21 @@ internal sealed partial class CapsuleerInspection
 
     private static HaulerProgress? Hauler(LiveWorld live, WorldAction world, long id) => HaulerCheckpoint.Read(world, live, id);
 
+    private static CapsuleerPvpPacingInspection? PvpPacing(CapsuleerPvpPacing? pacing, long elapsed) =>
+        pacing is null
+            ? null
+            : new(
+                pacing.PurchaseBlock,
+                pacing.FirstPurchaseFunding,
+                Duration(pacing.FirstReviewAt, pacing.FirstPurchaseAt),
+                Duration(pacing.FirstReviewAt, pacing.FirstSortieAt),
+                Duration(pacing.LatestLossAt, pacing.LatestReturnAt ?? elapsed),
+                pacing.LatestLossAt.HasValue && !pacing.LatestReturnAt.HasValue
+            );
+
+    private static TimeSpan? Duration(long? start, long? end) =>
+        start is long began && end is long finished && finished >= began ? TimeSpan.FromTicks(finished - began) : null;
+
     private static CapsuleerWorkInspection Work(MinerProgress? miner, HaulerProgress? hauler, CapsuleerOrganization organization)
     {
         string activity =

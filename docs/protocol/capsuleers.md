@@ -180,6 +180,52 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Replacement supplier quotes and paid PvP pacing
+
+Before a courier travels to place a speculative replacement order with a bot corporation, it checks the
+supplier's available blueprint, owned material value, accessible input quotes, installation charge, and net
+proceeds at the buyer's bid limit. The courier can use an alternative supplier or collect the other parts of
+the kit. Posted stock and sufficient committed factory output can still supply the order. An input shortage
+can lead to freight if the known costs leave a margin. An unfavorable quote includes the station and product
+in the bot inspector. Manufacturing fees continue to come from the normal activity index.
+
+The inspector records the latest acquisition blocker, elapsed active time from first fit review to purchase
+and first sortie, and the latest earned PvP hull loss to resumed sortie. It records whether the first purchase
+used the pilot's earnings or server funding. The acquisition, ship loss, and launch use their existing resident
+transactions so the inspector can read the same milestones after checkpoint reopen. Existing pilots begin reporting
+as the corresponding actions occur. `EDEN_BOT_REPLAY_PVP_PACING=1` reports counts and timing percentiles by
+founder career and origin region from the start and end of a sustained replay.
+
+The Standard-market replay uses build 3662168 catalog values. It exercises a factory with all tracked universe
+work in one system, rejects a hull quote at the resulting index, then verifies that the same replacement loop
+still pays for the materials, manufacturing and freight at the fixture's configured index. The EVE.js 261130.2
+reference is `server/src/services/industry/industryRuntimeState.js` for manufacturing quotes and settlement.
+[EVE University manufacturing](https://wiki.eveuniversity.org/Manufacturing)
+
+### Automated validation
+
+The 17 exact method cases passed in 35.49 seconds after an 8.14-second build. The filters selected
+`RegionalTradePaysForTwoLossesWithBountyTaxAndProductionMargin`,
+`BotFundsRegionalKitOrdersAndHaulsManufacturedStockAcrossRestarts`, and
+`EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen`. The replays reconcile escrow, wallet,
+inventory, paid manufacture and actual return to space after checkpoint reopen. The freight fixture also uses
+a fixed manufacturing index for its known-profit deliveries.
+
+The wider ammunition supply, work rules, Standard market and regional sovereignty logistics selection passed
+86 of 95 cases in 120.90 seconds before the freight fixture adjustment. The final exact selection covers that
+freight case. The other eight failures reproduced in 22.24 seconds on unchanged `0f15cae1` in the Mercoxit and
+moon refinery fixtures. The solution built in 13.20 seconds with zero warnings or errors, both Python policy
+suites passed 18 cases, and changed-file CSharpier and diff checks passed. The repository-wide formatting
+check also found existing formatting in unrelated tracked files and in the ignored local archive.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Roaming gang rallies, scout commitment, and logistics
 
 A station can recruit compatible combat pilots already docked at staging or up to two reciprocal nullsec jumps away.

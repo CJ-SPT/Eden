@@ -348,6 +348,61 @@ internal sealed partial class CapsuleerIndustry
         return null;
     }
 
+    private bool BelowRegionalProductionCost(
+        EconomyTransaction world,
+        CatalogDbContext catalog,
+        long pilot,
+        int corporation,
+        CatalogStationDefinition station,
+        ManufacturingRecipeDefinition recipe,
+        OwnedItem blueprint,
+        ILookup<int, long> inventory,
+        ReplacementPart demand,
+        long limit,
+        double security,
+        long now
+    )
+    {
+        int maximumRuns = CapsuleerIndustryRules.DemandRuns(
+            demand.Quantity,
+            recipe.OutputQuantity,
+            recipe.Seconds,
+            blueprint.BlueprintRuns
+        );
+        var maximumMaterials = IndustryMaterials.Calculate(recipe.Materials, maximumRuns, blueprint.MaterialEfficiency);
+        var owned = maximumMaterials.Keys.ToDictionary(type => type, type => inventory[type].Sum());
+        var missing = maximumMaterials.Where(part => owned[part.Key] < part.Value).Select(part => part.Key).ToArray();
+        var asks = (missing.Length == 0 ? [] : market.SupplyOrders(world, catalog, station.Id, missing, pilot, corporation)).ToLookup(
+            order => order.TypeId
+        );
+        for (int runs = maximumRuns; runs > 0; runs--)
+        {
+            int sale = Math.Min(runs * recipe.OutputQuantity, demand.Quantity);
+            long price = Math.Min(limit, long.MaxValue / sale);
+            long net = PilotMarketStore.EstimatedSupplyProceeds(world, catalog, pilot, station.Id, price, sale);
+            var baseMaterials = IndustryMaterials.Calculate(recipe.Materials, runs);
+            var charge = EconomicStore.Manufacturing(world, pilot, station.SolarSystemId, baseMaterials, now, security);
+            var materials = IndustryMaterials.Calculate(recipe.Materials, runs, blueprint.MaterialEfficiency);
+            decimal cost = charge.TotalCents;
+            foreach (var (type, quantity) in materials)
+            {
+                long onHand = Math.Min(quantity, owned[type]);
+                cost += (decimal)onHand * ReferencePrice(catalog, type);
+                int needed = quantity - (int)onHand;
+                if (needed > 0 && QuoteInput(asks[type], type, needed) is { } purchase)
+                {
+                    cost += (decimal)purchase.LimitPriceCents * purchase.Quantity;
+                }
+            }
+            // Unknown input costs leave a possible freight order. Reject only when the costs already quoted exhaust the bid.
+            if (net > cost)
+            {
+                return false;
+            }
+        }
+        return maximumRuns > 0;
+    }
+
     private static FactorySupplyRequest? FactoryRequest(
         CatalogDbContext catalog,
         int corporation,

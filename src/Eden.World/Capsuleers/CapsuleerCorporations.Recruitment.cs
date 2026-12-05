@@ -33,6 +33,9 @@ internal sealed record CapsuleerOrganization(long DueTicks = 0, long? Applicatio
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CapsuleerPvpFitGoal? PvpFitGoal { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CapsuleerPvpPacing? PvpPacing { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public long PvpFitReviewAt { get; init; }
 

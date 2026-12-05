@@ -44,6 +44,7 @@
   [Trade hub refits](protocol/capsuleers.md#trade-hub-replacement-trips) ·
   [Replacement after pod loss](protocol/capsuleers.md#replacement-after-pod-loss-and-market-affordability) ·
   [Earned replacements on the Standard market](protocol/capsuleers.md#earned-replacements-on-the-standard-market) ·
+  [Replacement quotes and paid PvP pacing](protocol/capsuleers.md#replacement-supplier-quotes-and-paid-pvp-pacing) ·
   [Bot work selection and purchase costs](protocol/capsuleers.md#bot-work-selection-and-purchase-costs) ·
   [Nullsec scouting](protocol/capsuleers.md#nullsec-scouting-and-freight-warnings) · [Activity-funded PvP](protocol/capsuleers.md#activity-funded-pvp-ships) ·
   [Border patrols and regional combat](protocol/capsuleers.md#lowsec-and-nullsec-border-patrols) ·

@@ -24,19 +24,25 @@ internal sealed partial class CapsuleerHauler
             return null;
         }
         int emptySupplier = Work.RegionalStockEmptySupplier;
-        var collection = CapsuleerIndustry.PlanRegionalStock(
+        var collection = ammunitionSupply.PlanRegionalStock(
             world,
             _operation.Catalog,
             live,
             Pilot,
             avoided,
             Now,
+            out var priceBlock,
             emptySupplier,
             reagentsOnly
         );
         if (!reagentsOnly || collection is not null)
         {
-            _work = Work with { RegionalStockRetryAt = checked(Now + Rules.ReviewInterval.Ticks), RegionalStockEmptySupplier = 0 };
+            _work = Work with
+            {
+                RegionalStockRetryAt = checked(Now + Rules.ReviewInterval.Ticks),
+                RegionalStockEmptySupplier = 0,
+                RegionalStockPriceBlock = priceBlock,
+            };
         }
         return collection;
     }

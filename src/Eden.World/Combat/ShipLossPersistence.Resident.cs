@@ -130,6 +130,7 @@ internal static partial class ShipLossPersistence
                 }
             );
         CapsuleerIndustry.RecordFleetLoss(world, catalog, pilot, shipId, now, playerAttacker is not null);
+        CapsuleerIndustry.RecordEarnedPvpLoss(world, pilot, shipId);
         var attacker = playerAttacker ?? (npcId is long npc ? PilotInteractionHistoryStore.Npc(world.Set<WorldNpc>().Find(npc)!) : null);
         if (attacker is not null)
         {

@@ -34,17 +34,28 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerIndustry
 {
-    internal static Collection? PlanRegionalStock(
+    internal Collection? PlanRegionalStock(
+        EconomyTransaction world,
+        CatalogDbContext catalog,
+        LiveWorld live,
+        DockedPilot courier,
+        IReadOnlySet<int> avoided,
+        long now
+    ) => PlanRegionalStock(world, catalog, live, courier, avoided, now, out _);
+
+    internal Collection? PlanRegionalStock(
         EconomyTransaction world,
         CatalogDbContext catalog,
         LiveWorld live,
         DockedPilot courier,
         IReadOnlySet<int> avoided,
         long now,
+        out RegionalStockPriceBlock? priceBlock,
         int emptySupplier = 0,
         bool reagentsOnly = false
     )
     {
+        priceBlock = null;
         if (
             (HullClass)courier.ShipGroupId
                 is not (HullClass.Hauler or HullClass.BlockadeRunner or HullClass.DeepSpaceTransport or HullClass.Freighter)
@@ -76,7 +87,20 @@ internal sealed partial class CapsuleerIndustry
         {
             if (
                 catalog.Definitions.Stations.TryGetValue(destination, out var station)
-                && PlanRegionalDelivery(world, catalog, live, courier, buyer, station, members, avoided, now, emptySupplier, reagentsOnly)
+                && PlanRegionalDelivery(
+                    world,
+                    catalog,
+                    live,
+                    courier,
+                    buyer,
+                    station,
+                    members,
+                    avoided,
+                    now,
+                    emptySupplier,
+                    reagentsOnly,
+                    ref priceBlock
+                )
                     is { } pickup
             )
             {
@@ -86,7 +110,7 @@ internal sealed partial class CapsuleerIndustry
         return null;
     }
 
-    private static Collection? PlanRegionalDelivery(
+    private Collection? PlanRegionalDelivery(
         EconomyTransaction world,
         CatalogDbContext catalog,
         LiveWorld live,
@@ -97,7 +121,8 @@ internal sealed partial class CapsuleerIndustry
         IReadOnlySet<int> avoided,
         long now,
         int emptySupplier,
-        bool reagentsOnly
+        bool reagentsOnly,
+        ref RegionalStockPriceBlock? priceBlock
     )
     {
         bool headquarters = delivery.Id == buyer.StationId;
@@ -149,7 +174,8 @@ internal sealed partial class CapsuleerIndustry
             return null;
         }
 
-        var destinations = RegionalStockSources(world, catalog, courier.PilotId, buyer, delivery, shortages, now);
+        var destinations = RegionalStockSources(world, catalog, courier.PilotId, buyer, delivery, shortages, now, out var rejectedQuote);
+        priceBlock ??= rejectedQuote;
         return destinations
             .Where(source => source.Key != emptySupplier)
             .Select(source =>
@@ -442,16 +468,18 @@ internal sealed partial class CapsuleerIndustry
     private static bool IsMarketSupply(CatalogDbContext catalog, int type) =>
         catalog.Read(CatalogData.Client.Types, (long)type) is { Published: 1, MarketGroupID: > 0 };
 
-    private static Dictionary<int, Dictionary<int, MarketPurchase>> RegionalStockSources(
+    private Dictionary<int, Dictionary<int, MarketPurchase>> RegionalStockSources(
         EconomyTransaction world,
         CatalogDbContext catalog,
         long courier,
         SavedCorporation buyer,
         CatalogStationDefinition delivery,
         ReplacementPart[] shortage,
-        long now
+        long now,
+        out RegionalStockPriceBlock? priceBlock
     )
     {
+        priceBlock = null;
         var nearby = NearbySystems(catalog, delivery.SolarSystemId, Rules.MaximumJumps);
         Dictionary<int, Dictionary<int, MarketPurchase>> stock = [];
         int entosisFuel = 0;
@@ -500,6 +528,7 @@ internal sealed partial class CapsuleerIndustry
             return stock;
         }
         var recipes = catalog.Definitions.GlobalDefinition(s_recipesByProduct);
+        List<RegionalStockPriceBlock> rejected = [];
         foreach (int system in nearby.Where(system => system != delivery.SolarSystemId))
         {
             foreach (
@@ -512,10 +541,20 @@ internal sealed partial class CapsuleerIndustry
             {
                 if (
                     catalog.Definitions.Stations.GetValueOrDefault(supplier.StationId) is not { } facility
+                    || !CanSupplyFrom(facility, allowSameRegion: false)
                     || !StationCapabilities.Has(catalog, facility.OperationId, StationService.Manufacturing)
                 )
                 {
                     continue;
+                }
+                var covered = world
+                    .StationInstalledIndustryJobs(facility.Id)
+                    .Where(job => job.OutputCorporationId == supplier.Id && job.Activity == IndustryActivity.Manufacturing)
+                    .GroupBy(job => job.ProductTypeId)
+                    .ToDictionary(group => group.Key, group => group.Sum(job => (long)job.OutputQuantity));
+                foreach (var part in manufactured.Where(part => covered.GetValueOrDefault(part.TypeId) >= part.Quantity))
+                {
+                    AddSource(facility.Id, new(part.TypeId, limits[part.TypeId], part.Quantity));
                 }
                 double security = ManufacturingCatalog.Security(catalog, facility.SolarSystemId);
                 foreach (
@@ -528,24 +567,51 @@ internal sealed partial class CapsuleerIndustry
                         )
                 )
                 {
-                    var available = Hangar(world, producer.Id, supplier.StationId).ToLookup(item => item.TypeId);
+                    var hangar = Hangar(world, producer.Id, supplier.StationId);
+                    var blueprints = hangar.Where(item => item.BlueprintRuns != 0).ToLookup(item => item.TypeId);
+                    var materials = hangar.Where(item => !item.Singleton).ToLookup(item => item.TypeId, item => (long)item.Quantity);
                     var invention = catalog.Definitions.GlobalDefinition(s_inventionByBlueprint);
                     bool science = StationCapabilities.Has(catalog, facility.OperationId, StationService.Laboratory);
                     Dictionary<int, int> skills = [];
                     foreach (
                         var part in manufactured.Where(part =>
-                            recipes[part.TypeId]
-                                .Any(recipe =>
-                                    recipe.Skills.All(Qualified)
-                                    && (
-                                        available[recipe.BlueprintTypeId].Any(item => item.BlueprintRuns != 0)
-                                        || science && invention[recipe.BlueprintTypeId].Any(HasInventionSource)
-                                    )
-                                ) && ManufacturingCatalog.Allowed(catalog, part.TypeId, security)
+                            stock.GetValueOrDefault(facility.Id)?.ContainsKey(part.TypeId) != true
+                            && ManufacturingCatalog.Allowed(catalog, part.TypeId, security)
                         )
                     )
                     {
-                        AddSource(supplier.StationId, new(part.TypeId, limits[part.TypeId], part.Quantity));
+                        long limit = limits[part.TypeId];
+                        foreach (var recipe in recipes[part.TypeId].Where(recipe => recipe.Skills.All(Qualified)))
+                        {
+                            var owned = blueprints[recipe.BlueprintTypeId];
+                            if (
+                                owned.Any(blueprint =>
+                                    !BelowRegionalProductionCost(
+                                        world,
+                                        catalog,
+                                        producer.Id,
+                                        supplier.Id,
+                                        facility,
+                                        recipe,
+                                        blueprint,
+                                        materials,
+                                        part,
+                                        limit,
+                                        security,
+                                        now
+                                    )
+                                )
+                                || !owned.Any() && science && invention[recipe.BlueprintTypeId].Any(HasInventionSource)
+                            )
+                            {
+                                AddSource(supplier.StationId, new(part.TypeId, limit, part.Quantity));
+                                break;
+                            }
+                            if (owned.Any())
+                            {
+                                rejected.Add(new(supplier.StationId, part.TypeId));
+                            }
+                        }
                     }
 
                     bool Qualified(ManufacturingRequiredSkill skill)
@@ -560,7 +626,8 @@ internal sealed partial class CapsuleerIndustry
 
                     bool HasInventionSource(FactoryInvention route) =>
                         route.Invention.Skills.All(Qualified)
-                        && available[route.SourceType]
+                        && hangar
+                            .Where(item => item.TypeId == route.SourceType)
                             .Any(item =>
                                 route.Relic
                                     ? item.Quantity > 0
@@ -569,15 +636,22 @@ internal sealed partial class CapsuleerIndustry
                 }
             }
         }
+        priceBlock = rejected
+            .OrderBy(quote => quote.TypeId)
+            .ThenBy(quote => quote.StationId)
+            .FirstOrDefault(quote => !stock.Values.Any(atStation => atStation.ContainsKey(quote.TypeId)));
         return stock;
+
+        bool CanSupplyFrom(CatalogStationDefinition station, bool allowSameRegion) =>
+            station.Id != delivery.Id
+            && (allowSameRegion || delivery.Id != buyer.StationId || station.RegionId != delivery.RegionId)
+            && StationCapabilities.Has(catalog, station.OperationId, StationService.Market);
 
         void AddSource(int id, MarketPurchase purchase)
         {
             if (
                 catalog.Definitions.Stations.GetValueOrDefault(id) is not { } station
-                || id == delivery.Id
-                || delivery.Id == buyer.StationId && station.RegionId == delivery.RegionId && !currentStock.Contains(purchase.TypeId)
-                || !StationCapabilities.Has(catalog, station.OperationId, StationService.Market)
+                || !CanSupplyFrom(station, currentStock.Contains(purchase.TypeId))
             )
             {
                 return;

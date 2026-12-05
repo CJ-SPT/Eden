@@ -243,6 +243,18 @@ internal sealed partial class CapsuleerHauler
     {
         var launch = StationUndocking.Launch(Pilot.ShipId, Pilot.Home, Pilot.Flight);
         SqliteWorld.SetPosition(_operation.World, _operation.Catalog, Pilot.ShipId, launch.Position, Pilot.SystemId, Now);
+        if (
+            Work.Ratting is { Phase: not RattingPhase.Returning, Patrol.Kind: PatrolKind.Roam or PatrolKind.GateCamp }
+            || Work.RouteDirection > 0
+                && Work.Journey is { Kind: TrafficJourneyKind.NullsecExpedition, NullsecWork: NullsecExpeditionWork.Roaming }
+            || Work.Journey is { Kind: TrafficJourneyKind.MilitiaPatrol } && Work.MilitiaPatrol is { Phase: MilitiaPatrolPhase.Travelling }
+            || Work.Gang is { Phase: RoamingGangPhase.Hunting } gang
+                && Work.Journey is { Kind: TrafficJourneyKind.Local or TrafficJourneyKind.Regional } route
+                && route.Sequence == gang.Sequence
+        )
+        {
+            CapsuleerIndustry.RecordEarnedPvpSortie(_operation.World, pilotId, Pilot.ShipId);
+        }
         _operation.TravelChanged = true;
         _pilot = Pilot with { Position = launch.Position };
         _navigation.AdoptHull();

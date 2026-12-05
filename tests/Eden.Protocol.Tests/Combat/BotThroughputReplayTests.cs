@@ -51,6 +51,12 @@ public sealed partial class ServerPerformanceReplayTests
 
     private sealed record ThroughputJobProgress(int Tracked, int Advanced, int UnchangedDue, int UnchangedFuture, int Missing);
 
+    private sealed record ThroughputPvpPilot(CapsuleerCareer FounderCareer, int? OriginRegionId, CapsuleerPvpPacing? Pacing);
+
+    private sealed record ThroughputPvpSnapshot(long ActiveTicks, Dictionary<long, ThroughputPvpPilot> Pilots);
+
+    private sealed record ThroughputPvpDuration(int Samples, double? P50Seconds, double? P95Seconds);
+
     private static double ThroughputPercentile(IEnumerable<double> values, double fraction)
     {
         var ordered = values.Order().ToArray();
@@ -94,6 +100,7 @@ public sealed partial class ServerPerformanceReplayTests
             return;
         }
         bool verifyGameplaySql = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_VERIFY_ZERO_SQL") == "1";
+        bool measurePvpPacing = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_PVP_PACING") == "1";
         systems = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_SYSTEMS") ?? systems.ToString());
         int observers = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_OBSERVERS") ?? "1");
         int seconds = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_SECONDS") ?? "600");
@@ -333,6 +340,7 @@ public sealed partial class ServerPerformanceReplayTests
                     startingSequences[job.PilotId] = job.Sequence;
                 }
             }
+            var pvpStart = measurePvpPacing ? CaptureThroughputPvpPacing(live, database) : null;
             long completedAtStart = diagnostics.Read().CompletedActions;
             long paidAtStart = scheduler.PaidCollections;
             long parallelBatchesAtStart = scheduler.ParallelSubwarpBatches;
@@ -505,6 +513,7 @@ public sealed partial class ServerPerformanceReplayTests
                 checkpointReports.Enqueue(finalCheckpoint);
             }
             var jobProgress = startingSequences is null ? null : ReadThroughputJobProgress(live, startingSequences, stoppedAt);
+            var pvpPacing = pvpStart is null ? null : SummarizeThroughputPvpPacing(pvpStart, CaptureThroughputPvpPacing(live, database));
 
             File.WriteAllText(
                 Path.Combine(destination, name + ".json"),
@@ -540,6 +549,7 @@ public sealed partial class ServerPerformanceReplayTests
                         CheckpointSeconds = database.Settings.Simulation.CheckpointSeconds,
                         MinimumScheduled = minimumScheduled,
                         JobProgress = jobProgress,
+                        PvpPacing = pvpPacing,
                         scheduler.TradesStartedAhead,
                         scheduler.TradesUsedAhead,
                         scheduler.RoutineArrivals,
@@ -691,6 +701,94 @@ public sealed partial class ServerPerformanceReplayTests
             }
         }
         return new(startingSequences.Count, advanced, unchangedDue, unchangedFuture, missing);
+    }
+
+    private static ThroughputPvpSnapshot CaptureThroughputPvpPacing(LiveWorld live, WorldDatabase database)
+    {
+        var systems = database.Catalog.Systems;
+        var snapshot = live.Economy.Inspect(world =>
+            (
+                world.ActiveTicks,
+                Agents: world.Set<SavedCapsuleerAgent>().AsNoTracking().ToArray(),
+                Organizations: world.Set<SavedCapsuleerOrganization>().AsNoTracking().ToDictionary(row => row.PilotId)
+            )
+        );
+        var pilots = snapshot.Agents.ToDictionary(
+            agent => agent.PilotId,
+            agent => new ThroughputPvpPilot(
+                agent.Career,
+                systems.GetValueOrDefault(agent.CommunitySystemId)?.RegionId,
+                CapsuleerCorporations.ReadOrganization(snapshot.Organizations.GetValueOrDefault(agent.PilotId)).PvpPacing
+            )
+        );
+        return new(snapshot.ActiveTicks, pilots);
+    }
+
+    private static object SummarizeThroughputPvpPacing(ThroughputPvpSnapshot start, ThroughputPvpSnapshot end) =>
+        new
+        {
+            ActiveSeconds = TimeSpan.FromTicks(end.ActiveTicks - start.ActiveTicks).TotalSeconds,
+            Cohorts = end
+                .Pilots.GroupBy(pilot => (pilot.Value.FounderCareer, pilot.Value.OriginRegionId))
+                .OrderBy(group => group.Key.FounderCareer)
+                .ThenBy(group => group.Key.OriginRegionId)
+                .Select(group =>
+                {
+                    var paced = group
+                        .Where(pilot => pilot.Value.Pacing is not null)
+                        .Select(pilot => (Before: start.Pilots.GetValueOrDefault(pilot.Key)?.Pacing, After: pilot.Value.Pacing!))
+                        .ToArray();
+                    var earned = paced.Where(pilot => pilot.After.FirstPurchaseFunding == CapsuleerPvpPurchaseFunding.PilotEarnings);
+                    var firstPurchases = earned
+                        .Where(pilot => pilot.After.FirstPurchaseAt is long purchase && purchase != pilot.Before?.FirstPurchaseAt)
+                        .Select(pilot => pilot.After)
+                        .ToArray();
+                    var firstSorties = earned
+                        .Where(pilot => pilot.After.FirstSortieAt is long sortie && sortie != pilot.Before?.FirstSortieAt)
+                        .Select(pilot => pilot.After)
+                        .ToArray();
+                    var returns = paced
+                        .Where(pilot =>
+                            pilot.After.LatestReturnAt is long returned
+                            && (returned != pilot.Before?.LatestReturnAt || pilot.After.LatestLossAt != pilot.Before?.LatestLossAt)
+                        )
+                        .Select(pilot => pilot.After)
+                        .ToArray();
+                    return new
+                    {
+                        FounderCareer = group.Key.FounderCareer.ToString(),
+                        group.Key.OriginRegionId,
+                        Pilots = group.Count(),
+                        PilotsWithPacing = paced.Length,
+                        FirstPurchasesWithPilotEarnings = firstPurchases.Length,
+                        FirstSortiesWithPilotEarnings = firstSorties.Length,
+                        LatestLossesRecovered = returns.Length,
+                        FirstReviewToPurchase = ThroughputPvpDurationOf(
+                            firstPurchases.Select(state => state.FirstPurchaseAt - state.FirstReviewAt)
+                        ),
+                        FirstPurchaseToSortie = ThroughputPvpDurationOf(
+                            firstSorties.Select(state => state.FirstSortieAt - state.FirstPurchaseAt)
+                        ),
+                        LatestLossToReturn = ThroughputPvpDurationOf(returns.Select(state => state.LatestReturnAt - state.LatestLossAt)),
+                        UnrecoveredAtEnd = paced.Count(pilot => pilot.After is { LatestLossAt: not null, LatestReturnAt: null }),
+                        PurchaseBlocksAtEnd = paced
+                            .Where(pilot => pilot.After.PurchaseBlock is not null)
+                            .GroupBy(pilot => pilot.After.PurchaseBlock!.Value)
+                            .OrderBy(block => block.Key)
+                            .Select(block => new { Reason = block.Key.ToString(), Pilots = block.Count() })
+                            .ToArray(),
+                    };
+                })
+                .ToArray(),
+        };
+
+    private static ThroughputPvpDuration ThroughputPvpDurationOf(IEnumerable<long?> durations)
+    {
+        var validTicks = durations.OfType<long>().Where(ticks => ticks >= 0);
+        var seconds = validTicks.Select(ticks => TimeSpan.FromTicks(ticks).TotalSeconds).ToArray();
+        return seconds.Length == 0
+            ? new(0, null, null)
+            : new(seconds.Length, ThroughputPercentile(seconds, 0.50), ThroughputPercentile(seconds, 0.95));
     }
 
     private static IEnumerable<int> SavedCapsuleerSystems(WorldDatabase database, WorldDbContext world, int[] communities)

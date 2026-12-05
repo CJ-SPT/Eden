@@ -304,9 +304,15 @@ public sealed partial class CapsuleerAllianceTests
                 funding.Remove(funding.Set<SavedCapsuleerSuspension>().Find(backup)!);
                 var courier = host.GetRequiredService<SqliteWorld>().FindPilot(funding, -1, backup)!;
                 var avoided = new HashSet<int>();
-                Assert.Null(CapsuleerIndustry.PlanRegionalStock(funding, catalog, live, courier, avoided, fixture.Clock.Now));
+                Assert.Null(
+                    host.GetRequiredService<CapsuleerIndustry>()
+                        .PlanRegionalStock(funding, catalog, live, courier, avoided, fixture.Clock.Now)
+                );
                 funding.Set<SavedCorporation>().Find(corporation)!.BalanceCents = funded;
-                Assert.NotNull(CapsuleerIndustry.PlanRegionalStock(funding, catalog, live, courier, avoided, fixture.Clock.Now));
+                Assert.NotNull(
+                    host.GetRequiredService<CapsuleerIndustry>()
+                        .PlanRegionalStock(funding, catalog, live, courier, avoided, fixture.Clock.Now)
+                );
                 funding.Commit();
             }
             scheduler.PopulationPrepared(HeadquartersSystem);
@@ -497,7 +503,10 @@ public sealed partial class CapsuleerAllianceTests
             using (var funding = live.Economy.Begin(TransactionParticipants.None))
             {
                 var courier = host.GetRequiredService<SqliteWorld>().FindPilot(funding, CapsuleerCommunityStore.MinerAccountId, pilot)!;
-                Assert.Null(CapsuleerIndustry.PlanRegionalStock(funding, catalog, live, courier, new HashSet<int>(), fixture.Clock.Now));
+                Assert.Null(
+                    host.GetRequiredService<CapsuleerIndustry>()
+                        .PlanRegionalStock(funding, catalog, live, courier, new HashSet<int>(), fixture.Clock.Now)
+                );
                 funding.Set<SavedCorporation>().Find(corporation)!.BalanceCents = funded;
                 funding.Commit();
             }

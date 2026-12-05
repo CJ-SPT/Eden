@@ -55,6 +55,7 @@ public sealed record HaulerProgress(
     public long PlanetaryRetryAt { get; init; }
     public long RegionalStockRetryAt { get; init; }
     public int RegionalStockEmptySupplier { get; init; }
+    public RegionalStockPriceBlock? RegionalStockPriceBlock { get; init; }
     public long[] RattingLoot { get; init; } = [];
     public RattingProgress? Ratting { get; init; }
     public ExplorationProgress? Exploration { get; init; }

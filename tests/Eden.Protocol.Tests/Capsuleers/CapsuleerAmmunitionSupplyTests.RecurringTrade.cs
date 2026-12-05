@@ -13,6 +13,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Economy;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
@@ -25,6 +26,7 @@ using Eden.World.Catalog;
 using Eden.World.Combat.Npcs;
 using Eden.World.Corporations;
 using Eden.World.Docking;
+using Eden.World.Economy;
 using Eden.World.Industry;
 using Eden.World.Market;
 using Eden.World.Runtime;
@@ -44,6 +46,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
     public async Task RegionalTradePaysForTwoLossesWithBountyTaxAndProductionMargin(bool standardMarket)
     {
         const int factorySystem = 30000142;
+        const decimal factoryCostIndex = 0.01m;
         const int railgun = (int)CombatWeaponType.GatlingRailgun75mm;
         const int pirate = 30380;
         const int firstGun = (int)InventoryFlag.HighSlot0;
@@ -156,6 +159,13 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         }
         UseLocalOrders(fixture, fundRefits: false, standardMarket: standardMarket, earnedPatrol: standardMarket);
         WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        if (standardMarket)
+        {
+            // All fixture jobs run in one system. Keep its installation cost stable across both losses.
+            using WorldDbContext saved = new(fixture.Database.Path);
+            saved.Add(new SavedManufacturingIndex { SystemId = factorySystem, Index = factoryCostIndex });
+            saved.SaveChanges();
+        }
         long producer;
         long ammunitionOperator;
         long courier;
@@ -312,6 +322,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         HashSet<long> wreckedHulls = [];
         long buyerBalance = 0;
         long sellerBalance = supplierCapital;
+        long? latestLossAt = null;
         for (int cycle = 0; cycle < cycles; cycle++)
         {
             using var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
@@ -361,7 +372,14 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 );
                 Assert.True(killed.Destroyed);
                 Assert.Null(killed.Reward);
+                latestLossAt = loss.ActiveTicks;
                 capsule = DestroyBotShip(loss, catalog, patrol, fixture.Clock.Now);
+                if (standardMarket)
+                {
+                    var pacing = Assert.IsType<CapsuleerPvpPacing>(CapsuleerCorporations.Organization(loss, patrol).PvpPacing);
+                    Assert.Equal(latestLossAt, pacing.LatestLossAt);
+                    Assert.Null(pacing.LatestReturnAt);
+                }
                 ships.Dock(loss, catalog, patrol, capsule, Depot);
                 loss.Commit();
             }
@@ -372,6 +390,27 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             );
             Assert.Equal(bountyIsk * MarketDefinitions.CentsPerIsk, reward.AmountCents);
             Assert.Equal(bountyIsk * MarketDefinitions.CentsPerIsk / 10, reward.TaxCents);
+            if (standardMarket && cycle > 0)
+            {
+                // Quote the sparse world's actual cost in a private transaction before the courier decides where to trade.
+                using var review = live.Economy.Begin(TransactionParticipants.None);
+                long now = fixture.Clock.Now;
+                decimal historyIndex = review.IndustryCostIndex(factorySystem, IndustryActivity.Manufacturing, now, factoryCostIndex);
+                Assert.Equal(1m, historyIndex);
+                review.Set<SavedManufacturingIndex>().Find(factorySystem)!.Index = historyIndex;
+                var plan = industry.PlanRegionalStock(
+                    review,
+                    catalog,
+                    live,
+                    ships.FindPilot(review, -1, courier)!,
+                    new HashSet<int>(),
+                    now,
+                    out var blocked
+                );
+                Assert.Equal(new RegionalStockPriceBlock(FactoryStation, hull), blocked);
+                var stock = Assert.IsType<RegionalStockTrip>(plan?.Run.RegionalStock);
+                Assert.DoesNotContain(stock.Purchases, purchase => purchase.TypeId == hull);
+            }
 
             using var occupied = host.GetRequiredService<IHumanPresence>().Select(Customer, Home);
             RegionalStockTrip? trip = null;
@@ -398,6 +437,10 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                         Assert.True(bid.EscrowCents > 0);
                     }
                 );
+                if (standardMarket && cycle > 0)
+                {
+                    AssertStandardHullMargin(world, catalog, orderIds);
+                }
                 return true;
             });
             for (
@@ -586,7 +629,11 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 if (standardMarket)
                 {
                     long replacement = world.Pilots.Find(patrol)!.ActiveShipId;
-                    Assert.Equal(replacement, CapsuleerCorporations.Organization(world, patrol).EarnedPvpShipId);
+                    var organization = CapsuleerCorporations.Organization(world, patrol);
+                    Assert.Equal(replacement, organization.EarnedPvpShipId);
+                    var pacing = Assert.IsType<CapsuleerPvpPacing>(organization.PvpPacing);
+                    Assert.Equal(latestLossAt, pacing.LatestLossAt);
+                    Assert.Null(pacing.LatestReturnAt);
                     using var catalog = new CatalogDbContext(fixture.Database.CatalogPath);
                     Assert.True(CapsuleerIndustry.CanStagePvp(world, catalog, Home));
                     var fit = CapsuleerDefenseProfile.Read(world, catalog, patrol, null);
@@ -605,13 +652,51 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             );
             var launched = Assert.IsType<HaulerObservation>(reopened.GetRequiredService<CapsuleerScheduler>().Hauler(patrol));
             Assert.DoesNotContain(launched.Pilot.ShipId, wreckedHulls);
-            reopened
-                .GetRequiredService<LiveWorld>()
-                .Economy.Inspect(world =>
-                {
-                    Assert.All(parts, part => Assert.Equal(part.Value, Stock(world, buyer, Depot, part.Key)));
-                    return true;
-                });
+            var live = reopened.GetRequiredService<LiveWorld>();
+            var returned = live.Economy.Inspect(world =>
+            {
+                Assert.All(parts, part => Assert.Equal(part.Value, Stock(world, buyer, Depot, part.Key)));
+                var pacing = Assert.IsType<CapsuleerPvpPacing>(CapsuleerCorporations.Organization(world, patrol).PvpPacing);
+                Assert.Equal(latestLossAt, pacing.LatestLossAt);
+                Assert.True(pacing.LatestReturnAt > latestLossAt);
+                return pacing;
+            });
+            await live.FlushAsync();
+            using WorldDbContext saved = new(fixture.Database.Path);
+            var checkpoint = CapsuleerCorporations.ReadOrganization(saved.Set<SavedCapsuleerOrganization>().Find(patrol));
+            Assert.Equal(returned, checkpoint.PvpPacing);
+        }
+
+        void AssertStandardHullMargin(WorldAction world, CatalogDbContext catalog, long[] orderIds)
+        {
+            long now = fixture.Clock.Now;
+            var hullBid = orderIds.Select(id => world.Set<SavedPersonalOrder>().Find(id)!).Single(order => order.TypeId == hull);
+            var hullMaterials = IndustryMaterials.Calculate(recipes.Single(recipe => recipe.ProductTypeId == hull).Materials, 1);
+            long inputCost = hullMaterials.Sum(material =>
+            {
+                var offer = Assert.Single(
+                    world.Filter<NpcMarketOrder>(order => order.TypeId == material.Key),
+                    order => order.Kind == NpcMarketKind.Standard && order.StationId == FactoryStation && !order.Bid
+                );
+                Assert.True(offer.Remaining >= material.Value);
+                return material.Value * offer.PriceCents;
+            });
+            long net = PilotMarketStore.EstimatedSupplyProceeds(world, catalog, producer, FactoryStation, hullBid.PriceCents, 1);
+            decimal historyIndex = world.IndustryCostIndex(factorySystem, IndustryActivity.Manufacturing, now, factoryCostIndex);
+            Assert.Equal(1m, historyIndex);
+            Assert.Equal(factoryCostIndex, EconomicStore.Index(world, factorySystem, IndustryActivity.Manufacturing, now));
+            double security = catalog.SystemPolitics(factorySystem).Security ?? 0;
+            var charge = EconomicStore.Manufacturing(world, producer, factorySystem, hullMaterials, now, security);
+            double adjusted = EconomicRules.ClientValue(
+                hullMaterials,
+                hullMaterials.Keys.ToDictionary(type => type, type => EconomicStore.AdjustedPrice(world, type))
+            );
+            long historyCharge = EconomicRules.ClientRound(adjusted * (double)historyIndex, 0) * MarketDefinitions.CentsPerIsk;
+            Assert.True(
+                net > inputCost + charge.TotalCents && net <= inputCost + historyCharge,
+                $"Incursus proceeds {net}, input cost {inputCost}, fixed job charge {charge.TotalCents}, "
+                    + $"history index charge {historyCharge}."
+            );
         }
 
         void Advance(ServiceProvider host, long pilot, Func<HaulerObservation, bool> ready)

@@ -54,13 +54,18 @@ internal sealed partial class CapsuleerIndustry
             allowedMilitiaFit is null && (!RequiresEarnedPvp(world) || !CanStagePvp(world, catalog, staging))
             || world.Set<SavedCapsuleerAgent>().Find(id) is not { } agent
             || !CapsuleerWorkHulls.CanLeaveShip(world, catalog, pilot)
-            || !StationCapabilities.Has(catalog, pilot.OperationId, StationService.Market)
         )
         {
             return default;
         }
 
-        var organization = CapsuleerCorporations.Organization(world, id);
+        var original = CapsuleerCorporations.Organization(world, id);
+        var organization = original;
+        if (!StationCapabilities.Has(catalog, pilot.OperationId, StationService.Market))
+        {
+            SaveReview(CapsuleerPvpPurchaseBlock.NoStationMarket);
+            return default;
+        }
         var owned = OwnedPvpShip(world, id, organization);
         if (
             owned is not null
@@ -72,18 +77,19 @@ internal sealed partial class CapsuleerIndustry
         }
         if (owned is not null && owned.Id != pilot.ShipId)
         {
-            if (
-                owned.Position is not null
-                || owned.StationId != station
-                || owned.StructureId.HasValue
-                || owned.StoredInId.HasValue
-                || !PvpRouteAllows(catalog, owned.TypeId, visitsHighSecurity)
-            )
+            if (owned.Position is not null || owned.StationId != station || owned.StructureId.HasValue || owned.StoredInId.HasValue)
             {
+                SaveReview(CapsuleerPvpPurchaseBlock.OwnedShipElsewhere);
+                return default;
+            }
+            if (!PvpRouteAllows(catalog, owned.TypeId, visitsHighSecurity))
+            {
+                SaveReview(CapsuleerPvpPurchaseBlock.RestrictedRoute);
                 return default;
             }
             CapsuleerWorkHulls.Board(world, catalog, pilot, owned, now);
-            CapsuleerCorporations.SaveOrganization(world, id, organization with { PvpWorkShipId = pilot.ShipId });
+            organization = organization with { PvpWorkShipId = pilot.ShipId };
+            SaveReview(null);
             return new(Boarded: true);
         }
 
@@ -107,19 +113,12 @@ internal sealed partial class CapsuleerIndustry
             {
                 if (stagingSystem is null && snapshot.Profiles.Count != 0)
                 {
-                    CapsuleerCorporations.SaveOrganization(
-                        world,
-                        id,
-                        organization with
-                        {
-                            PvpFitReviewAt = now + PvpFitReviewInterval.Ticks,
-                        }
-                    );
+                    organization = organization with { PvpFitReviewAt = now + PvpFitReviewInterval.Ticks };
                 }
+                SaveReview(owned is null ? CapsuleerPvpPurchaseBlock.NoListedFit : null);
                 return default;
             }
             organization = organization with { PvpFitGoal = goal };
-            CapsuleerCorporations.SaveOrganization(world, id, organization);
         }
 
         var kit = goal.Kit();
@@ -128,15 +127,19 @@ internal sealed partial class CapsuleerIndustry
         {
             if (stagedShoppingFit is null)
             {
-                CapsuleerCorporations.SaveOrganization(world, id, organization with { PvpFitGoal = null });
+                organization = organization with { PvpFitGoal = null };
             }
+            SaveReview(CapsuleerPvpPurchaseBlock.UnsupportedFit);
             return default;
         }
         long budget = PvpAcquisitionBudget(world, id, agent.StartingCents);
         bool permitted = PvpRouteAllows(catalog, kit.HullTypeId, visitsHighSecurity);
         bool needsFittingSkills = false;
         bool qualified = permitted && PvpFitQualified(world, catalog, pilot, kit, parts, out needsFittingSkills);
-        var purchases = qualified ? QuotePvpGoal(world, catalog, id, station, parts, budget) : null;
+        var primary = qualified
+            ? QuotePvpGoal(world, catalog, id, station, parts, budget)
+            : new PvpGoalQuote(null, permitted ? CapsuleerPvpPurchaseBlock.Training : CapsuleerPvpPurchaseBlock.RestrictedRoute);
+        var purchases = primary.Purchases;
         if (
             purchases is null
             && owned is null
@@ -157,7 +160,10 @@ internal sealed partial class CapsuleerIndustry
                 visitsHighSecurity,
                 affordableReadyBudget: budget
             );
-            if (affordable?.Kit() is { } starter && QuotePvpGoal(world, catalog, id, station, starter.Parts(), budget) is { } quote)
+            if (
+                affordable?.Kit() is { } starter
+                && QuotePvpGoal(world, catalog, id, station, starter.Parts(), budget).Purchases is { } quote
+            )
             {
                 kit = starter;
                 purchases = quote;
@@ -165,11 +171,11 @@ internal sealed partial class CapsuleerIndustry
             else
             {
                 organization = organization with { PvpFitReviewAt = now + PvpFitReviewInterval.Ticks };
-                CapsuleerCorporations.SaveOrganization(world, id, organization);
             }
         }
         if (purchases is null)
         {
+            SaveReview(primary.Block);
             if (stagedShoppingFit is not null)
             {
                 return default;
@@ -212,19 +218,50 @@ internal sealed partial class CapsuleerIndustry
                     visitsHighSecurity,
                     allowedMilitiaFit
                 );
-        CapsuleerCorporations.SaveOrganization(
-            world,
-            id,
-            organization with
+        long elapsed = world.ActiveTicks;
+        var pacing = organization.PvpPacing ?? new();
+        organization = organization with
+        {
+            EarnedPvpShipId = ship,
+            PvpWorkShipId = owned is null ? pilot.ShipId : organization.PvpWorkShipId,
+            PvpFitGoal = nextGoal,
+            PvpFitReviewAt = 0,
+            PvpSupplierReviewAt = 0,
+            PvpPacing = pacing with
             {
-                EarnedPvpShipId = ship,
-                PvpWorkShipId = owned is null ? pilot.ShipId : organization.PvpWorkShipId,
-                PvpFitGoal = nextGoal,
-                PvpFitReviewAt = 0,
-                PvpSupplierReviewAt = 0,
-            }
-        );
+                FirstReviewAt = pacing.FirstReviewAt ?? elapsed,
+                FirstPurchaseAt = pacing.FirstPurchaseAt ?? elapsed,
+                FirstPurchaseFunding =
+                    pacing.FirstPurchaseFunding
+                    ?? (
+                        CapsuleerRefitFunding.Applies(world, id)
+                            ? CapsuleerPvpPurchaseFunding.World
+                            : CapsuleerPvpPurchaseFunding.PilotEarnings
+                    ),
+            },
+        };
+        SaveReview(null);
         return new(Boarded: true, MarketChanged: true);
+
+        void SaveReview(CapsuleerPvpPurchaseBlock? block)
+        {
+            if (block.HasValue || organization.PvpPacing is not null)
+            {
+                var pacing = organization.PvpPacing ?? new();
+                organization = organization with
+                {
+                    PvpPacing = pacing with
+                    {
+                        FirstReviewAt = pacing.FirstReviewAt ?? (block.HasValue ? world.ActiveTicks : null),
+                        PurchaseBlock = block,
+                    },
+                };
+            }
+            if (organization != original)
+            {
+                CapsuleerCorporations.SaveOrganization(world, id, organization);
+            }
+        }
     }
 
     internal static bool PvpFitQualified(
@@ -385,7 +422,7 @@ internal sealed partial class CapsuleerIndustry
             if (
                 qualified
                 && PvpRouteAllows(catalog, goal.HullTypeId, highSecurity)
-                && QuotePvpGoal(world, catalog, id, route.DestinationStationId, parts!, budget) is not null
+                && QuotePvpGoal(world, catalog, id, route.DestinationStationId, parts!, budget).Purchases is not null
             )
             {
                 return new(route, goal);

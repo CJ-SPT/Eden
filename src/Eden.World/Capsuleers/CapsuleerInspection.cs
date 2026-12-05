@@ -168,7 +168,11 @@ internal sealed partial class CapsuleerInspection(WorldDatabase database, Catalo
                     organization.OperatingStationId ?? miner?.OperatingStationId,
                     organization.ApplicationId,
                     organization.Prospect?.CorporationId
-                );
+                )
+                {
+                    PvpPacing = PvpPacing(organization.PvpPacing, elapsed),
+                    RegionalStockPriceBlock = hauler?.RegionalStockPriceBlock,
+                };
             }
         );
     }
