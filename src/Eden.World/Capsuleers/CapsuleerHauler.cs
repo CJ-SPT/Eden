@@ -1392,6 +1392,19 @@ internal sealed partial class CapsuleerHauler(
         }
         if (_target is not null)
         {
+            if (
+                _target.Id == SystemObjects.FulcrumStation
+                && Work.WarpReadyAt == 0
+                && _navigation.Warp is null
+                && _navigation.WarpDestination is null
+                && Pilot.Position!.DistanceTo(_target.Position) >= NavigationDefinitions.MinimumWarpDistance + Pilot.Flight.ShipRadius
+                && !_warpBlocked
+            )
+            {
+                // An older approach can retain the star collision's outward velocity and an hours-long subwarp ETA.
+                _navigation.SetAtRest();
+                _work = Work with { WarpReadyAt = CapsuleerWarpRules.Begin(_navigation, WarpOrder(_target), Work.ActiveTicks) };
+            }
             _work = Work with
             {
                 WarpReadyAt = CapsuleerWarpRules.Advance(_navigation, WarpOrder(_target), Work.WarpReadyAt, Work.ActiveTicks, _warpBlocked),

@@ -281,6 +281,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Combat anomaly scouting on station departure](protocol/capsuleers.md#combat-anomaly-scouting-on-station-departure--november-17-2026)
 - [returning traffic](protocol/capsuleers.md#traffic-returning-to-occupied-systems--november-17-2026)
 - [Bot traffic distribution](protocol/capsuleers.md#bot-traffic-distribution)
+- [The Fulcrum approach and capsule recovery](protocol/capsuleers.md#the-fulcrum-approach-and-capsule-recovery)
 - [Traffic through unobserved systems](protocol/capsuleers.md#traffic-through-unobserved-systems)
 - [Paced offscreen starts](protocol/capsuleers.md#paced-offscreen-starts)
 - [Compact navigation checkpoints](protocol/capsuleers.md#compact-navigation-checkpoints)

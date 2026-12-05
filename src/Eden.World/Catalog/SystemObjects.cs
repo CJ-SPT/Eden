@@ -29,6 +29,9 @@ internal sealed class SystemObjects(
     WarpathSchedule? warpath = null
 ) : ISystemObjects
 {
+    // Build 3662168 places The Fulcrum inside the catalog radius of the Zarzakh star.
+    internal const int FulcrumStation = 60015187;
+    private const int ZarzakhStar = 40488503;
     private const long ObjectEstimatedBytes = 192;
     private const int StargateGroup = 10;
     private static readonly CatalogDefinition<ImmutableArray<StaticSpaceObject>> s_objects = new(
@@ -128,6 +131,7 @@ internal sealed class SystemObjects(
                     gate?.DestinationSystemId
                 )
                 {
+                    Solid = body.Id != ZarzakhStar,
                     Rotation = rotation,
                     Collision = rotation is { } orientation ? collider?.Orient(orientation) : collider,
                 }

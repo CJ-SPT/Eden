@@ -358,6 +358,126 @@ public sealed class CapsuleerHaulerTests
     }
 
     [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    public async Task CapsuleDocksAtTheFulcrumIncludingFromALegacyStrandedCheckpoint(bool stranded, bool observed)
+    {
+        const int Zarzakh = 30100000;
+        const int Fulcrum = 60015187;
+        // Coordinates and radii from catalog build 3662168.
+        using Fixture f = new(additionalCatalogData: path =>
+        {
+            using CatalogDbContext catalog = new(path, writable: true);
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR IGNORE INTO ItemCategory VALUES(2,'Celestial'),(3,'Station');
+                INSERT OR IGNORE INTO ItemGroup(Id,Name,CategoryId) VALUES(6,'Sun',2),(15,'Station',3);
+                INSERT INTO ItemType(Id,Name,GroupId,Radius) VALUES
+                    (78350,'Sun A0 (Captured Blue Small)',6,325800000),(78334,'The Fulcrum',15,100000);
+                INSERT INTO SolarSystem VALUES(30100000,'Zarzakh',(SELECT ConstellationId FROM SolarSystem WHERE Id=30000141));
+                INSERT INTO SourceRecord VALUES('client/solarsystemcontent','30100000','{{"security":-1.0}}');
+                INSERT INTO Celestial(Id,SolarSystemId,TypeId,GroupId,Radius,X,Y,Z)
+                    VALUES(40488503,30100000,78350,6,325800000,0,0,0);
+                INSERT INTO Station(Id,SolarSystemId,TypeId,OwnerId,OperationId,OrbitId,X,Y,Z)
+                    SELECT 60015187,30100000,78334,OwnerId,OperationId,40488503,122880,280095383,122880
+                    FROM Station WHERE Id=60015157;
+                """
+            );
+        });
+        var founder = f.Founder();
+        long capsule;
+        using (var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true))
+        {
+            var live = host.GetRequiredService<LiveWorld>();
+            using CatalogDbContext catalog = new(f.Database.CatalogPath);
+            using (var action = live.Economy.Begin(new(systems: [SourceSystem, Zarzakh], pilots: [founder.PilotId])))
+            {
+                var victim = action.Pilots.Find(founder.PilotId)!;
+                var attacker = action.Pilots.Find(90000001L)!;
+                var start = stranded
+                    ? new SpacePosition(205820.787768, 318797263.622422, 163841.808214)
+                    : new SpacePosition(731080892183, 1000000000000, 266091580259);
+                SqliteWorld.SetPosition(action, catalog, victim.ActiveShipId, start, Zarzakh, f.Clock.Now);
+                ShipLossPersistence.Apply(
+                    action,
+                    catalog,
+                    victim,
+                    null,
+                    victim.ActiveShipId,
+                    Zarzakh,
+                    victim.ActiveShip.Position!,
+                    f.Clock.Now,
+                    host.GetRequiredService<IShipLootRoll>(),
+                    PilotInteractionHistoryStore.Player(action, attacker, attacker.ActiveShipId)
+                );
+                capsule = victim.ActiveShipId;
+                action.Commit();
+            }
+            await live.FlushAsync();
+        }
+        if (stranded)
+        {
+            using WorldDbContext world = new(f.Database.Path);
+            using CatalogDbContext catalog = new(f.Database.CatalogPath);
+            var target = SystemObjects.Geometry(catalog, Zarzakh).Single(body => body.Id == Fulcrum);
+            var frame = new NavigationState().Capture() with
+            {
+                FollowTarget = target,
+                FollowRange = 500,
+                WarpTarget = Fulcrum,
+                SpeedFraction = 1,
+                Velocity = new(26640.847812, 41263413.157591, 21206.991401),
+            };
+            long elapsed = TimeSpan.FromHours(24).Ticks;
+            var work = new HaulerProgress(
+                HaulerActivity.Flying,
+                0,
+                0,
+                capsule,
+                Fulcrum,
+                Fulcrum,
+                frame,
+                ActiveTicks: elapsed,
+                ClockOffsetTicks: elapsed
+            )
+            {
+                RouteDirection = -1,
+                Retreating = true,
+                Journey = new(TrafficJourneyKind.CapsuleEscape, Source, Fulcrum, Fulcrum, [Zarzakh], 0),
+            };
+            new HaulerCheckpoint(founder.PilotId, work).Apply(world);
+            world.Database.ExecuteSql($"UPDATE WorldCapsuleerClock SET ElapsedTicks={elapsed} WHERE Id=1");
+            long due = elapsed + TimeSpan.FromHours(55).Ticks;
+            world.Database.ExecuteSql($"UPDATE WorldCapsuleerJob SET DueTicks={due} WHERE PilotId={founder.PilotId}");
+        }
+        using var reopened = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
+        var activity = reopened.GetRequiredService<CapsuleerActivitySource>();
+        if (observed)
+        {
+            activity.Update(Guid.NewGuid(), Zarzakh);
+        }
+        else
+        {
+            activity.StartUnattended();
+        }
+        var scheduler = reopened.GetRequiredService<CapsuleerScheduler>();
+        var ships = reopened.GetRequiredService<SqliteWorld>();
+        for (int second = 0; second < 180; second++)
+        {
+            f.Clock.Seconds++;
+            scheduler.Run(checked((int)f.Clock.Seconds));
+            var pilot = ships.FindPilot(-1, founder.PilotId)!;
+            if (pilot.StationId == Fulcrum)
+            {
+                Assert.Equal(capsule, pilot.ShipId);
+                return;
+            }
+        }
+        Assert.Fail($"The capsule did not dock. Latest checkpoint: {scheduler.Hauler(founder.PilotId)?.Work}.");
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]

@@ -1359,6 +1359,27 @@ Not performed; agent client testing is disabled.
 In administration, turn off one activity under Player bots, save for restart, and verify its active value on Population
 after restart.
 
+## The Fulcrum approach and capsule recovery
+
+The HostCram checkpoint at 2026-11-24 09:46:37 UTC on `23a4bca1` held 35 bots in space in Zarzakh. The 25 escape
+capsules were approaching The Fulcrum at distances of 38,702–41,343 km. Their next arrival turns were 54.68–58.44
+active hours away. The checkpoint held a subwarp course toward the station and no running or pending warp.
+
+In build 3662168, the station (`60015187`) is 280,095 km from the system origin, inside the 325,800 km radius of the
+star (`40488503`). The star's published position and radius stay available for the scene. Its special catalog layout
+does not use a solid star sphere in Eden's navigation, so the arrival can reach the actual docking range. A loaded
+station approach outside minimum warp range with its previous warp exhausted now discards the stale velocity and
+restarts the regular warp order when the scheduler resumes it. The ordinary docking owner records the resulting dock.
+
+The fixed-body collision reference is [Carbon Destiny](navigation.md#station-exit-lanes-and-collision-response).
+The local EVE.js space runtime places Zarzakh in its special-space policy. The fixture uses Eden's pinned station and
+star geometry. [EVE University patch notes](https://wiki.eveuniversity.org/UniWiki:Patch_Notes/Patch_Notes_-_Version_23.01)
+
+The exact `CapsuleDocksAtTheFulcrumIncludingFromALegacyStrandedCheckpoint` and
+`CapsuleEscapesOutsideItsHaulingRouteAndDocksAfterRestart` filters passed all four cases in 32.96 seconds after a
+15.09-second build. The Fulcrum fixture checks a fresh observed capsule and the historical position and velocity
+after reopen, both with and without an observer. Live acceptance was not performed.
+
 ## Bot traffic distribution
 
 In the local November 12 world checkpoint, Amamake held 23 simulated haulers, including 16 docked and 9 from its own
