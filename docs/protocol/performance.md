@@ -61,9 +61,33 @@ timing and checkpoint-ownership cases and excluded the two injected-copy methods
 The metadata-only assertion also accepts the existing in-memory page-count probe. Both Python policy
 suites and changed-file formatting passed.
 
+### HostCram checkpoint replay
+
+The December 5 replay used the same frozen Standard-market roster, four vCPUs, 7 GiB container limit, 65% managed
+heap limit, three observers, and two native checkpoints as the earlier warmed 10,000-pilot run. The queue recovered
+after 56.05 seconds, down from 74.16. All 300 samples in the final half stayed below one second, with a maximum of
+553.17 ms. Maximum checkpoint persistence ownership fell from 1,217.29 ms to 70.15 ms across the two timed
+checkpoints. The run completed 975,414 actions, 36,263 paid collections, 51 deliveries and 359 returned sorties.
+All due tracked jobs advanced and four remained future-dated.
+
+Warm frame and market p99 were 60.41 and 384.80 ms. The market missed the 250 ms target and 12 traffic or population
+owner holds reached 250 ms. One Trade action allocated 61.74 MiB and included 528.95 ms of GC pause. The container
+peaked at 6.94 GiB with 4.61 GiB peak anonymous memory and zero OOM kills. The replay and cgroup report are under
+ignored `artifacts/bot-capacity-20k/wal-hostcram-10000/`.
+
+The separate 600-second workstation control held 20,000 scheduled pilots with three observers, warmed catalogs,
+two native checkpoints and a 4.55 GiB managed heap limit. It advanced 19,996 of 20,000 tracked jobs, with four still
+future-dated, and recorded 33,412 paid collections, 163 deliveries and 440 returned sorties. The queue remained
+above one second throughout the window and ended 92.31 seconds late. Warm frame and market p99 were 320.82 and
+492.64 ms. An EventPipe diagnostic sampled 25 seconds during the run. The report is under ignored
+`artifacts/bot-capacity-20k/wal-local-warmed-20000/`.
+
 ### Live acceptance
 
 Not performed; agent client testing is disabled.
+
+The maintenance runner checked for connected players before pausing the public server. The public container
+restarted after the isolated replay and all three game listeners returned.
 
 ## Saved bot rosters and capacity memory
 
