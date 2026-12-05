@@ -131,6 +131,18 @@ internal static partial class CapsuleerTrafficRoutes
         }
 
         bool unrestricted = allowHighSecurity && TrafficRules.RouteAllows(hull, true);
+        return NearbyRoutesFor(catalog, graph, sourceSystemId, maximumJumps, avoided, unrestricted);
+    }
+
+    private static NearbyRoutes NearbyRoutesFor(
+        CatalogDbContext catalog,
+        TrafficGraph graph,
+        int sourceSystemId,
+        int maximumJumps,
+        IReadOnlySet<int>? avoided,
+        bool unrestricted
+    )
+    {
         var maps = unrestricted ? s_journeyMaps : s_capitalJourneyMaps;
         var map = avoided is { Count: > 0 }
             ? LoadJourneyMap(catalog, sourceSystemId, unrestricted, maximumJumps, avoided)
@@ -274,6 +286,26 @@ internal static partial class CapsuleerTrafficRoutes
         int maximumJumps = TrafficJourneyRules.MaximumJumps,
         CapsuleerPopulationPolicy? policy = null
     ) => ToSystem(catalog, sourceStation, destinationStation, hull, avoided, maximumJumps, policy: policy);
+
+    internal static CapsuleerTrafficRoute? CapsuleToRefuge(
+        CatalogDbContext catalog,
+        int sourceSystem,
+        int stationId,
+        int stationSystem,
+        IReadOnlySet<int> avoided,
+        ulong draw
+    )
+    {
+        var graph = catalog.Definitions.GlobalDefinition(s_graph);
+        var nearby = NearbyRoutesFor(catalog, graph, sourceSystem, TrafficJourneyRules.MaximumJumps, avoided, unrestricted: true);
+        if (nearby.PathTo(stationSystem, draw) is not { } systems)
+        {
+            return null;
+        }
+        // Capsule escape follows the return leg toward index zero.
+        Array.Reverse(systems);
+        return new(stationId, stationId, systems);
+    }
 
     internal static CapsuleerTrafficRoute? CapsuleToTradeHub(CatalogDbContext catalog, int sourceStation, int hub)
     {

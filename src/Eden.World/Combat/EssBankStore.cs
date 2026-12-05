@@ -8,6 +8,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Infrastructure.Registration;
+using Eden.World.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Inventory;
 using Eden.World.Runtime;
@@ -338,6 +339,7 @@ internal sealed partial class EssBankStore(WorldDatabase database, TimeProvider 
             }
             var wallet = world.Set<PilotWallet>().Find(pilot) ?? world.Add(new PilotWallet { PilotId = pilot }).Entity;
             wallet.Cents = checked(wallet.Cents + cents);
+            CapsuleerIndustry.RecordIncomeAfterPvpLoss(world, pilot, cents);
             world.Add(
                 new SavedServicePayment
                 {

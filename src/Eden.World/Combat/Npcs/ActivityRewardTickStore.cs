@@ -7,6 +7,7 @@ using Eden.Gameplay.Combat;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
+using Eden.World.Capsuleers;
 using Eden.World.Corporations;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
@@ -163,6 +164,10 @@ internal sealed class ActivityRewardTickStore(WorldDatabase database, TimeProvid
         wallet.Cents = checked(wallet.Cents + bounty.AmountCents);
         long tax = CorporationWalletStore.TaxBounty(world, pilot, bounty.AmountCents, now);
         wallet.Cents -= tax;
+        if (pilot.AccountId == CapsuleerCommunityStore.MinerAccountId)
+        {
+            CapsuleerIndustry.RecordIncomeAfterPvpLoss(world, pilot.Id, bounty.AmountCents - tax);
+        }
         if (tax > 0)
         {
             CorporationWalletStore.AddEntry(

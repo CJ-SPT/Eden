@@ -379,11 +379,13 @@ internal sealed partial class CapsuleerIndustry
         );
         var routes = neighbors
             .SelectMany(route => new[] { route.SourceStationId, route.DestinationStationId })
+            .Concat(catalog.Definitions.StationsInSystem(pilot.SystemId).Select(station => station.Id))
             .Concat(hubs)
             .Distinct()
             .Where(station => station != pilot.StationId)
             .Select(catalog.RequireStation)
             .Where(station => !avoided.Contains(station.SolarSystemId) && policy.CanWork(catalog.Definitions, station.SolarSystemId))
+            .Where(station => StationCapabilities.Has(catalog, station.OperationId, StationService.Market))
             .Select(station => (Station: station.Id, Path: reachable.PathTo(station.SolarSystemId, draw: 0)))
             .Where(stop => stop.Path is not null)
             .Select(stop => new CapsuleerTrafficRoute(pilot.StationId, stop.Station, stop.Path!))

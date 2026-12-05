@@ -10,8 +10,8 @@ and use **Refresh population** to update the current view.
 
 - **Bots** show their current activity, recorded objective, waiting reason when available, location, ship, wallet,
   next scheduled action, training queue, and career or PvP hull goal when recorded. A PvP fit blocker explains why a
-  purchase is pending. In active simulation time, the inspector shows time to first purchase, first sortie and
-  return after the latest earned PvP ship loss when those milestones have been recorded. If an action is waiting
+  purchase is pending. In active simulation time, the inspector shows time to first purchase, first sortie, and first
+  personal income and PvP redeparture after the latest earned PvP ship loss. If an action is waiting
   to retry after an error, the inspector shows the action and its error message.
 - **Corporations** show the CEO, headquarters, wallet, roster, pending applications, relocating bots, open
   industry jobs, and sovereignty assignments for bot-founded corporations.
@@ -82,6 +82,8 @@ the hull and fitting skills at dock and earns ISK in its current ship. Ratters e
 ore after checking production and moon-supply needs. With refit funding off, the pilot spends only personal ISK above
 its starting cash on PvP fits. It can shop at a reachable market for the full fit. After boarding, it looks for a
 higher-stage hull or a better-equipped fit at the same stage and keeps its previous ships.
+After losing its PvP ship, a surviving capsule can return through stargates to its parked work ship. A blocked route
+or unavailable work station sends the capsule to an ordinary refuge.
 [Import zKillboard traffic](#zkill-backed-travelers) · [Fit progression and validation](protocol/capsuleers.md#bot-pvp-fit-progression-and-rat-damage)
 
 ## Mining fleets

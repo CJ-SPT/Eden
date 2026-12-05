@@ -146,6 +146,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
     [InlineData(true, false, PvpGoalBlocker.Skills, false, true, true)]
     [InlineData(true, false, PvpGoalBlocker.Price, false, true, false)]
     [InlineData(true, false, PvpGoalBlocker.None, false, false, false, true)]
+    [InlineData(true, false, PvpGoalBlocker.None, false, false, false, false, true)]
     public async Task EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen(
         bool remoteSupplier,
         bool progress,
@@ -153,7 +154,8 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         bool fundedRefit,
         bool splitAsks,
         bool withdrawStock,
-        bool highsecHome = false
+        bool highsecHome = false,
+        bool sameSystemSupplier = false
     )
     {
         const int incursus = (int)TechOneHullType.Incursus;
@@ -170,6 +172,8 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         const int pirate = 30380;
         const int jitaTradeHub = 60003760;
         const int lowsecObjective = 31000001;
+        const int lowsecRefuge = 69000001;
+        const int localSupplier = 69000008;
         const long priceCents = MarketDefinitions.CentsPerIsk;
         const long openingCents = 100_000 * MarketDefinitions.CentsPerIsk;
         bool blockedGoal = goalBlocker != PvpGoalBlocker.None;
@@ -205,11 +209,41 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 {
                     TestCatalog.SetSystemSecurity(edit, system, security);
                 }
+                edit.Database.ExecuteSql(
+                    $"""
+                    INSERT INTO Station(Id,TypeId,OwnerId,SolarSystemId,OperationId,OrbitId,X,Y,Z)
+                    SELECT {lowsecRefuge},TypeId,OwnerId,{lowsecObjective},OperationId,OrbitId,X,Y,Z FROM Station WHERE Id={Depot}
+                    """
+                );
+            }
+            if (sameSystemSupplier)
+            {
+                edit.Database.ExecuteSql(
+                    $"""
+                    INSERT INTO Station(Id,TypeId,OwnerId,SolarSystemId,OperationId,OrbitId,X,Y,Z)
+                    SELECT stationIds.Id,TypeId,OwnerId,SolarSystemId,OperationId,OrbitId,X,Y,Z
+                    FROM Station CROSS JOIN (SELECT {localSupplier} AS Id UNION ALL SELECT {localSupplier - 1}
+                        UNION ALL SELECT {localSupplier - 2} UNION ALL SELECT {localSupplier - 3}
+                        UNION ALL SELECT {localSupplier - 4}) AS stationIds
+                    WHERE Station.Id={Depot}
+                    """
+                );
             }
         }
 
         using CatalogDbContext catalog = new(fixture.Database.CatalogPath);
-        var listingStation = catalog.RequireStation(remoteSupplier ? jitaTradeHub : Depot);
+        var listingStation = catalog.RequireStation(
+            sameSystemSupplier ? localSupplier
+            : remoteSupplier ? jitaTradeHub
+            : Depot
+        );
+        if (sameSystemSupplier)
+        {
+            Assert.DoesNotContain(
+                CapsuleerTrafficRoutes.Read(catalog, Home).Routes,
+                route => route.SourceStationId == localSupplier || route.DestinationStationId == localSupplier
+            );
+        }
         double railCapacity = catalog.RequireItem(railgun).Capacity!.Value;
         double roundVolume = PilotInventoryStore.Volume(catalog, charge);
         int magazine = (int)Math.Floor(railCapacity / roundVolume + InventoryDefinitions.ResourceTolerance);
@@ -496,7 +530,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 if (remoteSupplier)
                 {
                     Assert.Empty(work.Filter<MarketExecution>(row => row.PilotId == pilotId));
-                    Assert.False(CapsuleerIndustry.CanStagePvp(work, catalog, listingStation.SolarSystemId));
+                    Assert.Equal(sameSystemSupplier, CapsuleerIndustry.CanStagePvp(work, catalog, listingStation.SolarSystemId));
                     if (goalBlocker == PvpGoalBlocker.Skills)
                     {
                         Assert.Equal(
@@ -531,7 +565,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                     (Depot, Depot, listingStation.Id),
                     (tripPlan.HomeStationId, tripPlan.SourceStationId, tripPlan.DestinationStationId)
                 );
-                Assert.Equal(new[] { Home, listingStation.SolarSystemId }, tripPlan.Systems);
+                Assert.Equal(sameSystemSupplier ? new[] { Home } : new[] { Home, listingStation.SolarSystemId }, tripPlan.Systems);
                 Assert.Equal(incursus, Assert.IsType<CapsuleerPvpFitGoal>(tripPlan.PvpShoppingFit).HullTypeId);
                 if (highsecHome)
                 {
@@ -796,7 +830,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         var inspection = Assert.IsType<CapsuleerPilotInspection>(reopened.GetRequiredService<ICapsuleerInspection>().Pilot(pilotId));
         var pvp = Assert.IsType<CapsuleerPvpPacingInspection>(inspection.PvpPacing);
         Assert.True(pvp.ToFirstSortie >= pvp.ToFirstPurchase);
-        if (remoteSupplier)
+        if (remoteSupplier && !highsecHome)
         {
             return;
         }
@@ -807,19 +841,21 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             capsuleId = DestroyBotShip(loss, catalog, pilotId, fixture.Clock.Now);
             Assert.NotEqual(paidShipId, capsuleId);
             Assert.Equal(capsuleId, loss.Pilots.Find(pilotId)!.ActiveShipId);
-            Assert.Equal(Depot, loss.Ships.Find(workShipId)!.StationId);
+            Assert.Equal(listingStation.Id, loss.Ships.Find(workShipId)!.StationId);
             loss.Commit();
         }
 
         bool headedToWorkShip = false;
-        for (int turn = 0; turn < 600 && !restored.Economy.ActiveShip(pilotId, workShipId); turn++)
+        int recoveryBudget = highsecHome ? 1200 : 600;
+        for (int turn = 0; turn < recoveryBudget && !restored.Economy.ActiveShip(pilotId, workShipId); turn++)
         {
             fixture.Clock.Seconds++;
             maintenance.Tick();
             if (
                 restored.HaulerCheckpoints.GetValueOrDefault(pilotId)?.Work
-                    is { ShipId: var ship, Journey: { Kind: TrafficJourneyKind.CapsuleEscape, DestinationStationId: Depot } }
+                    is { ShipId: var ship, Journey: { Kind: TrafficJourneyKind.CapsuleEscape } journey }
                 && ship == capsuleId
+                && journey.DestinationStationId == listingStation.Id
             )
             {
                 headedToWorkShip = true;
@@ -827,7 +863,12 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         }
         Assert.True(scheduler.Read().Failures == 0, scheduler.Read().LastFailure);
         Assert.True(headedToWorkShip);
-        Assert.True(restored.Economy.ActiveShip(pilotId, workShipId));
+        var recovery = Assert.IsType<HaulerObservation>(scheduler.Hauler(pilotId));
+        Assert.True(
+            restored.Economy.ActiveShip(pilotId, workShipId),
+            $"Ship {recovery.Pilot.ShipId} in system {recovery.Pilot.SystemId} at station {recovery.Pilot.StationId}: "
+                + $"{recovery.Work.Activity}, leg {recovery.Work.RouteIndex}, {recovery.Work.WaitingReason}."
+        );
         restored.Economy.Read(world =>
         {
             var destroyed = Assert.Single(world.Filter<ShipLoss>(row => row.ShipId == paidShipId));

@@ -68,6 +68,10 @@
                     {
                         <div><dt>First paid-fit sortie</dt><dd>@sortie.ToString("c") active since first fit review</dd></div>
                     }
+                    @if (pacing.LatestLossToIncome is { } income)
+                    {
+                        <div><dt>First income after latest PvP loss</dt><dd>@income.ToString("c") active</dd></div>
+                    }
                     @if (pacing.LatestRecovery is { } recovery)
                     {
                         <div><dt>Latest PvP recovery</dt><dd>@recovery.ToString("c") active @(pacing.Recovering ? "and counting" : "until redeparture")</dd></div>

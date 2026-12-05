@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
 using Eden.Data.World.Capsuleers;
+using Eden.Data.World.Market;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Capsuleers;
 using Eden.Infrastructure.Diagnostics;
@@ -71,7 +72,12 @@ public sealed partial class ServerPerformanceReplayTests
         string? LastFailure
     );
 
-    private sealed record ThroughputPvpPilot(CapsuleerCareer FounderCareer, int? OriginRegionId, CapsuleerPvpPacing? Pacing);
+    private sealed record ThroughputPvpPilot(
+        CapsuleerCareer FounderCareer,
+        int? OriginRegionId,
+        long WalletCents,
+        CapsuleerPvpPacing? Pacing
+    );
 
     private sealed record ThroughputPvpSnapshot(long ActiveTicks, Dictionary<long, ThroughputPvpPilot> Pilots);
 
@@ -228,6 +234,8 @@ public sealed partial class ServerPerformanceReplayTests
                 File.AppendAllText(progress, "Preparing production gameplay catalogs.\n");
                 ServerStartup.WarmCatalogs(host, database);
             }
+            var live = host.GetRequiredService<LiveWorld>();
+            var pvpStart = measurePvpPacing && !admissionOnly ? CaptureThroughputPvpPacing(live, database) : null;
             using var player = new ReplayPlayer(host, clock, observerPilot, observerAccount, Report);
             using var additional = new ThroughputObservers(host, clock, seededObservers, Report);
             ReplayPlayer[] players = [player, .. additional.Players];
@@ -248,6 +256,7 @@ public sealed partial class ServerPerformanceReplayTests
                 MinimumPilots = requiredPilots,
                 database.Settings.Capsuleers.ActivePilotCap,
                 database.Settings.Capsuleers.EarnedPvpShips,
+                database.Settings.Capsuleers.FundRefits,
                 database.Settings.Economy.StandardMarket,
                 database.Settings.Simulation.CheckpointSeconds,
                 NativeCheckpoints = nativeCheckpoints,
@@ -268,7 +277,6 @@ public sealed partial class ServerPerformanceReplayTests
             };
             var maintenance = host.GetRequiredService<CapsuleerMaintenance>();
             var diagnostics = host.GetRequiredService<ICapsuleerDiagnostics>();
-            var live = host.GetRequiredService<LiveWorld>();
             live.MeasureCheckpoints = true;
             live.MeasureBotReplay = true;
             live.TrafficActions.ReportedTradePilots = s_slowTradePilots;
@@ -417,7 +425,6 @@ public sealed partial class ServerPerformanceReplayTests
                     startingSequences[job.PilotId] = job.Sequence;
                 }
             }
-            var pvpStart = measurePvpPacing ? CaptureThroughputPvpPacing(live, database) : null;
             long completedAtStart = diagnostics.Read().CompletedActions;
             long paidAtStart = scheduler.PaidCollections;
             var workAtStart = live.CapsuleerReplayWork;
@@ -579,6 +586,7 @@ public sealed partial class ServerPerformanceReplayTests
             }
             await StopWorkers(checkpoints);
             long stoppedAt = startingSequences is null ? 0 : host.GetRequiredService<IHumanPresence>().Read().ElapsedTicks;
+            var pvpPacing = pvpStart is null ? null : SummarizeThroughputPvpPacing(pvpStart, CaptureThroughputPvpPacing(live, database));
             var beforeFlush = live.LastCheckpoint;
             var flush = Stopwatch.StartNew();
             await live.FlushAsync();
@@ -594,7 +602,6 @@ public sealed partial class ServerPerformanceReplayTests
                 )
                 .ToArray();
             var jobProgress = startingSequences is null ? null : ReadThroughputJobProgress(live, startingSequences, stoppedAt);
-            var pvpPacing = pvpStart is null ? null : SummarizeThroughputPvpPacing(pvpStart, CaptureThroughputPvpPacing(live, database));
 
             File.WriteAllText(
                 Path.Combine(destination, name + ".json"),
@@ -817,22 +824,24 @@ public sealed partial class ServerPerformanceReplayTests
     private static ThroughputPvpSnapshot CaptureThroughputPvpPacing(LiveWorld live, WorldDatabase database)
     {
         var systems = database.Catalog.Systems;
-        var snapshot = live.Economy.Inspect(world =>
-            (
-                world.ActiveTicks,
-                Agents: world.Set<SavedCapsuleerAgent>().AsNoTracking().ToArray(),
-                Organizations: world.Set<SavedCapsuleerOrganization>().AsNoTracking().ToDictionary(row => row.PilotId)
-            )
-        );
-        var pilots = snapshot.Agents.ToDictionary(
-            agent => agent.PilotId,
-            agent => new ThroughputPvpPilot(
-                agent.Career,
-                systems.GetValueOrDefault(agent.CommunitySystemId)?.RegionId,
-                CapsuleerCorporations.ReadOrganization(snapshot.Organizations.GetValueOrDefault(agent.PilotId)).PvpPacing
-            )
-        );
-        return new(snapshot.ActiveTicks, pilots);
+        return live.Economy.Inspect(world =>
+        {
+            var organizations = world.Set<SavedCapsuleerOrganization>();
+            var wallets = world.Set<PilotWallet>();
+            var pilots = world
+                .Set<SavedCapsuleerAgent>()
+                .AsNoTracking()
+                .ToDictionary(
+                    agent => agent.PilotId,
+                    agent => new ThroughputPvpPilot(
+                        agent.Career,
+                        systems.GetValueOrDefault(agent.CommunitySystemId)?.RegionId,
+                        wallets.Find(agent.PilotId)?.Cents ?? 0,
+                        CapsuleerCorporations.ReadOrganization(organizations.Find(agent.PilotId)).PvpPacing
+                    )
+                );
+            return new ThroughputPvpSnapshot(world.ActiveTicks, pilots);
+        });
     }
 
     private static object SummarizeThroughputPvpPacing(ThroughputPvpSnapshot start, ThroughputPvpSnapshot end) =>
@@ -849,14 +858,17 @@ public sealed partial class ServerPerformanceReplayTests
                         .Where(pilot => pilot.Value.Pacing is not null)
                         .Select(pilot => (Before: start.Pilots.GetValueOrDefault(pilot.Key)?.Pacing, After: pilot.Value.Pacing!))
                         .ToArray();
-                    var earned = paced.Where(pilot => pilot.After.FirstPurchaseFunding == CapsuleerPvpPurchaseFunding.PilotEarnings);
-                    var firstPurchases = earned
-                        .Where(pilot => pilot.After.FirstPurchaseAt is long purchase && purchase != pilot.Before?.FirstPurchaseAt)
+                    var firstPurchases = paced
+                        .Where(pilot => pilot.After.FirstPurchaseAt is not null && pilot.Before?.FirstPurchaseAt is null)
                         .Select(pilot => pilot.After)
                         .ToArray();
-                    var firstSorties = earned
-                        .Where(pilot => pilot.After.FirstSortieAt is long sortie && sortie != pilot.Before?.FirstSortieAt)
+                    var firstSorties = paced
+                        .Where(pilot => pilot.After.FirstSortieAt is not null && pilot.Before?.FirstSortieAt is null)
                         .Select(pilot => pilot.After)
+                        .ToArray();
+                    var walletChanges = group
+                        .Where(pilot => start.Pilots.ContainsKey(pilot.Key))
+                        .Select(pilot => pilot.Value.WalletCents - start.Pilots[pilot.Key].WalletCents)
                         .ToArray();
                     var returns = paced
                         .Where(pilot =>
@@ -865,14 +877,24 @@ public sealed partial class ServerPerformanceReplayTests
                         )
                         .Select(pilot => pilot.After)
                         .ToArray();
+                    var incomes = paced
+                        .Where(pilot =>
+                            pilot.After.LatestIncomeAt is long income
+                            && (income != pilot.Before?.LatestIncomeAt || pilot.After.LatestLossAt != pilot.Before?.LatestLossAt)
+                        )
+                        .Select(pilot => pilot.After);
                     return new
                     {
                         FounderCareer = group.Key.FounderCareer.ToString(),
                         group.Key.OriginRegionId,
                         Pilots = group.Count(),
                         PilotsWithPacing = paced.Length,
-                        FirstPurchasesWithPilotEarnings = firstPurchases.Length,
-                        FirstSortiesWithPilotEarnings = firstSorties.Length,
+                        FirstPurchasesWithPilotEarnings = CountFunding(firstPurchases, CapsuleerPvpPurchaseFunding.PilotEarnings),
+                        FirstPurchasesWithWorldFunding = CountFunding(firstPurchases, CapsuleerPvpPurchaseFunding.World),
+                        FirstSortiesWithPilotEarnings = CountFunding(firstSorties, CapsuleerPvpPurchaseFunding.PilotEarnings),
+                        FirstSortiesWithWorldFunding = CountFunding(firstSorties, CapsuleerPvpPurchaseFunding.World),
+                        WalletChangeSamples = walletChanges.Length,
+                        NetPersonalWalletChangeCents = walletChanges.Sum(),
                         LatestLossesRecovered = returns.Length,
                         FirstReviewToPurchase = ThroughputPvpDurationOf(
                             firstPurchases.Select(state => state.FirstPurchaseAt - state.FirstReviewAt)
@@ -880,6 +902,7 @@ public sealed partial class ServerPerformanceReplayTests
                         FirstPurchaseToSortie = ThroughputPvpDurationOf(
                             firstSorties.Select(state => state.FirstSortieAt - state.FirstPurchaseAt)
                         ),
+                        LatestLossToIncome = ThroughputPvpDurationOf(incomes.Select(state => state.LatestIncomeAt - state.LatestLossAt)),
                         LatestLossToReturn = ThroughputPvpDurationOf(returns.Select(state => state.LatestReturnAt - state.LatestLossAt)),
                         UnrecoveredAtEnd = paced.Count(pilot => pilot.After is { LatestLossAt: not null, LatestReturnAt: null }),
                         PurchaseBlocksAtEnd = paced
@@ -892,6 +915,9 @@ public sealed partial class ServerPerformanceReplayTests
                 })
                 .ToArray(),
         };
+
+    private static int CountFunding(CapsuleerPvpPacing[] records, CapsuleerPvpPurchaseFunding funding) =>
+        records.Count(record => record.FirstPurchaseFunding == funding);
 
     private static ThroughputPvpDuration ThroughputPvpDurationOf(IEnumerable<long?> durations)
     {

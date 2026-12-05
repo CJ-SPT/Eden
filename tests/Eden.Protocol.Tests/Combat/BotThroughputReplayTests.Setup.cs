@@ -19,7 +19,9 @@ public sealed partial class ServerPerformanceReplayTests
     {
         string? cap = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_ACTIVE_PILOT_CAP");
         string? checkpoint = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_CHECKPOINT_SECONDS");
-        if (cap is null && checkpoint is null)
+        bool? earnedPvpShips = ThroughputSwitch("EDEN_BOT_REPLAY_EARNED_PVP");
+        bool? fundRefits = ThroughputSwitch("EDEN_BOT_REPLAY_FUND_REFITS");
+        if (cap is null && checkpoint is null && earnedPvpShips is null && fundRefits is null)
         {
             return;
         }
@@ -31,9 +33,15 @@ public sealed partial class ServerPerformanceReplayTests
         int checkpointSeconds = checkpoint is null
             ? draft.Settings.Simulation.CheckpointSeconds
             : int.Parse(checkpoint, CultureInfo.InvariantCulture);
+        var capsuleers = draft.Settings.Capsuleers with
+        {
+            ActivePilotCap = activePilotCap,
+            EarnedPvpShips = earnedPvpShips ?? draft.Settings.Capsuleers.EarnedPvpShips,
+            FundRefits = fundRefits ?? draft.Settings.Capsuleers.FundRefits,
+        };
         var settings = draft.Settings with
         {
-            Capsuleers = draft.Settings.Capsuleers with { ActivePilotCap = activePilotCap },
+            Capsuleers = capsuleers,
             Simulation = draft.Settings.Simulation with { CheckpointSeconds = checkpointSeconds },
         };
         store.Save(state.Generation, draft with { Settings = settings }, "Throughput replay");
@@ -43,9 +51,24 @@ public sealed partial class ServerPerformanceReplayTests
             CapsuleerPopulationActivation.Apply(database, clock);
         }
         Assert.Equal(activePilotCap, database.Settings.Capsuleers.ActivePilotCap);
+        Assert.Equal(capsuleers.EarnedPvpShips, database.Settings.Capsuleers.EarnedPvpShips);
+        Assert.Equal(capsuleers.FundRefits, database.Settings.Capsuleers.FundRefits);
         Assert.Equal(checkpointSeconds, database.Settings.Simulation.CheckpointSeconds);
-        File.AppendAllText(progress, $"Copied world cap={activePilotCap} checkpointSeconds={checkpointSeconds}.\n");
+        File.AppendAllText(
+            progress,
+            $"Copied world cap={activePilotCap} checkpointSeconds={checkpointSeconds} "
+                + $"earnedPvp={capsuleers.EarnedPvpShips} fundRefits={capsuleers.FundRefits}.\n"
+        );
     }
+
+    private static bool? ThroughputSwitch(string name) =>
+        Environment.GetEnvironmentVariable(name) switch
+        {
+            null => null,
+            "0" => false,
+            "1" => true,
+            _ => throw new InvalidOperationException($"Set {name} to 0 or 1."),
+        };
 
     private static ThroughputObserver[] PrepareThroughputObservers(
         WorldDatabase database,

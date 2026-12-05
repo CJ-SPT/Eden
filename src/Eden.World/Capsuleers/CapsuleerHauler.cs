@@ -150,6 +150,7 @@ internal sealed partial class CapsuleerHauler(
                 or { CorporationSupply: not null }
                 or { SovereigntyExpedition: not null }
                 or { MilitiaPatrol: not null }
+        || _pilot?.Position is not null && _work?.Journey?.Kind == TrafficJourneyKind.CapsuleEscape
         || _incoming.Length != 0
         || _warpBlocked
         || Volatile.Read(ref _threatenedShip) != 0;
@@ -418,7 +419,13 @@ internal sealed partial class CapsuleerHauler(
             }
         }
         bool canWork = CanWorkHere;
-        if (!canWork && Work.MilitiaPatrol is null && !(OnNullsecExpedition && Pilot.Position is not null) && !CanContinueTransit())
+        bool capsule = Pilot.ShipGroupId == FleetDefinitions.CapsuleGroup;
+        if (
+            !canWork
+            && Work.MilitiaPatrol is null
+            && !((capsule || OnNullsecExpedition) && Pilot.Position is not null)
+            && !CanContinueTransit()
+        )
         {
             using CapsuleerOperation hold = new(database, job, marketSignal);
             var next = CapsuleerWorkRegions.Retry(job, Live?.CapsuleerActivity.Read().ElapsedTicks ?? job.DueTicks);
@@ -464,7 +471,6 @@ internal sealed partial class CapsuleerHauler(
         {
             EndSortie(sortie);
         }
-        bool capsule = Pilot.ShipGroupId == FleetDefinitions.CapsuleGroup;
         bool recallMilitia =
             Work.MilitiaPatrol is { Phase: not MilitiaPatrolPhase.Returning } militiaPatrol && !MilitiaPatrolActive(militiaPatrol);
         var proactive = capsule || !canWork || recallMilitia ? null : ProactiveTarget();

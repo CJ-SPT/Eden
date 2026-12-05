@@ -41,5 +41,8 @@ public sealed record CapsuleerPvpPacing
     public long? LatestLossAt { get; init; }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? LatestIncomeAt { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public long? LatestReturnAt { get; init; }
 }

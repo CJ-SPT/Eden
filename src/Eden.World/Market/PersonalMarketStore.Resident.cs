@@ -340,6 +340,10 @@ internal sealed partial class PilotMarketStore
             else if (sellerWallet is not null)
             {
                 sellerWallet.Cents = checked(sellerWallet.Cents + gross - tax);
+                if (sellerId != buyerId || corporationBuyer.HasValue)
+                {
+                    CapsuleerIndustry.RecordIncomeAfterPvpLoss(world, sellerId, gross - tax);
+                }
             }
             InventoryChange? delivery =
                 buyerWallet is null && !corporationBuyer.HasValue

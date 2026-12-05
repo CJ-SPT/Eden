@@ -110,16 +110,28 @@ internal sealed partial class CapsuleerHauler
 
     private CapsuleerTrafficRoute? PvpLossRefuge()
     {
+        var catalog = _operation.Catalog;
         if (
-            !CanWorkHere
-            || !CapsuleerIndustry.RequiresEarnedPvp(_operation.World)
+            !CapsuleerIndustry.RequiresEarnedPvp(_operation.World)
             || ParkedWorkShipAfterPvpLoss(_operation.World) is not { } owned
-            || _operation.Catalog.FindStation(owned.StationId)?.SolarSystemId != Pilot.SystemId
+            || catalog.FindStation(owned.StationId) is not { } station
+            || !database.Settings.Capsuleers.CanWork(catalog.Definitions, station.SolarSystemId)
         )
         {
             return null;
         }
-        return new(owned.StationId, owned.StationId, [Pilot.SystemId]);
+        if (station.SolarSystemId == Pilot.SystemId)
+        {
+            return new(station.Id, station.Id, [Pilot.SystemId]);
+        }
+        return CapsuleerTrafficRoutes.CapsuleToRefuge(
+            catalog,
+            Pilot.SystemId,
+            station.Id,
+            station.SolarSystemId,
+            PvpShoppingThreats(),
+            (ulong)pilotId
+        );
     }
 
     private Ship? ParkedWorkShipAfterPvpLoss(WorldAction world)

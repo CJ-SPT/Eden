@@ -24,6 +24,7 @@ public sealed record CapsuleerPvpPacingInspection(
     CapsuleerPvpPurchaseFunding? FirstPurchaseFunding,
     TimeSpan? ToFirstPurchase,
     TimeSpan? ToFirstSortie,
+    TimeSpan? LatestLossToIncome,
     TimeSpan? LatestRecovery,
     bool Recovering
 );

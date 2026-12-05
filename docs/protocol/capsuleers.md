@@ -226,6 +226,73 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Work ship recovery after a remote PvP loss
+
+An earned-PvP pilot whose capsule survives can route to the NPC station holding its own parked work ship. Capsule escape uses
+the reciprocal gate graph and avoids systems in the pilot's current threat memory. The destination must permit bot work.
+If the route is unavailable, the pilot uses the existing refuge search. Boarding the work hull clears the lost PvP assignment
+in the same resident action. The normal work scheduler and market handle what the bot does next.
+
+When shopping for a complete fit, the pilot considers every market station in its current system as well as the existing
+traffic stops and trade hubs. Quotes require enough listed stock for the whole fit, a legal route and an affordable purchase.
+
+The recovered pilot's statistics retain the first personal income settled after its latest PvP loss. A paid bounty, ESS
+main-bank distribution or personal market sale can record the active timestamp in its settlement transaction. Deferred
+bounties and sales of earlier stock can qualify. Corporate revenue remains with the corporation. The next PvP loss resets
+this timestamp. The Population inspector reports the interval once the first credit settles.
+
+The sustained replay accepts `EDEN_BOT_REPLAY_EARNED_PVP` and `EDEN_BOT_REPLAY_FUND_REFITS` as `0` or `1` for its private
+world copy. The optional pacing report includes admission, both purchase funding sources, personal wallet change for pilots
+present at both boundaries, and time from the latest loss to income or another sortie. The wallet sample includes dormant
+saved pilots. Cash change includes all credits and debits, including escrow and asset purchases during the window.
+
+The EVE.js 261130.2 reference for automatic ESS credits is `server/src/services/dynamic/essSettlementRuntime.js`.
+Eden uses the build 3662168 docking and gate travel owners for the capsule, with its own policy for selecting the refuge.
+[EVE University pod saving](https://wiki.eveuniversity.org/Pod_saving) ·
+[EVE University ESS](https://wiki.eveuniversity.org/Encounter_Surveillance_System)
+
+### Automated validation
+
+Two Release runs of `ReplaySustainedBotThroughput` used private copies of the same frozen HostCram Standard-market
+save on the workstation, with the build 3662168 catalog, 6,000 scheduled bots, one observer, market and reward
+maintenance, and the saved 300-second checkpoint cadence. Each timed window lasted about 300 seconds. The only
+setting varied between the copies was refit funding. The initial measurement preceded the wider supplier search.
+
+| Outcome | Pilot-funded | Server-funded |
+| --- | ---: | ---: |
+| First fitted ship purchases | 1 | 13 |
+| First sorties in those fits | 0 | 2 |
+| Pilots with a pacing record | 73 | 73 |
+| Latest review blocked by no listed fit | 62 | 56 |
+| Paid mining collections | 27,052 | 27,434 |
+| Returned local sorties, including retreats | 64 | 64 |
+| Bot hull losses | 1 | 0 |
+
+The exact replay command elapsed times were 372.88 and 380.15 seconds with zero scheduler failures. The earned purchase
+took 126.4 active seconds from the first review and could use savings already in the checkpoint. Both windows recorded
+zero deliveries and zero paid-fit recovery events. They left the natural recovery distribution unmeasured. The fixture
+with two controlled losses exercises income settlement and resumed paid combat across checkpoints.
+
+The exact `EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen`,
+`RegionalTradePaysForTwoLossesWithBountyTaxAndProductionMargin`, `CapsuleEscapesOutsideItsHaulingRouteAndDocksAfterRestart`
+and `BountyFundsMainBankAndNativeLinksCancelStealAndAutopayAcrossCheckpoint` filters passed 17 cases in 34.80 seconds
+after an 8.99-second build. The fit replay found its only complete kit at a market outside the ambient route sample and
+verified the paid purchase. The remote-loss case returned through two gates to the parked work hull.
+
+The adjacent traffic routes, Standard market, bounty journal and
+`PopulationInspectorLinksResidentBotTrainingCorporationAndAllianceWork` filters passed 62 cases in 23.12 seconds.
+The solution built with zero warnings or errors. Changed-file .NET style,
+CSharpier and diff checks passed, and the frozen source checksum matched the original. The repository-wide width check
+reported four existing violations outside the changed files.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Compare later checkpoint samples for time to paid recovery and recurring shortages at the stations that stage bot patrols.
+
 ## Roaming gang rallies, scout commitment, and logistics
 
 A station can recruit compatible combat pilots already docked at staging or up to two reciprocal nullsec jumps away.

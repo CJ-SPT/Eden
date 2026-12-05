@@ -378,6 +378,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 {
                     var pacing = Assert.IsType<CapsuleerPvpPacing>(CapsuleerCorporations.Organization(loss, patrol).PvpPacing);
                     Assert.Equal(latestLossAt, pacing.LatestLossAt);
+                    Assert.Null(pacing.LatestIncomeAt);
                     Assert.Null(pacing.LatestReturnAt);
                 }
                 ships.Dock(loss, catalog, patrol, capsule, Depot);
@@ -633,6 +634,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                     Assert.Equal(replacement, organization.EarnedPvpShipId);
                     var pacing = Assert.IsType<CapsuleerPvpPacing>(organization.PvpPacing);
                     Assert.Equal(latestLossAt, pacing.LatestLossAt);
+                    Assert.True(pacing.LatestIncomeAt >= latestLossAt);
                     Assert.Null(pacing.LatestReturnAt);
                     using var catalog = new CatalogDbContext(fixture.Database.CatalogPath);
                     Assert.True(CapsuleerIndustry.CanStagePvp(world, catalog, Home));

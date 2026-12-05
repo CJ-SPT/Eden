@@ -1,3 +1,4 @@
+using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Characters;
 using Eden.Gameplay.Capsuleers;
 using Eden.World.Runtime.Economy;
@@ -18,8 +19,28 @@ internal sealed partial class CapsuleerIndustry
             return;
         }
         var pacing = organization.PvpPacing ?? new();
-        var next = pacing with { LatestLossAt = world.ActiveTicks, LatestReturnAt = null };
+        var next = pacing with { LatestLossAt = world.ActiveTicks, LatestIncomeAt = null, LatestReturnAt = null };
         CapsuleerCorporations.SaveOrganization(world, pilot.Id, organization with { PvpPacing = next });
+    }
+
+    internal static void RecordIncomeAfterPvpLoss(WorldAction world, long pilot, long cents)
+    {
+        if (
+            cents <= 0
+            || world is not EconomyTransaction
+            || !RequiresEarnedPvp(world)
+            || world.Set<SavedCapsuleerAgent>().Find(pilot) is null
+        )
+        {
+            return;
+        }
+        var organization = CapsuleerCorporations.Organization(world, pilot);
+        if (organization.PvpPacing is not { LatestLossAt: not null, LatestIncomeAt: null } pacing)
+        {
+            return;
+        }
+        var next = pacing with { LatestIncomeAt = world.ActiveTicks };
+        CapsuleerCorporations.SaveOrganization(world, pilot, organization with { PvpPacing = next });
     }
 
     internal static void RecordEarnedPvpSortie(WorldAction world, long pilot, long ship)

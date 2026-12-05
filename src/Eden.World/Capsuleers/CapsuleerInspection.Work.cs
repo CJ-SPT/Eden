@@ -22,6 +22,7 @@ internal sealed partial class CapsuleerInspection
                 pacing.FirstPurchaseFunding,
                 Duration(pacing.FirstReviewAt, pacing.FirstPurchaseAt),
                 Duration(pacing.FirstReviewAt, pacing.FirstSortieAt),
+                Duration(pacing.LatestLossAt, pacing.LatestIncomeAt),
                 Duration(pacing.LatestLossAt, pacing.LatestReturnAt ?? elapsed),
                 pacing.LatestLossAt.HasValue && !pacing.LatestReturnAt.HasValue
             );
