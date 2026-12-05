@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Capsuleers;
@@ -48,6 +49,7 @@ internal sealed partial class CapsuleerScheduler(
     private CapsuleerPopulationSummary _population = new(0, 0, 0, 0, 0);
     private readonly Dictionary<long, string> _blocked = [];
     private readonly Dictionary<string, int> _blockedByReason = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<long, CapsuleerFailureDetail> _activeFailures = new();
     private IReadOnlyList<CapsuleerBlockingReason> _blockingReasons = [];
     private bool _blockingChanged;
     private bool _membershipDirty = true;
@@ -71,6 +73,8 @@ internal sealed partial class CapsuleerScheduler(
 
     public CapsuleerRuntimeSummary Read() => Volatile.Read(ref _diagnostics);
 
+    public CapsuleerFailureDetail? Failure(long pilotId) => _activeFailures.GetValueOrDefault(pilotId);
+
     public void RecordUpdate(CapsuleerUpdateTiming timing)
     {
         using (synchronization.Enter("CapsuleerScheduler"))
@@ -79,9 +83,17 @@ internal sealed partial class CapsuleerScheduler(
         }
     }
 
-    private void Blocking(long pilot, string? reason)
+    private void Blocking(long pilot, string? reason, CapsuleerFailureDetail? failure = null)
     {
         string? previous = _blocked.GetValueOrDefault(pilot);
+        if (failure is not null)
+        {
+            _activeFailures[pilot] = failure;
+        }
+        else if (previous is not null && _activeFailures.ContainsKey(pilot))
+        {
+            _activeFailures.TryRemove(pilot, out _);
+        }
         if (previous == reason)
         {
             return;
@@ -758,19 +770,31 @@ internal sealed partial class CapsuleerScheduler(
     private void RecordFailure(CapsuleerJob? job, long elapsed, Exception error)
     {
         _failures++;
-        _lastFailure = job is null ? error.Message : $"Pilot {job.PilotId}, {job.Action}: {error.GetType().Name}: {error.Message}";
-        if (job is not null && _locations.TryGetValue(job.PilotId, out int system))
+        if (job is null)
+        {
+            _lastFailure = error.Message;
+            _queue.Restore(_running.Select(ScheduledJob));
+            return;
+        }
+        var failure = new CapsuleerFailureDetail(job.Action, error.GetType().Name, error.Message);
+        _lastFailure = $"Pilot {job.PilotId}, {failure.Action}: {failure.ErrorType}: {failure.Message}";
+        if (_locations.TryGetValue(job.PilotId, out int system))
         {
             ApplyWorkerChange(Live, job.PilotId, system, restoreCrew: false);
         }
         // Observation can fail after settlement. Restore canonical revisions before
         // delaying this pilot so committed inventory, payments and travel cannot replay.
-        _queue.Restore(_running.Select(ScheduledJob));
-        if (job is not null && _running.Contains(job.PilotId))
+        if (_running.Contains(job.PilotId))
         {
-            _queue.Defer(ScheduledJob(job.PilotId), elapsed);
-            Blocking(job.PilotId, _lastFailure);
+            var canonical = ScheduledJob(job.PilotId);
+            _queue.RestoreJob(canonical);
+            _queue.Defer(canonical, elapsed);
+            Blocking(job.PilotId, $"{failure.Action} ({failure.ErrorType})", failure);
             ReleaseWorker(job.PilotId);
+        }
+        else
+        {
+            _queue.Remove(job.PilotId);
         }
     }
 

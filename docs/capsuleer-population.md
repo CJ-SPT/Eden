@@ -11,7 +11,8 @@ and use **Refresh population** to update the current view.
 - **Bots** show their current activity, recorded objective, waiting reason when available, location, ship, wallet,
   next scheduled action, training queue, and career or PvP hull goal when recorded. A PvP fit blocker explains why a
   purchase is pending. In active simulation time, the inspector shows time to first purchase, first sortie and
-  return after the latest earned PvP ship loss when those milestones have been recorded.
+  return after the latest earned PvP ship loss when those milestones have been recorded. If an action is waiting
+  to retry after an error, the inspector shows the action and its error message.
 - **Corporations** show the CEO, headquarters, wallet, roster, pending applications, relocating bots, open
   industry jobs, and sovereignty assignments for bot-founded corporations.
 - **Alliances** show the executor, member corporations, due bills, claimed systems, and bot sovereignty assignments

@@ -93,6 +93,24 @@ public sealed class CapsuleerJobQueue
         }
     }
 
+    public void RestoreJob(CapsuleerJob job)
+    {
+        Validate(job);
+        if (_jobs.TryGetValue(job.PilotId, out var current))
+        {
+            if (current.Job == job)
+            {
+                // A turn can fail after taking this entry out of the deadline queue.
+                Enqueue(current);
+                return;
+            }
+            _queue.Remove(current);
+        }
+        var restored = new ScheduledJob(job);
+        _jobs[job.PilotId] = restored;
+        Enqueue(restored);
+    }
+
     public bool Publish(CapsuleerJob job)
     {
         Validate(job);

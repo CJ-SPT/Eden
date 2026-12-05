@@ -1,8 +1,10 @@
+using Eden.Data.World.Capsuleers;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
 using Eden.Server;
 using Eden.World.Capsuleers;
 using Eden.World.Runtime;
+using Eden.World.Storage;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Capsuleers;
@@ -21,9 +23,8 @@ public sealed class CapsuleerFailureTests
         {
             long now = queue.NextDueTicks!.Value;
             Assert.Throws<IOException>(() => queue.Run(now, _ => throw new IOException("Broken pilot"), clock, maximumActions: 1));
+            queue.RestoreJob(failed);
             Assert.True(queue.Defer(failed, now));
-            // The scheduler rebuilds from authoritative jobs after any failed role.
-            queue.Restore([failed, healthy]);
             Assert.Equal(healthy, queue.NextJob);
             var turn = queue.Run(now, job => job.Next(now + TimeSpan.FromMinutes(1).Ticks, job.Action), clock, maximumActions: 1);
             Assert.Equal(1, turn.Completed);
@@ -37,6 +38,62 @@ public sealed class CapsuleerFailureTests
             healthy = healthy.Next(retry, healthy.Action);
             Assert.True(queue.Publish(healthy));
         }
+    }
+
+    [Fact]
+    public void SingleJobRestoreKeepsAnotherPilotsSafetyCheckAndRetry()
+    {
+        const long second = TimeSpan.TicksPerSecond;
+        CapsuleerJob failed = new(1, 0, 0, 0, CapsuleerAction.Trade);
+        CapsuleerJob watching = new(2, 0, 0, 10 * second, CapsuleerAction.Collect);
+        CapsuleerJob backingOff = new(3, 0, 0, 0, CapsuleerAction.Prepare);
+        CapsuleerJobQueue queue = new();
+        queue.Restore([failed, watching, backingOff]);
+        queue.ScheduleCheck(watching, second);
+        Assert.True(queue.Defer(backingOff, 0));
+        Assert.True(queue.Defer(backingOff, 0));
+
+        TestClock clock = new();
+        Assert.Throws<IOException>(() => queue.Run(0, _ => throw new IOException("Observation failed after commit."), clock));
+        var committed = failed.Next(3 * second, CapsuleerAction.Arrival);
+        queue.RestoreJob(committed);
+        Assert.True(queue.Defer(committed, 0));
+        Assert.False(queue.Defer(failed, 0));
+
+        Assert.Equal((watching, second), Assert.Single(queue.DueSafetyChecks(2 * second)));
+        var safety = queue.Run(
+            second,
+            _ => throw new InvalidOperationException("The safety check must leave the paid action asleep."),
+            clock,
+            check: (job, at) =>
+            {
+                Assert.Equal((watching, second), (job, at));
+                queue.ScheduleCheck(job, null);
+            }
+        );
+        Assert.Equal(1, safety.SafetyChecks);
+        Assert.Equal(0, safety.Completed);
+        Assert.Equal(backingOff, queue.NextJob);
+        Assert.Equal(2 * second, queue.NextDueTicks);
+        Assert.True(queue.Defer(backingOff, second));
+        Assert.Equal(committed, queue.NextJob);
+        Assert.Equal(3 * second, queue.NextDueTicks);
+        Assert.Equal(
+            1,
+            queue
+                .Run(
+                    3 * second,
+                    job =>
+                    {
+                        Assert.Equal(committed, job);
+                        return job.Next(20 * second, job.Action);
+                    },
+                    clock
+                )
+                .Completed
+        );
+        Assert.Equal(backingOff, queue.NextJob);
+        Assert.Equal(5 * second, queue.NextDueTicks);
     }
 
     [Fact]
@@ -82,23 +139,26 @@ public sealed class CapsuleerFailureTests
         var scheduler = ActivatorUtilities.CreateInstance<CapsuleerScheduler>(host, miners, haulers);
         scheduler.Run(0);
         var original = scheduler.Jobs().First();
-        health.PilotId = original.PilotId;
-        health.Fail = true;
+        const string reason = "Observation temporarily unavailable.";
+        health.Failures.Add(original.PilotId, reason);
         fixture.Clock.Seconds++;
         Assert.Throws<IOException>(() => scheduler.Run(1, maximumActions: 1));
         var committed = scheduler.Jobs().Single(job => job.PilotId == original.PilotId);
         Assert.Equal(original.Revision + 1, committed.Revision);
         Assert.Equal(1, scheduler.Read().Failures);
         Assert.Contains(original.PilotId.ToString(), scheduler.Read().LastFailure!);
+        ICapsuleerDiagnostics diagnostics = scheduler;
+        Assert.Equal(new CapsuleerFailureDetail(original.Action, nameof(IOException), reason), diagnostics.Failure(original.PilotId));
         Assert.Equal(1, scheduler.Run(1, maximumActions: 1).Turn.Completed);
         Assert.Equal(committed, scheduler.Jobs().Single(job => job.PilotId == original.PilotId));
-        health.Fail = false;
+        health.Failures.Clear();
         fixture.Clock.Milliseconds += 999;
         Assert.Equal(0, scheduler.Run(1, maximumActions: 1).Turn.Completed);
         fixture.Clock.Milliseconds++;
         Assert.Equal(1, scheduler.Run(2, maximumActions: 1).Turn.Completed);
         Assert.Equal(committed.Revision + 1, scheduler.Jobs().Single(job => job.PilotId == original.PilotId).Revision);
         Assert.Equal(1, host.GetRequiredService<LiveWorld>().MinerCheckpoints[original.PilotId].Work.Trips);
+        Assert.Null(diagnostics.Failure(original.PilotId));
         human.Dispose();
         await host.GetRequiredService<LiveWorld>().FlushAsync();
         var saved = scheduler.Jobs().Single(job => job.PilotId == original.PilotId);
@@ -130,6 +190,7 @@ public sealed class CapsuleerFailureTests
         Assert.Throws<IOException>(() => scheduler.Run(2, maximumActions: 1));
         Assert.Equal(job, live.CapsuleerJobs[pilot]);
         Assert.Equal(before, live.MinerCheckpoints[pilot]);
+        Assert.Equal(new CapsuleerFailureDetail(job.Action, nameof(IOException), FailingSimulation.Reason), scheduler.Failure(pilot));
         Assert.Equal(1, scheduler.Run(2, maximumActions: 1).Turn.Completed);
         Assert.Equal(job, live.CapsuleerJobs[pilot]);
         encounters.Fail = false;
@@ -137,17 +198,75 @@ public sealed class CapsuleerFailureTests
         Assert.Equal(1, scheduler.Run(3, maximumActions: 1).Turn.Completed);
         Assert.Equal(job.Revision + 1, live.CapsuleerJobs[pilot].Revision);
         Assert.Equal(before.Work.Trips, live.MinerCheckpoints[pilot].Work.Trips);
+        Assert.Null(scheduler.Failure(pilot));
+    }
+
+    [Fact]
+    public void SameActionAndErrorTypeGroupWithoutLosingPilotDetails()
+    {
+        const int home = 30000141;
+        using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
+        CapsuleerCorporationTests.PrepareExistingSave(fixture);
+        using var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
+        var live = host.GetRequiredService<LiveWorld>();
+        long[] pilots;
+        using (var setup = live.Economy.Begin(TransactionParticipants.None))
+        {
+            pilots = setup
+                .Set<SavedCapsuleerAgent>()
+                .Where(agent => agent.Career == CapsuleerCareer.Hauling && agent.CommunitySystemId == home)
+                .OrderBy(agent => agent.PilotId)
+                .Take(2)
+                .Select(agent => agent.PilotId)
+                .ToArray();
+            Assert.Equal(2, pilots.Length);
+            foreach (var job in setup.Set<SavedCapsuleerJob>())
+            {
+                bool selected = pilots.Contains(job.PilotId);
+                job.DueTicks = TimeSpan.FromSeconds(selected ? 1 : 60).Ticks;
+                if (selected)
+                {
+                    job.Action = CapsuleerAction.Trade;
+                }
+            }
+            setup.Commit();
+        }
+        using var human = host.GetRequiredService<IHumanPresence>().Select(90000001, home);
+        FailingHealth health = new(host.GetRequiredService<IPilotHealth>());
+        var haulers = ActivatorUtilities.CreateInstance<CapsuleerHaulerFactory>(host, health);
+        var scheduler = ActivatorUtilities.CreateInstance<CapsuleerScheduler>(host, haulers);
+        ICapsuleerDiagnostics diagnostics = scheduler;
+        scheduler.Run(0);
+        var before = scheduler.Jobs().Where(job => pilots.Contains(job.PilotId)).ToDictionary(job => job.PilotId);
+        Assert.Equal(2, before.Count);
+        health.Failures.Add(pilots[0], "First station observation failed.");
+        health.Failures.Add(pilots[1], "Second station observation failed.");
+        fixture.Clock.Seconds++;
+        foreach (long pilot in pilots)
+        {
+            Assert.Equal(health.Failures[pilot], Assert.Throws<IOException>(() => scheduler.Run(1, maximumActions: 1)).Message);
+            Assert.Equal(before[pilot].Revision + 1, live.CapsuleerJobs[pilot].Revision);
+            Assert.Equal(
+                new CapsuleerFailureDetail(CapsuleerAction.Trade, nameof(IOException), health.Failures[pilot]),
+                diagnostics.Failure(pilot)
+            );
+        }
+        var snapshot = diagnostics.Read();
+        Assert.Equal(2, snapshot.Failures);
+        Assert.Equal(2, Assert.Single(snapshot.Blocked, reason => reason.Reason == "Trade (IOException)").Agents);
+        Assert.Contains(health.Failures[pilots[1]], snapshot.LastFailure);
     }
 
     private sealed class FailingSimulation(INpcSimulation inner) : INpcSimulation
     {
+        internal const string Reason = "NPC inputs temporarily unavailable.";
         internal bool Fail { get; set; }
 
         public IReadOnlyList<NpcSimulationContact> Advance(int systemId, long now)
         {
             if (Fail)
             {
-                throw new IOException("NPC inputs temporarily unavailable.");
+                throw new IOException(Reason);
             }
             return inner.Advance(systemId, now);
         }
@@ -155,14 +274,13 @@ public sealed class CapsuleerFailureTests
 
     private sealed class FailingHealth(IPilotHealth inner) : IPilotHealth
     {
-        internal long PilotId { get; set; }
-        internal bool Fail { get; set; }
+        internal Dictionary<long, string> Failures { get; } = [];
 
         public ShipHealth Read(long pilotId, long now)
         {
-            if (Fail && pilotId == PilotId)
+            if (Failures.TryGetValue(pilotId, out string? message))
             {
-                throw new IOException("Observation temporarily unavailable.");
+                throw new IOException(message);
             }
             return inner.Read(pilotId, now);
         }

@@ -238,6 +238,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Bot work selection and purchase costs](protocol/capsuleers.md#bot-work-selection-and-purchase-costs)
 - [Unattended miner patrol handoff](protocol/capsuleers.md#unattended-miner-patrol-handoff)
 - [Queue recovery at 10,000 pilots](protocol/capsuleers.md#queue-recovery-at-10000-pilots)
+- [Isolated scheduler recovery](protocol/capsuleers.md#isolated-scheduler-recovery)
 - [Autonomous pilot creation under load](protocol/capsuleers.md#autonomous-pilot-creation-under-load)
 - [Bot population limits and work regions](protocol/capsuleers.md#bot-population-limits-and-work-regions)
 - [Bot roster and activity controls](protocol/capsuleers.md#bot-roster-and-activity-controls)

@@ -21,8 +21,12 @@ using Eden.World.Storage;
 namespace Eden.World.Capsuleers;
 
 [Injectable(InjectionType.Singleton)]
-internal sealed partial class CapsuleerInspection(WorldDatabase database, CatalogProvider catalog, IHumanPresence presence)
-    : ICapsuleerInspection
+internal sealed partial class CapsuleerInspection(
+    WorldDatabase database,
+    CatalogProvider catalog,
+    IHumanPresence presence,
+    ICapsuleerDiagnostics diagnostics
+) : ICapsuleerInspection
 {
     private const int PageSize = 40;
 
@@ -105,7 +109,7 @@ internal sealed partial class CapsuleerInspection(WorldDatabase database, Catalo
         // Resolve the static catalog before taking the resident owner.
         var stations = catalog.Stations;
         var npcCorporations = catalog.NpcCorporations;
-        return Inspect<CapsuleerPilotInspection>(
+        var inspection = Inspect<CapsuleerPilotInspection>(
             (live, world) =>
             {
                 if (world.Set<SavedCapsuleerAgent>().Find(id) is not { } agent || world.Pilots.Find(id) is not { } pilot)
@@ -175,6 +179,8 @@ internal sealed partial class CapsuleerInspection(WorldDatabase database, Catalo
                 };
             }
         );
+        // Scheduler diagnostics can take the synchronization gate. Read them after releasing the resident owner.
+        return inspection is null ? null : inspection with { Failure = diagnostics.Failure(id) };
     }
 
     public CapsuleerCorporationInspection? Corporation(int id) =>

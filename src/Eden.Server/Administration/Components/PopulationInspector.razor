@@ -46,6 +46,10 @@
                     <div><dt>Waiting reason</dt><dd>@waiting</dd></div>
                 }
                 <div><dt>Next scheduled action</dt><dd>@NextAction(bot)</dd></div>
+                @if (bot.Failure is { } failure)
+                {
+                    <div><dt>Scheduler retry</dt><dd>@failure.Action · @failure.ErrorType · @failure.Message</dd></div>
+                }
                 @if (bot.PvpGoalTypeId is int pvpHull)
                 {
                     <div><dt>PvP fit goal</dt><dd>@TypeName(pvpHull)</dd></div>

@@ -921,6 +921,42 @@ Not performed; agent client testing is disabled.
 
 None.
 
+## Isolated scheduler recovery
+
+When a role action or safety check fails, the scheduler reconciles that pilot's queue entry with the committed
+job and delays its retry. If the action committed before observation failed, the retry uses the new revision.
+Other pilots keep their queue entries, safety checks, and retry deadlines. A failure outside an identified
+pilot action still uses the full queue reconciliation.
+
+The Population page groups retries by job action and exception type. A bot's detail page shows the message
+for its current retry. The individual detail clears when the pilot advances or leaves the running queue.
+
+### Automated validation
+
+Four exact cases passed in 12.07 seconds after a 15.87-second build. The methods covered single-job restoration
+while another job has a safety check and a third is backing off, two jobs sharing an error type with distinct
+messages, and failures before and after commit. Both resident failure paths preserved their canonical revisions.
+The post-commit case also reopened the checkpoint after the retry completed.
+
+The solution built in 0.82 seconds with zero warnings or errors. The affected selection passed 64 cases in
+31.90 seconds. Both Python policy suites passed 18 cases. Changed-file .NET style, CSharpier, diff and Markdown
+anchor checks passed.
+
+```text
+FullyQualifiedName~.Capsuleers.CapsuleerFailureTests.|FullyQualifiedName~.Capsuleers.CapsuleerSchedulingTests.
+|FullyQualifiedName~.Capsuleers.CapsuleerRuntimeTests.|FullyQualifiedName~.Capsuleers.CapsuleerDeadlineTests.
+|FullyQualifiedName~.Capsuleers.CapsuleerMaintenanceTests.|FullyQualifiedName~.Capsuleers.CapsuleerLockOrderTests.
+|FullyQualifiedName~.Administration.ServerPerformanceTests.|FullyQualifiedName~.Hosting.ServerServicesTests.
+```
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Queue recovery at 10,000 pilots
 
 On the historical 90-second workstation replay, the follow-up reduced the final overdue queue from 2,973 to 411 jobs.

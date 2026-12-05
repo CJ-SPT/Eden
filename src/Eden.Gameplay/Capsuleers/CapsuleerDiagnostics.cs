@@ -2,6 +2,8 @@ namespace Eden.Gameplay.Capsuleers;
 
 public sealed record CapsuleerBlockingReason(string Reason, int Agents);
 
+public sealed record CapsuleerFailureDetail(CapsuleerAction Action, string ErrorType, string Message);
+
 public sealed record CapsuleerCareerQueue(CapsuleerCareer Career, int Due, long Completed);
 
 public sealed record CapsuleerRuntimeSummary(
@@ -40,4 +42,5 @@ public interface ICapsuleerUpdateDiagnostics
 public interface ICapsuleerDiagnostics
 {
     CapsuleerRuntimeSummary Read();
+    CapsuleerFailureDetail? Failure(long pilotId) => null;
 }

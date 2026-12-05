@@ -58,6 +58,7 @@ public sealed record CapsuleerPilotInspection(
 {
     public CapsuleerPvpPacingInspection? PvpPacing { get; init; }
     public RegionalStockPriceBlock? RegionalStockPriceBlock { get; init; }
+    public CapsuleerFailureDetail? Failure { get; init; }
 }
 
 public sealed record CapsuleerMemberInspection(long Id, string Name, CapsuleerCareer? Career, bool Suspended);
