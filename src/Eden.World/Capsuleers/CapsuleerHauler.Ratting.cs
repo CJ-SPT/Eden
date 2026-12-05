@@ -55,7 +55,10 @@ internal sealed partial class CapsuleerHauler
             _work = Work with { Ratting = activity with { Phase = RattingPhase.Looting, TargetId = 0 } };
             return null;
         }
-        if (activity.RemainingTicks <= 0 || !ratting.Assess(Pilot, enemies, Now).Capable)
+        if (
+            activity.RemainingTicks <= 0
+            || ratting.Assess(Pilot, enemies, Now, Work.Defense, activity.RemainingTicks) is { Capable: false, AwaitingReload: false }
+        )
         {
             _work = Work with { Ratting = activity with { Phase = RattingPhase.Returning }, Retreating = enemies.Length > 0 };
             return null;
@@ -391,7 +394,14 @@ internal sealed partial class CapsuleerHauler
                     ratting.Arrive(Pilot, Now);
                 }
                 var enemies = ratting.Pirates(Pilot, _target!, Now);
-                if (enemies.Length > 0 && !_background && ratting.Assess(Pilot, enemies, Now).Capable)
+                var continuing = activity.Phase == RattingPhase.Fighting ? Work.Defense : null;
+                if (
+                    enemies.Length > 0
+                    && !_background
+                    && ratting.Assess(Pilot, enemies, Now, continuing, activity.RemainingTicks)
+                        is { Capable: true }
+                            or { AwaitingReload: true }
+                )
                 {
                     _work = Work with { Ratting = activity with { Phase = RattingPhase.Fighting, TargetId = enemies[0].Id } };
                 }

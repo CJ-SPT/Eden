@@ -31,7 +31,7 @@ internal sealed partial record CapsuleerDefenseProfile
     )
     {
         List<RattingWeapon> result = [];
-        var cargo = world.Set<OwnedItem>().Where(i => i.OwnerId == pilotId && i.LocationId == ship).ToArray();
+        var cargo = world.Filter<OwnedItem>(i => i.LocationId == ship).Where(i => i.OwnerId == pilotId).ToArray();
         foreach (var module in modules)
         {
             if (module.Item.GroupId == Eden.Gameplay.Propulsion.InterdictionRules.LauncherGroup)
@@ -43,7 +43,7 @@ internal sealed partial record CapsuleerDefenseProfile
             {
                 continue;
             }
-            var charge = world.Set<OwnedItem>().SingleOrDefault(i => i.LocationId == module.Item.Id);
+            var charge = world.Filter<OwnedItem>(i => i.LocationId == module.Item.Id).SingleOrDefault();
             var attributes = module.Attributes;
             var damage = charge is null ? attributes : fit.Graph.Attributes(charge.Id);
             double cycle = attributes.GetValueOrDefault(DogmaAttributeId.WeaponCycleTime);
@@ -100,6 +100,17 @@ internal sealed partial record CapsuleerDefenseProfile
                 double wear = damage.GetValueOrDefault(DogmaAttributeId.CrystalVolatilityDamage);
                 shots = wear > 0 ? (int)Math.Max(0, Math.Floor((1 - charge!.CrystalDamage) / wear)) : 0;
             }
+            double roundVolume =
+                charge is not null && !crystal && module.Effect == DogmaEffect.ProjectileFired
+                    ? PilotInventoryStore.Volume(catalog, charge.TypeId)
+                    : 0;
+            int magazineShots =
+                roundVolume > 0
+                    ? (int)
+                        Math.Floor(
+                            (catalog.RequireItem(module.Item.TypeId).Capacity ?? 0) / roundVolume + InventoryDefinitions.ResourceTolerance
+                        ) / rounds
+                    : 0;
             result.Add(
                 new(
                     new(
@@ -118,6 +129,10 @@ internal sealed partial record CapsuleerDefenseProfile
                     warhead,
                     charge is null || crystal ? 0 : checked((int)charge.Quantity / rounds)
                 )
+                {
+                    MagazineShots = magazineShots,
+                    ReloadSeconds = magazineShots > 0 ? attributes.GetValueOrDefault(DogmaAttributeId.ReloadTime) / 1000 : 0,
+                }
             );
         }
         if (DroneRules.SupportsHull(world.Ships.Find(ship)!.TypeId))

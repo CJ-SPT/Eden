@@ -36,6 +36,9 @@ public sealed record ResupplyProgress(int StationId, long BudgetCents, long Spen
 
 public sealed record RattingWeapon(CombatWeapon Weapon, int AvailableShots, MissileWarhead? Missile = null, int LoadedShots = 0)
 {
+    public int MagazineShots { get; init; }
+    public double ReloadSeconds { get; init; }
+    public double ReadySeconds { get; init; }
     public double DroneControlRange { get; init; }
     public double DroneSpeed { get; init; }
     public double DroneOrbitSpeed { get; init; }
@@ -53,7 +56,10 @@ public sealed record RattingOpponent(
     double ArmorRepairPerSecond
 );
 
-public sealed record RattingAssessment(bool Capable, double ClearSeconds, double SurvivalSeconds, string? Reason = null);
+public sealed record RattingAssessment(bool Capable, double ClearSeconds, double SurvivalSeconds, string? Reason = null)
+{
+    public bool AwaitingReload { get; init; }
+}
 
 public static class RattingRules
 {
@@ -94,7 +100,13 @@ public static class RattingRules
             || capacitor < 0
             || !double.IsFinite(supportCapacitorPerSecond)
             || supportCapacitorPerSecond < 0
-            || weapons.Any(w => w.Weapon.CycleMilliseconds <= 0)
+            || weapons.Any(w =>
+                w.Weapon.CycleMilliseconds <= 0
+                || !double.IsFinite(w.ReloadSeconds)
+                || w.ReloadSeconds < 0
+                || !double.IsFinite(w.ReadySeconds)
+                || w.ReadySeconds < 0
+            )
         )
         {
             return Reject("Unsupported combat estimate.");
@@ -151,7 +163,8 @@ public static class RattingRules
         {
             return Reject("Insufficient applied damage against the pirate group.");
         }
-        double cap = clear * supportCapacitorPerSecond;
+        double reloading = 0;
+        double cap = 0;
         foreach (var source in weapons)
         {
             double shots = Math.Ceiling(clear * 1000 / source.Weapon.CycleMilliseconds) + 1;
@@ -160,11 +173,43 @@ public static class RattingRules
                 return Reject("Insufficient ammunition for the whole group.");
             }
             cap += shots * source.Weapon.CapacitorNeed;
+            double reloads = source.MagazineShots > 0 ? Math.Ceiling(Math.Max(0, shots - source.LoadedShots) / source.MagazineShots) : 0;
+            // Weapons can reload in parallel. Budget the longest interruption to any source's firing schedule.
+            reloading = Math.Max(reloading, source.ReadySeconds + reloads * source.ReloadSeconds);
         }
-        if (cap > capacitor)
+        clear += reloading;
+        if (clear > MaximumClearSeconds)
+        {
+            return Reject("The pirate group cannot be cleared within the reload budget.");
+        }
+        if (cap + clear * supportCapacitorPerSecond > capacitor)
         {
             return Reject("Insufficient capacitor for the whole group.");
         }
+        double survival = SurvivalSeconds(pilot, opponents);
+        return new(
+            survival >= clear * SurvivalMargin,
+            clear,
+            survival,
+            survival >= clear * SurvivalMargin ? null : "Insufficient tank against the pirate group."
+        );
+    }
+
+    public static bool CanWaitForReload(
+        ShipHealth pilot,
+        IReadOnlyList<RattingOpponent> opponents,
+        double seconds,
+        double capacitor,
+        double supportCapacitorPerSecond
+    ) =>
+        seconds > 0
+        && seconds <= MaximumClearSeconds
+        && !CapsuleerDefenseRules.Retreat(pilot, true)
+        && SurvivalSeconds(pilot, opponents) >= seconds * SurvivalMargin
+        && capacitor >= seconds * supportCapacitorPerSecond;
+
+    private static double SurvivalSeconds(ShipHealth pilot, IReadOnlyList<RattingOpponent> opponents)
+    {
         DamageVector incoming = new(
             opponents.Sum(e => e.DamagePerSecond.Em),
             opponents.Sum(e => e.DamagePerSecond.Explosive),
@@ -175,18 +220,11 @@ public static class RattingRules
             hp <= 0 ? 0
             : incoming.Against(resonance) is > 0 and var dps ? hp / dps
             : double.PositiveInfinity;
-        double survival =
-            LayerTime(pilot.Remaining.Shield, pilot.Defense.ShieldResonance)
+        return LayerTime(pilot.Remaining.Shield, pilot.Defense.ShieldResonance)
             + LayerTime(pilot.Remaining.Armor, pilot.Defense.ArmorResonance)
             + LayerTime(
                 Math.Max(0, pilot.Remaining.Structure - pilot.Defense.Structure * CapsuleerDefenseRules.RetreatStructureFraction),
                 pilot.Defense.StructureResonance
             );
-        return new(
-            survival >= clear * SurvivalMargin,
-            clear,
-            survival,
-            survival >= clear * SurvivalMargin ? null : "Insufficient tank against the pirate group."
-        );
     }
 }

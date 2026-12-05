@@ -231,6 +231,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Pilot creation and offscreen admission under load](protocol/capsuleers.md#pilot-creation-and-offscreen-admission-under-load)
 - [Unvisited systems in Established Universe](protocol/capsuleers.md#unvisited-systems-in-established-universe)
 - [Bot PvP fit progression and rat damage](protocol/capsuleers.md#bot-pvp-fit-progression-and-rat-damage)
+- [Ratter reloads and hostile tackle](protocol/capsuleers.md#ratter-reloads-and-hostile-tackle)
 - [Activity-funded PvP ships](protocol/capsuleers.md#activity-funded-pvp-ships)
 - [Remote suppliers for a first fit](protocol/capsuleers.md#remote-suppliers-for-a-first-fit)
 - [Demand-driven bot work](protocol/capsuleers.md#demand-driven-bot-work)

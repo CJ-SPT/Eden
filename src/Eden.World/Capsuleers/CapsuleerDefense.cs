@@ -173,7 +173,8 @@ internal sealed partial class CapsuleerDefense(
         CapsuleerAttacker? proactive = null,
         PvpRole? pvpRole = null,
         RoamingGang? gang = null,
-        bool militiaPatrol = false
+        bool militiaPatrol = false,
+        bool pirateEngagement = false
     )
     {
         return LiveWorld.Execute(
@@ -192,7 +193,8 @@ internal sealed partial class CapsuleerDefense(
                     proactive,
                     pvpRole,
                     gang,
-                    militiaPatrol
+                    militiaPatrol,
+                    pirateEngagement
                 ),
             nameof(Advance)
         );
@@ -211,7 +213,8 @@ internal sealed partial class CapsuleerDefense(
         CapsuleerAttacker? proactive = null,
         PvpRole? pvpRole = null,
         RoamingGang? gang = null,
-        bool militiaPatrol = false
+        bool militiaPatrol = false,
+        bool pirateEngagement = false
     )
     {
         var world = LiveWorld.Find(database.Path);
@@ -268,7 +271,7 @@ internal sealed partial class CapsuleerDefense(
         var candidates =
             attackers.Length == 0 && npcAttackers.Length == 0
                 ? []
-                : DefenseCandidates(attackers, npcAttackers, pilot.PilotId, runtime, incoming);
+                : DefenseCandidates(attackers, npcAttackers, pilot.PilotId, runtime, incoming, now);
         var target = proactive ?? (candidates.Length == 0 ? null : CapsuleerDefenseRules.Select(candidates));
         if (target is null)
         {
@@ -311,6 +314,11 @@ internal sealed partial class CapsuleerDefense(
         var live = runtime?.DefenseShip(pilot.PilotId, now);
         var attributes = profile.ShipAttributes;
         bool blocked = attributes.GetValueOrDefault(DogmaAttributeId.WarpScrambleStatus) > 0;
+        var pirateEngagementTackler =
+            pirateEngagement && proactive is { Npc: true } && blocked && candidates.Length > 0
+                ? CapsuleerDefenseRules.Select(candidates.Where(attacker => !attacker.Npc && attacker.Tackling).ToArray())
+                : null;
+        target = pirateEngagementTackler ?? target;
         var currentHealth = health.Read(pilot.PilotId, now);
         bool hasDamage =
             profile.Modules.Any(module =>
@@ -364,7 +372,7 @@ internal sealed partial class CapsuleerDefense(
             || CapsuleerDefenseRules.Retreat(currentHealth, hasDamage || hasSupport)
             || !combatShip
             || exhausted;
-        if (retreat && blocked)
+        if (retreat && blocked && pirateEngagementTackler is null)
         {
             target = CapsuleerDefenseRules.Select(candidates.Where(attacker => attacker.Tackling).ToArray()) ?? target;
         }
@@ -737,7 +745,8 @@ internal sealed partial class CapsuleerDefense(
         CapsuleerAttacker[] npcAttackers,
         long pilot,
         LiveCombatRuntime? runtime,
-        IReadOnlyList<TackleEffect> incoming
+        IReadOnlyList<TackleEffect> incoming,
+        long now
     ) =>
         attackers
             .Where(attacker => runtime?.IsCapsuleerCorporationAlly(pilot, attacker.PilotId) != true)
@@ -746,7 +755,10 @@ internal sealed partial class CapsuleerDefense(
                 attacker with
                 {
                     Tackling =
-                        attacker.Tackling || incoming.Any(effect => effect.SourceShipId == attacker.ShipId && effect.Module.Strength > 0),
+                        attacker.Tackling
+                        || incoming.Any(effect =>
+                            effect.SourceShipId == attacker.ShipId && effect.Module.Strength > 0 && effect.ExpiresAt > now
+                        ),
                 }
             )
             .ToArray();

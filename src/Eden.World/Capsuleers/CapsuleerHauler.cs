@@ -489,7 +489,8 @@ internal sealed partial class CapsuleerHauler(
                     proactive: proactive,
                     pvpRole: combatRole,
                     gang: canWork && InActiveGang ? Work.Gang : null,
-                    militiaPatrol: Work.MilitiaPatrol is not null
+                    militiaPatrol: Work.MilitiaPatrol is not null,
+                    pirateEngagement: Work.MilitiaPatrol is null && Work.Ratting is { Phase: RattingPhase.Fighting, Patrol: null }
                 );
         _pilot = defended.Pilot;
         _warpBlocked = defended.WarpBlocked ?? _warpBlocked;

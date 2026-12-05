@@ -18,20 +18,23 @@ using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Fixture = Eden.Protocol.Tests.Persistence.PassiveFittingTests.Fixture;
 
 namespace Eden.Protocol.Tests.Capsuleers;
 
 public sealed class CapsuleerDefenseLifecycleTests
 {
+    private const long Enemy = 90000002;
+    private const long EnemyShip = 1000000000002;
+    private const int WarpDisruptor = 3242;
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]
     public void LockingAloneDoesNotProvokeButTackleMakesAMiningFitFightWhileTrapped(bool core, bool combatShip)
     {
-        const long enemy = 90000002;
-        const long enemyShip = 1000000000002;
-        using var f = CapsuleerDefenseModuleTests.Prepare(3242, DogmaEffect.WarpDisruptor);
+        using var f = CapsuleerDefenseModuleTests.Prepare(WarpDisruptor, DogmaEffect.WarpDisruptor);
         f.Fit((int)CombatWeaponType.CivilianGatlingRailgun);
         if (!combatShip)
         {
@@ -42,43 +45,21 @@ public sealed class CapsuleerDefenseLifecycleTests
             f.Fit(10998);
         }
         CapsuleerDefenseModuleTests.Space(f, DogmaEffect.WarpDisruptor);
-        long point;
-        using (WorldDbContext world = new(f.Db.Path))
-        using (CatalogDbContext catalog = new(f.CatalogPath))
-        {
-            world.Set<SavedPilotHostility>().ExecuteDelete();
-            world.Pilots.Find(enemy)!.SafetyLevel = ShipSafetyLevel.Disabled;
-            CapsuleerCommunityStore.GrantRequirements(world, catalog, enemy, 3242, []);
-            point = InventoryPersistence.NextId(world);
-            world.Add(
-                new OwnedItem
-                {
-                    Id = point,
-                    OwnerId = enemy,
-                    LocationId = enemyShip,
-                    TypeId = 3242,
-                    Singleton = true,
-                    Online = true,
-                    Quantity = 1,
-                    FlagId = (int)InventoryFlag.MediumSlot0,
-                }
-            );
-            world.SaveChanges();
-        }
+        long point = PreparePlayerTackle(f);
         using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
         var controller = f.Db.Services.GetRequiredService<CapsuleerDefense>();
         var pilot = f.Db.Store.FindPilot(1000001)!;
         NavigationState navigation = new();
         var locks = f.Db.Services.GetRequiredService<IPilotTargetLocks>();
-        locks.Add(enemyShip, f.ShipId);
-        locks.Add(f.ShipId, enemyShip);
-        CapsuleerDefenseState previous = new() { ShipId = f.ShipId, Locks = [new(enemyShip, f.Clock.Now)] };
+        locks.Add(EnemyShip, f.ShipId);
+        locks.Add(f.ShipId, EnemyShip);
+        CapsuleerDefenseState previous = new() { ShipId = f.ShipId, Locks = [new(EnemyShip, f.Clock.Now)] };
         Assert.Null(controller.Advance(pilot, navigation, previous, f.Clock.Now, 0, []).State);
-        Assert.True(locks.Contains(enemyShip, f.ShipId));
-        Assert.False(locks.Contains(f.ShipId, enemyShip));
+        Assert.True(locks.Contains(EnemyShip, f.ShipId));
+        Assert.False(locks.Contains(f.ShipId, EnemyShip));
         var tackle = f.Db.Services.GetRequiredService<IPilotTackle>();
         tackle.Activate(
-            enemy,
+            Enemy,
             point,
             DogmaEffect.WarpDisruptor,
             new(f.ShipId, TackleTargetKind.Ship),
@@ -95,7 +76,7 @@ public sealed class CapsuleerDefenseLifecycleTests
         }
         f.Clock.Seconds += 30;
         tackle.Activate(
-            enemy,
+            Enemy,
             point,
             DogmaEffect.WarpDisruptor,
             new(f.ShipId, TackleTargetKind.Ship),
@@ -104,10 +85,128 @@ public sealed class CapsuleerDefenseLifecycleTests
         );
         var defense = controller.Advance(scan.Pilot, navigation, scan.State, f.Clock.Now, 30, []);
         Assert.Contains(defense.State!.Cycles, cycle => cycle.Effect == DogmaEffect.LaserFired);
-        tackle.Stop(enemy, enemyShip, point);
+        tackle.Stop(Enemy, EnemyShip, point);
         var free = controller.Advance(defense.Pilot, navigation, defense.State, f.Clock.Now, 30, []);
         Assert.True(free.Escape);
         Assert.DoesNotContain(free.State!.Cycles, cycle => cycle.Effect == DogmaEffect.LaserFired);
+    }
+
+    [Fact]
+    public void RatterSwitchesToActivePlayerTackleAndResumesThePirateTargetWhenFreed()
+    {
+        using var f = CapsuleerDefenseModuleTests.Prepare(WarpDisruptor, DogmaEffect.WarpDisruptor);
+        long turret = f.Fit((int)CombatWeaponType.CivilianGatlingRailgun);
+        CapsuleerDefenseModuleTests.Space(f, DogmaEffect.WarpDisruptor);
+        long point = PreparePlayerTackle(f);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        var controller = f.Db.Services.GetRequiredService<CapsuleerDefense>();
+        var pilot = f.Db.Store.FindPilot(1000001)!;
+        NavigationState navigation = new();
+        var locks = f.Db.Services.GetRequiredService<IPilotTargetLocks>();
+        var tackle = f.Db.Services.GetRequiredService<IPilotTackle>();
+        locks.Add(EnemyShip, f.ShipId);
+        long pirateId = NpcEncounterDefinitions.FirstNpcId;
+        CapsuleerAttacker pirate = new(
+            0,
+            pirateId,
+            30380,
+            pilot.Position! + new SpacePosition(750, 0, 0),
+            SpacePosition.Zero,
+            20,
+            40,
+            0,
+            false,
+            true
+        );
+
+        var ratting = controller.Advance(pilot, navigation, null, f.Clock.Now, 0, [], proactive: pirate, pirateEngagement: true);
+        Assert.False(ratting.NewThreat);
+        Assert.Equal(pirateId, ratting.State!.TargetId);
+        tackle.Activate(
+            Enemy,
+            point,
+            DogmaEffect.WarpDisruptor,
+            new(f.ShipId, TackleTargetKind.Ship),
+            new HashSet<long> { f.ShipId },
+            f.Clock.Now
+        );
+        var interrupted = controller.Advance(
+            ratting.Pilot,
+            navigation,
+            ratting.State,
+            f.Clock.Now,
+            0,
+            [],
+            proactive: pirate,
+            pirateEngagement: true
+        );
+        Assert.True(interrupted.NewThreat);
+        Assert.True(interrupted.WarpBlocked);
+        Assert.False(interrupted.Escape);
+        Assert.Equal(EnemyShip, interrupted.State!.TargetId);
+
+        f.Clock.Seconds += 30;
+        tackle.Activate(
+            Enemy,
+            point,
+            DogmaEffect.WarpDisruptor,
+            new(f.ShipId, TackleTargetKind.Ship),
+            new HashSet<long> { f.ShipId },
+            f.Clock.Now
+        );
+        var defense = controller.Advance(
+            interrupted.Pilot,
+            navigation,
+            interrupted.State,
+            f.Clock.Now,
+            30,
+            [],
+            proactive: pirate,
+            pirateEngagement: true
+        );
+        Assert.Contains(
+            defense.State!.Cycles,
+            cycle => cycle.ModuleId == turret && cycle.TargetId == EnemyShip && cycle.Effect == DogmaEffect.LaserFired
+        );
+
+        tackle.Stop(Enemy, EnemyShip, point);
+        var resumed = controller.Advance(
+            defense.Pilot,
+            navigation,
+            defense.State,
+            f.Clock.Now,
+            30,
+            [],
+            proactive: pirate,
+            pirateEngagement: true
+        );
+        Assert.False(resumed.WarpBlocked);
+        Assert.Equal(pirateId, resumed.State!.TargetId);
+    }
+
+    private static long PreparePlayerTackle(Fixture f)
+    {
+        using WorldDbContext world = new(f.Db.Path);
+        using CatalogDbContext catalog = new(f.CatalogPath);
+        world.Set<SavedPilotHostility>().ExecuteDelete();
+        world.Pilots.Find(Enemy)!.SafetyLevel = ShipSafetyLevel.Disabled;
+        CapsuleerCommunityStore.GrantRequirements(world, catalog, Enemy, WarpDisruptor, []);
+        long point = InventoryPersistence.NextId(world);
+        world.Add(
+            new OwnedItem
+            {
+                Id = point,
+                OwnerId = Enemy,
+                LocationId = EnemyShip,
+                TypeId = WarpDisruptor,
+                Singleton = true,
+                Online = true,
+                Quantity = 1,
+                FlagId = (int)InventoryFlag.MediumSlot0,
+            }
+        );
+        world.SaveChanges();
+        return point;
     }
 
     [Fact]

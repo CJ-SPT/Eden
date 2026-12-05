@@ -572,6 +572,51 @@ Not performed; agent client testing is disabled.
 With active bot slots available, select a character after updating and restarting the server, then refresh **Population**
 to check **Prepared systems** as the worker runs.
 
+## Ratter reloads and hostile tackle
+
+The encounter estimate includes turret magazine capacity and reload time. If a projectile or hybrid gun runs
+out during an accepted pirate fight, the bot can hold the target long enough for the normal ammunition owner to
+reload from compatible cargo. Current tank, capacitor and sortie time bound that wait. The ammunition owner
+charges the owned stack and retains its exact module cooldown across checkpoint reopen.
+
+A bot fighting pirates gives a visible hostile pilot priority while that ship has active tackle and the bot
+cannot warp. A target lock alone leaves the pirate as its focus. The defense controller still verifies hostile
+contacts and uses the ordinary lock, module cycle, and combat legality checks. When the tackle ends, the ratter
+can resume its pirate target at the next decision if the encounter still meets its survival rules.
+
+EVE.js 261130.2 tracks module reload deadlines in `server/src/services/dogma/dogmaService.js` and applies tackle
+through `server/src/space/modules/hostileModuleRuntime.js`. The tactics here use Eden's resident combat state and
+build 3662168 catalog definitions. [EVE University weapons](https://wiki.eveuniversity.org/Weapons) ·
+[EVE University tackling](https://wiki.eveuniversity.org/Tackling)
+
+### Automated validation
+
+The exact `ScheduledRatterReloadsOwnedCargoAndResumesFireAfterCheckpoint` and
+`ReloadTimeCountsAgainstEncounterSurvivalAndSupportCapacitor` filters passed both cases in 9.89 seconds.
+The resident replay consumed the last loaded round, moved the owned reserve into the gun, and reopened with
+the original 10-second cooldown. The next round was paid only after that deadline. The tackle replay preserved
+the pirate target on a neutral lock, fired on the player during active warp disruption, and resumed the pirate
+target once released. It and three existing tackle cases passed in 12.05 seconds in isolation.
+
+The final solution build took 16.22 seconds with zero warnings or errors. The affected filter passed all
+100 cases in 113.36 seconds, including the final reload and tackle regressions.
+
+```text
+FullyQualifiedName~.Capsuleers.RattingRulesTests.|FullyQualifiedName~.Capsuleers.PilotSpaceActivitiesTests.
+|FullyQualifiedName~.Capsuleers.CapsuleerDefenseLifecycleTests.|FullyQualifiedName~.Capsuleers.CapsuleerDefenseModuleTests.
+|FullyQualifiedName~.Capsuleers.RegionalConflictWorldTests.
+```
+
+Both Python policy suites passed 18 cases. Changed-file style, CSharpier, diff and Markdown anchor checks passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Bot PvP fit progression and rat damage
 
 With activity-funded PvP enabled, eligible bots save the exact hull, fitting slots and magazines from a supported

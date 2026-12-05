@@ -1,3 +1,4 @@
+using Eden.Data.World.Inventory;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Docking;
@@ -8,10 +9,13 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Loot;
 using Eden.Infrastructure.Registration;
+using Eden.World.Ammunition;
 using Eden.World.Catalog;
 using Eden.World.Fittings;
+using Eden.World.Inventory;
 using Eden.World.Runtime;
 using Eden.World.Runtime.Combat;
+using Eden.World.Skills;
 using Eden.World.Storage;
 
 namespace Eden.World.Capsuleers;
@@ -116,7 +120,13 @@ internal sealed class CapsuleerRatting(
     private static bool WithinSite(StaticSpaceObject site, SpacePosition position) =>
         site.Id >= CombatAnomalyRules.FirstSiteId || site.Position.DistanceTo(position) <= NpcEncounterDefinitions.ChaseLeash;
 
-    internal RattingAssessment Assess(DockedPilot pilot, NpcContact[] contacts, long now)
+    internal RattingAssessment Assess(
+        DockedPilot pilot,
+        NpcContact[] contacts,
+        long now,
+        CapsuleerDefenseState? defenseState = null,
+        long remainingTicks = long.MaxValue
+    )
     {
         var profile = defense.Profile(pilot.PilotId);
         var runtime = LiveCombatRuntime.Find(database.Path);
@@ -131,6 +141,21 @@ internal sealed class CapsuleerRatting(
             {
                 if (ship.Turrets.TryGetValue(source.Weapon.ItemId, out var turret))
                 {
+                    int loaded = turret.Quantity / Math.Max(1, turret.Definition.Rounds);
+                    double ready = 0;
+                    if (source.MagazineShots > 0 && turret.ReadyAt > now && defenseState is not null)
+                    {
+                        var bank = ship.Banks.Values.FirstOrDefault(members => members.Contains(source.Weapon.ItemId));
+                        bool reloading = defenseState.Cycles.Any(cycle =>
+                            cycle.Effect == DogmaEffect.Online
+                            && !cycle.Unavailable
+                            && (cycle.ModuleId == source.Weapon.ItemId || bank?.Contains(cycle.ModuleId) == true)
+                        );
+                        if (reloading)
+                        {
+                            ready = (turret.ReadyAt - now) / (double)TimeSpan.TicksPerSecond;
+                        }
+                    }
                     return source with
                     {
                         Weapon = turret.Definition.Weapon,
@@ -140,10 +165,11 @@ internal sealed class CapsuleerRatting(
                                     source.AvailableShots,
                                     turret.Definition.Energy || !turret.Definition.AmmoFed
                                         ? int.MaxValue
-                                        : source.AvailableShots
-                                            - Math.Max(0, source.LoadedShots - turret.Quantity / Math.Max(1, turret.Definition.Rounds))
+                                        : source.AvailableShots - Math.Max(0, source.LoadedShots - loaded)
                                 )
                                 : 0,
+                        LoadedShots = loaded,
+                        ReadySeconds = ready,
                     };
                 }
                 return source;
@@ -265,8 +291,33 @@ internal sealed class CapsuleerRatting(
         capacitor = Math.Max(0, capacitor - ship.CapacitorCapacity * CapsuleerDefenseRules.OffensiveCapacitorReserve);
         ShipHealth health = new(ship.ShipId, ship.Health.Defense, ship.Health.At(now));
         var opponents = enemies.ToArray();
+
+        var result = CachedAssessment(pilot.PilotId, health, capacitor, weapons, opponents, support);
+        if (!result.Capable && defenseState?.ShipId == ship.ShipId)
+        {
+            double reload = PendingReload(pilot, profile, ship, defenseState, now);
+            if (
+                reload <= remainingTicks / (double)TimeSpan.TicksPerSecond
+                && RattingRules.CanWaitForReload(health, opponents, reload, capacitor, support)
+            )
+            {
+                return result with { AwaitingReload = true, Reason = "Waiting for owned ammunition to reload." };
+            }
+        }
+        return result;
+    }
+
+    private RattingAssessment CachedAssessment(
+        long pilot,
+        ShipHealth health,
+        double capacitor,
+        RattingWeapon[] weapons,
+        RattingOpponent[] opponents,
+        double support
+    )
+    {
         if (
-            _assessments.TryGetValue(pilot.PilotId, out var cached)
+            _assessments.TryGetValue(pilot, out var cached)
             && cached.Health == health
             && cached.Capacitor == capacitor
             && cached.SupportCapacitor == support
@@ -282,7 +333,7 @@ internal sealed class CapsuleerRatting(
             var live = LiveWorld.Find(database.Path);
             var cold = _assessments
                 .Where(p =>
-                    p.Key != pilot.PilotId
+                    p.Key != pilot
                     && (live is null || live.KnownShipSystem(p.Value.Health.ShipId) is not int system || !live.IsDetailedSystem(system))
                 )
                 .Select(p => p.Key)
@@ -293,7 +344,99 @@ internal sealed class CapsuleerRatting(
                 _assessments.Remove(cold[0]);
             }
         }
-        _assessments[pilot.PilotId] = new(health, capacitor, weapons, opponents, support, result);
+        _assessments[pilot] = new(health, capacitor, weapons, opponents, support, result);
         return result;
+    }
+
+    private double PendingReload(
+        DockedPilot pilot,
+        CapsuleerDefenseProfile profile,
+        LiveCombatShip ship,
+        CapsuleerDefenseState defenseState,
+        long now
+    )
+    {
+        // An empty magazine can disappear from the fit. The last paid cycle identifies the source that ran dry.
+        var empty = defenseState
+            .Cycles.Where(cycle =>
+                cycle.Effect == DogmaEffect.ProjectileFired
+                && cycle.ChargeTypeId > 0
+                && !cycle.Unavailable
+                && ship.Turrets.GetValueOrDefault(cycle.ModuleId) is { Definition: { Error: null, AmmoFed: true, Energy: false } } turret
+                && turret.Quantity < turret.Definition.Rounds
+            )
+            .ToArray();
+        if (empty.Length == 0 || LiveWorld.Find(database.Path) is not { } live)
+        {
+            return double.PositiveInfinity;
+        }
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return live.Economy.Read(
+            world =>
+            {
+                var cargo = world
+                    .Filter<OwnedItem>(item => item.LocationId == pilot.ShipId)
+                    .Where(item => item.OwnerId == pilot.PilotId && item.FlagId == (int)InventoryFlag.Cargo)
+                    .ToArray();
+                double earliest = double.PositiveInfinity;
+                foreach (var cycle in empty)
+                {
+                    var members = ship.Banks.Values.FirstOrDefault(bank => bank.Contains(cycle.ModuleId)) ?? [cycle.ModuleId];
+                    var turrets = members.Select(id => ship.Turrets.GetValueOrDefault(id)).OfType<LiveTurret>().ToArray();
+                    if (turrets.Length != members.Count)
+                    {
+                        continue;
+                    }
+                    double reload = profile
+                        .Modules.Where(module => members.Contains(module.Item.Id))
+                        .Select(module => module.Attributes.GetValueOrDefault(DogmaAttributeId.ReloadTime) / 1000)
+                        .DefaultIfEmpty(double.PositiveInfinity)
+                        .Max();
+                    if (!double.IsFinite(reload) || reload < 0)
+                    {
+                        continue;
+                    }
+                    foreach (var stack in cargo)
+                    {
+                        int type = stack.TypeId;
+                        if (stack.Singleton || catalog.FittingType(type)?.CategoryId != (int)InventoryCategory.Charge)
+                        {
+                            continue;
+                        }
+                        double volume = PilotInventoryStore.Volume(catalog, type);
+                        int needed = turrets.Sum(turret =>
+                            Math.Max(0, turret.Definition.Rounds - (turret.Definition.Weapon.ChargeTypeId == type ? turret.Quantity : 0))
+                        );
+                        if (
+                            stack.Quantity < needed
+                            || volume <= 0
+                            || !turrets.All(turret =>
+                                PilotAmmunitionStore.CompatibleCharge(catalog, turret.Definition.Weapon.TypeId, type)
+                                && turret.Definition.Rounds * volume
+                                    <= (catalog.RequireItem(turret.Definition.Weapon.TypeId).Capacity ?? 0)
+                                        + InventoryDefinitions.ResourceTolerance
+                            )
+                        )
+                        {
+                            continue;
+                        }
+                        try
+                        {
+                            PilotSkillReader.CheckRequirements(world, catalog, pilot.PilotId, type);
+                        }
+                        catch (InvalidDataException)
+                        {
+                            continue;
+                        }
+                        long ready = Math.Max(cycle.ReadyAt, turrets.Max(turret => turret.ReadyAt));
+                        double delay = Math.Max(0, (ready - now) / (double)TimeSpan.TicksPerSecond) + reload;
+                        earliest = Math.Min(earliest, Math.Max(1, delay));
+                        break;
+                    }
+                }
+                return earliest;
+            },
+            new(pilots: [pilot.PilotId])
+        );
     }
 }

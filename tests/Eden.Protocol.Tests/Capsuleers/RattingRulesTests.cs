@@ -52,6 +52,21 @@ public sealed class RattingRulesTests
     }
 
     [Fact]
+    public void ReloadTimeCountsAgainstEncounterSurvivalAndSupportCapacitor()
+    {
+        var enemy = Enemy with { DamagePerSecond = new(125, 0, 0, 0) };
+        var reloading = Weapon with { LoadedShots = 1, MagazineShots = 100, ReloadSeconds = 10, ReadySeconds = 3 };
+        var direct = RattingRules.Assess(Pilot, 1000, [Weapon], [enemy]);
+        var withReload = RattingRules.Assess(Pilot, 1000, [reloading], [enemy]);
+        Assert.True(direct.Capable);
+        Assert.False(withReload.Capable);
+        Assert.Equal(direct.ClearSeconds + 13, withReload.ClearSeconds, precision: 6);
+        Assert.False(RattingRules.CanWaitForReload(Pilot, [enemy], 10, 1000, supportCapacitorPerSecond: 0));
+        Assert.True(RattingRules.CanWaitForReload(Pilot, [Enemy], 10, 10, supportCapacitorPerSecond: 1));
+        Assert.False(RattingRules.CanWaitForReload(Pilot, [Enemy], 10, 9, supportCapacitorPerSecond: 1));
+    }
+
+    [Fact]
     public void ChoiceAndOptionalProgressSurviveSerializationWithoutRerolling()
     {
         var choices = Enumerable.Range(1, 300).Select(i => RattingRules.Choose(123, i)).ToArray();

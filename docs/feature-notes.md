@@ -41,11 +41,13 @@
   frontier crews near each other. Lowsec and nullsec gangs can cross a regional border to raid or defend. Pilots from
   highsec can buy a combat fit and fly to lowsec when a nullsec hunt is out of reach. Hunters
   use regional reports and directional scanning. Loaded freight can turn back after a fresh warning about the next gate.
+  Ratters can reload from cargo during a fight and respond to hostile pilots who prevent them from warping.
   [Trade hub refits](protocol/capsuleers.md#trade-hub-replacement-trips) ·
   [Replacement after pod loss](protocol/capsuleers.md#replacement-after-pod-loss-and-market-affordability) ·
   [Earned replacements on the Standard market](protocol/capsuleers.md#earned-replacements-on-the-standard-market) ·
   [Replacement quotes and paid PvP pacing](protocol/capsuleers.md#replacement-supplier-quotes-and-paid-pvp-pacing) ·
   [Bot work selection and purchase costs](protocol/capsuleers.md#bot-work-selection-and-purchase-costs) ·
+  [Ratter reloads and hostile tackle](protocol/capsuleers.md#ratter-reloads-and-hostile-tackle) ·
   [Nullsec scouting](protocol/capsuleers.md#nullsec-scouting-and-freight-warnings) · [Activity-funded PvP](protocol/capsuleers.md#activity-funded-pvp-ships) ·
   [Border patrols and regional combat](protocol/capsuleers.md#lowsec-and-nullsec-border-patrols) ·
   [Independent expeditions](capsuleer-population.md#independent-lowsec-and-nullsec-expeditions) ·
