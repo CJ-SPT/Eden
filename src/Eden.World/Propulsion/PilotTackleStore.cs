@@ -12,6 +12,7 @@ using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Thermal;
 using Eden.Infrastructure.Registration;
+using Eden.World.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Combat;
 using Eden.World.Combat.Npcs;
@@ -214,6 +215,14 @@ internal sealed partial class PilotTackleStore(WorldDatabase database, TimeProvi
                     now,
                     isPvp: true
                 );
+                if (
+                    pilot.AccountId == CapsuleerCommunityStore.MinerAccountId
+                    && victim.AccountId == CapsuleerCommunityStore.MinerAccountId
+                    && world is EconomyTransaction { BotReplayOwner: { } replay }
+                )
+                {
+                    world.AfterCommit(replay.CountCapsuleerRivalTackle);
+                }
             }
             row.PilotId = pilotId;
             row.SourceShipId = pilot.ActiveShipId;

@@ -1,3 +1,4 @@
+using Eden.Data.World.Capsuleers;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Flight;
 
@@ -146,7 +147,7 @@ internal sealed partial class CapsuleerHauler
                 ? RegionalConflictStore.GroupForPilot(live, database.Catalog, pilotId)
                 : null;
         bool Member(long other) => gang?.Members.Any(member => member.PilotId == other) == true;
-        var candidates = PatrolRules
+        var visibleRivals = PatrolRules
             .Candidates(Pilot, _target.Position, seen)
             .Where(contact =>
                 !Member(contact.PilotId)
@@ -156,9 +157,19 @@ internal sealed partial class CapsuleerHauler
                     || screenOpponents.Contains(contact.ShipId)
                     || RegionalConflictStore.CanTarget(database, order, contact, Work.ActiveTicks)
                 )
-            )
+            );
+        var replay = Live is { MeasureBotReplay: true } measured ? measured : null;
+        if (replay is not null && visibleRivals.Any(contact => replay.Economy.Peek<SavedCapsuleerAgent>(contact.PilotId) is not null))
+        {
+            replay.CountCapsuleerRivalScan();
+        }
+        var candidates = visibleRivals
             .Where(contact => defense.PatrolTarget(Pilot, contact.ShipId, _target.Position, Now) is not null)
             .ToArray();
+        if (replay is not null && candidates.Any(contact => replay.Economy.Peek<SavedCapsuleerAgent>(contact.PilotId) is not null))
+        {
+            replay.CountCapsuleerLegalRivalScan();
+        }
         var profile = defense.Profile(pilotId);
         double friendly =
             PvpTactics.Threat((Eden.Gameplay.Ships.HullClass)Pilot.ShipGroupId)
@@ -242,6 +253,15 @@ internal sealed partial class CapsuleerHauler
             {
                 target = null;
             }
+        }
+        if (
+            replay is not null
+            && target is not null
+            && target.ShipId != activity.TargetId
+            && replay.Economy.Peek<SavedCapsuleerAgent>(target.PilotId) is not null
+        )
+        {
+            replay.CountCapsuleerRivalSelection();
         }
         double gangStrength =
             gang?.Members.Where(member => member.Status == RoamingGangMemberStatus.Active).Sum(member => PvpTactics.Threat(member.Hull))

@@ -369,6 +369,49 @@ Not performed; agent client testing is disabled.
 
 Compare unattended sightings, escapes, and engagement locations across two HostCram checkpoints after deployment.
 
+## Independent nullsec encounters and late scouting reports
+
+A solo roam rechecks its own group's fresh scouting reports when it chooses its next grid. A contact found by the
+current directional scan comes first. Without a scan lead, a report can redirect the next leg to an unvisited public
+gate or belt in the current system. Reports for an invalid or previously searched grid cannot hide an eligible lead.
+The bounded sortie route and on-grid visibility, affiliation and Crimewatch checks still govern engagements.
+
+The opt-in throughput replay records separate counts for patrol scans with rival bots, scans with legally targetable
+rivals, newly selected rival targets, committed bot tackle activations and committed bot-on-bot hull kills. Scan counts
+include repeated looks. Target selections exclude scouts that only report a contact. Tackle counts a new paid warp disruption
+or scramble interval and can include multiple modules against the same ship. Warp counts record departure after a recent bot
+attack when the defending miner or retreating hauler starts warp. Losing sight of a contact does not count as a departure.
+
+An independent unattended replay starts two docked rival groups before the scheduler runs. Each fleet forms, launches a
+reciprocal raid through the real gates, observes the other fleet and damages it while consuming its own ammunition.
+The scenario supplies neither a target position nor a contact report.
+In a separate replay, a hunter and a loaded freighter start docked at different NPC stations. The freighter uses its
+scheduled route through the receiving gate, and the hunter publishes a freight sighting from that grid.
+
+The EVE.js 261130.2 reference `server/src/space/npc/npcBehaviorLoop.js` checks local interaction scope during acquisition.
+Eden's raid selection uses resident observations and the pinned build 3662168 map geometry.
+[EVE University directional scanning](https://wiki.eveuniversity.org/Directional_scanning)
+
+### Automated validation
+
+The exact `IndependentlyLaunchedNullsecRaidsDiscoverAndDamageEachOtherOffscreen` and
+`UnattendedPatrolDestroysRivalAndPersistsKillboardAndMapActivity` filters passed two cases in 15.44 seconds after a
+12.51-second build. The cases count real on-grid rival scans, legal targets and a committed kill. The kill case still
+uses a controlled damaged target to verify persistence. The last exact patrol run passed three cases in 14.30 seconds.
+It covered a direct scan competing with a report, a late lead selected when fresher reports were unusable, and
+`IndependentlyDockedFreightCrossesTheGateAndIsSightedByAnUnattendedHunter` with a fixed five-second freight departure delay.
+The affected `RoamingGangTests`, `PatrolHullTests`, `RegionalConflictWorldTests` and `CapsuleerDefenseModuleTests`
+selection passed 158 cases in 3 minutes 55 seconds. The Release build passed in 15.65 seconds with zero warnings or errors.
+Changed-file CSharpier, .NET style and diff checks passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Compare rival scans, tackle activations and kills in a longer unattended replay to estimate encounter frequency.
+
 ## Unattended nullsec PvP and map population — November 23, 2026
 
 A read-only HostCram checkpoint capture at 11:23 p.m. Eastern on `8c8dd74a` found 5,749 scheduled bots. Over the

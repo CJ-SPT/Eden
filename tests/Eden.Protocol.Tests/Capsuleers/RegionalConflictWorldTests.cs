@@ -1237,7 +1237,13 @@ public sealed class RegionalConflictWorldTests
         bool reportedIncursion,
         bool snapshotEnabled,
         bool lowsecBorder = false
-    )
+    ) => ReplayRivalRaids(reportedIncursion, snapshotEnabled, lowsecBorder, independentLaunch: false);
+
+    [Fact]
+    public void IndependentlyLaunchedNullsecRaidsDiscoverAndDamageEachOtherOffscreen() =>
+        ReplayRivalRaids(reportedIncursion: false, snapshotEnabled: true, lowsecBorder: false, independentLaunch: true);
+
+    private static void ReplayRivalRaids(bool reportedIncursion, bool snapshotEnabled, bool lowsecBorder, bool independentLaunch)
     {
         var snapshot = Enumerable
             .Range(0, 32)
@@ -1261,15 +1267,22 @@ public sealed class RegionalConflictWorldTests
             snapshot: snapshotEnabled ? snapshot : null,
             lowsecHome: lowsecBorder,
             splitRegions: lowsecBorder,
-            unattended: lowsecBorder
+            unattended: lowsecBorder || independentLaunch
         );
-        var raid = fixture.Form();
-        Assert.Equal(new[] { Home, Away }, raid.Regional!.Systems);
+        var raid = independentLaunch ? null : fixture.Form();
         int defenderGroup = fixture.Database.Catalog.Systems[Away].ConstellationId;
+        long[] raiders;
         long[] defenders;
         using (var catalog = new CatalogDbContext(fixture.Database.CatalogPath))
         using (var action = fixture.Live.Economy.Begin())
         {
+            raiders = action
+                .Set<SavedCapsuleerAgent>()
+                .Where(agent => agent.CommunitySystemId == Home)
+                .OrderBy(agent => agent.PilotId)
+                .Take(4)
+                .Select(agent => agent.PilotId)
+                .ToArray();
             defenders = action
                 .Set<SavedCapsuleerAgent>()
                 .Where(agent => agent.CommunitySystemId == Away)
@@ -1299,6 +1312,7 @@ public sealed class RegionalConflictWorldTests
             // Only the defensive sortie starts with a report. Both fleets acquire targets from real contacts.
             if (reportedIncursion)
             {
+                Assert.NotNull(raid);
                 RegionalConflictStore.Report(
                     action,
                     catalog,
@@ -1316,25 +1330,44 @@ public sealed class RegionalConflictWorldTests
                     )
                 );
             }
+            if (independentLaunch)
+            {
+                Assert.Equal(4, raiders.Length);
+                Assert.All(raiders, pilotId => Assert.Equal(HomeStation, action.Pilots.Find(pilotId)!.ActiveShip.StationId));
+            }
             action.Commit();
         }
         var presence = fixture.Host.GetRequiredService<IHumanPresence>();
-        using var defenderObserver = lowsecBorder ? null : presence.Select(Human + 1, Away);
-        if (lowsecBorder)
+        using var defenderObserver = lowsecBorder || independentLaunch ? null : presence.Select(Human + 1, Away);
+        if (lowsecBorder || independentLaunch)
         {
             Assert.Empty(presence.Read().ActiveSystems);
         }
+        if (independentLaunch)
+        {
+            Assert.True(presence.Read().Active);
+            Assert.Empty(fixture.Host.GetRequiredService<IRegionalConflictDiagnostics>().ReadConflicts());
+            fixture.Live.MeasureBotReplay = true;
+        }
         fixture.Scheduler.PopulationPrepared(Away);
         RoamingGang? response = null;
-        for (int turn = 0; turn < 120 && response is null; turn++)
+        for (int turn = 0; turn < 120 && (raid is null || response is null); turn++)
         {
             fixture.Tick();
-            response = defenders
-                .Select(pilot => fixture.Live.HaulerCheckpoints.GetValueOrDefault(pilot)?.Work.Gang)
-                .FirstOrDefault(gang => gang is not null);
+            raid ??= FormedGang(raiders);
+            response ??= FormedGang(defenders);
         }
+        Assert.NotNull(raid);
+        Assert.Equal(new[] { Home, Away }, raid.Regional!.Systems);
         Assert.NotNull(response);
         Assert.Equal(reportedIncursion ? RegionalObjective.Defend : RegionalObjective.Raid, response.Regional!.Objective);
+        if (independentLaunch)
+        {
+            Assert.Equal(RegionalObjective.Raid, raid.Regional.Objective);
+            Assert.Equal(new[] { Away, Home }, response.Regional.Systems);
+            Assert.All(raid.Members, member => Assert.Contains(member.PilotId, raiders));
+            Assert.All(response.Members, member => Assert.Contains(member.PilotId, defenders));
+        }
         if (snapshotEnabled)
         {
             var identities = fixture.Live.Economy.Read(world =>
@@ -1365,6 +1398,13 @@ public sealed class RegionalConflictWorldTests
         }
         Assert.True(raidHit, "The raiders did not deal paid weapon damage to the other gang.");
         Assert.True(responseHit, "The other gang did not deal paid weapon damage to the raiders.");
+        if (independentLaunch)
+        {
+            var encounters = fixture.Live.CapsuleerReplayEncounters;
+            Assert.True(encounters.GridScansWithRivals >= encounters.GridScansWithLegalRivals);
+            Assert.True(encounters.GridScansWithLegalRivals > 0);
+            Assert.True(encounters.RivalSelections > 0);
+        }
         Assert.Contains(
             fixture
                 .Host.GetRequiredService<IRegionalConflictDiagnostics>()
@@ -1378,6 +1418,11 @@ public sealed class RegionalConflictWorldTests
         );
         Assert.DoesNotContain(Away, fixture.Host.GetRequiredService<IHumanPresence>().Read().ActiveSystems);
         Assert.Equal(0, fixture.Scheduler.Read().Failures);
+
+        RoamingGang? FormedGang(long[] pilots) =>
+            pilots
+                .Select(pilot => fixture.Live.HaulerCheckpoints.GetValueOrDefault(pilot)?.Work.Gang)
+                .FirstOrDefault(gang => gang is not null);
     }
 
     [Fact]

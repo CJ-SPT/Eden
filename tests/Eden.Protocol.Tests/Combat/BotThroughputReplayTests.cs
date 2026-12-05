@@ -428,6 +428,7 @@ public sealed partial class ServerPerformanceReplayTests
             long completedAtStart = diagnostics.Read().CompletedActions;
             long paidAtStart = scheduler.PaidCollections;
             var workAtStart = live.CapsuleerReplayWork;
+            var encountersAtStart = live.CapsuleerReplayEncounters;
             long parallelBatchesAtStart = scheduler.ParallelSubwarpBatches;
             long parallelSamplesAtStart = scheduler.ParallelSubwarpSamples;
             int generation2AtStart = GC.CollectionCount(2);
@@ -579,6 +580,7 @@ public sealed partial class ServerPerformanceReplayTests
             long completedDuringReplay = previousCompleted - completedAtStart;
             long paidDuringReplay = scheduler.PaidCollections - paidAtStart;
             var workAtEnd = live.CapsuleerReplayWork;
+            var encountersAtEnd = live.CapsuleerReplayEncounters;
             await arrivals;
             foreach (var session in sessions)
             {
@@ -624,6 +626,16 @@ public sealed partial class ServerPerformanceReplayTests
                             Deliveries = workAtEnd.Deliveries - workAtStart.Deliveries,
                             ReturnedSorties = workAtEnd.ReturnedSorties - workAtStart.ReturnedSorties,
                             BotHullLosses = workAtEnd.BotHullLosses - workAtStart.BotHullLosses,
+                        },
+                        BotEncounters = new
+                        {
+                            GridScansWithRivals = encountersAtEnd.GridScansWithRivals - encountersAtStart.GridScansWithRivals,
+                            GridScansWithLegalRivals = encountersAtEnd.GridScansWithLegalRivals
+                                - encountersAtStart.GridScansWithLegalRivals,
+                            RivalSelections = encountersAtEnd.RivalSelections - encountersAtStart.RivalSelections,
+                            RivalTackleActivations = encountersAtEnd.RivalTackleActivations - encountersAtStart.RivalTackleActivations,
+                            WarpsUnderBotAttack = encountersAtEnd.WarpsUnderBotAttack - encountersAtStart.WarpsUnderBotAttack,
+                            BotHullKills = encountersAtEnd.BotHullKills - encountersAtStart.BotHullKills,
                         },
                         WarmOperations = SummarizeThroughputRequests(requests),
                         ExplorationMilliseconds = exploration.Elapsed.TotalMilliseconds,

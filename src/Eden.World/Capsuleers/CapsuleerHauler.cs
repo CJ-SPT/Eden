@@ -1436,6 +1436,10 @@ internal sealed partial class CapsuleerHauler(
         }
         if (!_background && !wasWarping && _navigation.Warp is not null)
         {
+            if (Work.Retreating && Work.Defense is not null && Live is { MeasureBotReplay: true } replay)
+            {
+                replay.ObserveCapsuleerWarpUnderAttack(_operation.World, Pilot.ShipId, Now);
+            }
             Eden.World.Combat.Npcs.NpcCombatStore.Disengage(_operation.World, _operation.Catalog, Pilot.ShipId);
         }
         if (

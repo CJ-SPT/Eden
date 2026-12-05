@@ -240,6 +240,10 @@ internal static partial class ShipLossPersistence
         )
         {
             world.AfterCommit(replay.CountCapsuleerHullLoss);
+            if (playerAttacker?.CharacterId is long killer && world.Set<SavedCapsuleerAgent>().Find(killer) is not null)
+            {
+                world.AfterCommit(replay.CountCapsuleerBotHullKill);
+            }
         }
         return insurance;
     }

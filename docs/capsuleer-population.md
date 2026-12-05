@@ -340,6 +340,9 @@ travel after restart. Population shows regional groups, pressure and operation o
 World Configuration exposes situational awareness, belt ratting and combat anomaly ratting independently. All three default
 on. Cautious miners can leave a threatened belt in dangerous space. Bolder miners finish their paid cycle. Loaded haulers
 remember danger and may turn back. Ratters with usable weapons select from suitable belts and ordinary public combat anomalies.
+Roaming hunters recheck fresh reports from their own group between grids. A report can point them to an unvisited belt or gate
+when their current directional scan has no better lead.
+[Scouting and encounter replay](protocol/capsuleers.md#independent-nullsec-encounters-and-late-scouting-reports)
 
 ## Hauler freight
 

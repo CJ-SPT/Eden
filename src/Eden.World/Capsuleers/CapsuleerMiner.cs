@@ -1117,6 +1117,10 @@ internal sealed partial class CapsuleerMiner(
         _pilot = Pilot with { Position = tick.Position };
         if (!wasWarping && _navigation.Warp is not null)
         {
+            if (Work.Defense is not null && Live is { MeasureBotReplay: true } replay)
+            {
+                replay.ObserveCapsuleerWarpUnderAttack(_operation.World, Pilot.ShipId, Now);
+            }
             Eden.World.Combat.Npcs.NpcCombatStore.Disengage(_operation.World, _operation.Catalog, Pilot.ShipId);
         }
         if (_operation.HasWorld)

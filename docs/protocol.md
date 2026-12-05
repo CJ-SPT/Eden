@@ -219,6 +219,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Fleet attrition, replacement stock, and escorts](protocol/capsuleers.md#fleet-attrition-replacement-stock-and-escorts)
 - [Roaming gang rallies, scout commitment, and logistics](protocol/capsuleers.md#roaming-gang-rallies-scout-commitment-and-logistics)
 - [Nullsec scouting and freight warnings](protocol/capsuleers.md#nullsec-scouting-and-freight-warnings)
+- [Independent nullsec encounters and late scouting reports](protocol/capsuleers.md#independent-nullsec-encounters-and-late-scouting-reports)
 - [Unattended nullsec PvP and map population](protocol/capsuleers.md#unattended-nullsec-pvp-and-map-population--november-23-2026)
 - [Funded refits for existing pilots](protocol/capsuleers.md#funded-refits-for-existing-pilots)
 - [Funded replacement with personal market orders](protocol/capsuleers.md#funded-replacement-with-personal-market-orders)

@@ -17,8 +17,9 @@ internal sealed partial class CapsuleerHauler
 
     private long[] HuntGrids(long sequence)
     {
-        long lead = HuntReport()?.GridId ?? 0;
-        return HuntLocations()
+        var locations = HuntLocations().ToArray();
+        long lead = HuntReport(id => locations.Any(site => site.Id == id))?.GridId ?? 0;
+        return locations
             .Where(site => site.Id == lead || !Work.VisitedBelts.Any(visit => visit.BeltId == site.Id && visit.Until > Work.ActiveTicks))
             .OrderByDescending(site => site.Id == lead)
             .ThenBy(site => TravelerRoutineRules.Mix((ulong)site.Id ^ (ulong)pilotId ^ (ulong)sequence))
@@ -42,12 +43,13 @@ internal sealed partial class CapsuleerHauler
         return live.Economy.Peek<SavedRegionalConflict>(database.Catalog.Systems[home.SystemId].RegionId)?.State;
     }
 
-    private RegionalReport? HuntReport() =>
+    private RegionalReport? HuntReport(Predicate<long> eligibleGrid) =>
         LocalReports(out var group)
             ?.Reports.Where(report =>
                 report.ObserverGroupId == group
                 && report.SystemId == Pilot.SystemId
                 && report.ExpiresAt > Work.ActiveTicks
+                && eligibleGrid(report.GridId)
                 && report.Kind is RegionalReportKind.Freight or RegionalReportKind.Mining or RegionalReportKind.CombatShip
             )
             .MaxBy(report => report.SeenAt);
@@ -84,16 +86,14 @@ internal sealed partial class CapsuleerHauler
 
         int next = activity.BeltIndex + 1;
         var checkedGrids = activity.Belts.Take(next).ToHashSet();
+        var locations = HuntLocations()
+            .Where(grid => !checkedGrids.Contains(grid.Id) && origin.DistanceTo(grid.Position) > HuntGridTolerance)
+            .ToArray();
         var contacts = information
             .DirectionalShips(world, _operation.Catalog, Pilot, Now)
             .Where(contact => PatrolRules.ContactInterest((HullClass)contact.GroupId) > 0)
             .ToArray();
-        if (contacts.Length == 0)
-        {
-            return activity.Belts;
-        }
-        var lead = HuntLocations()
-            .Where(grid => !checkedGrids.Contains(grid.Id) && origin.DistanceTo(grid.Position) > HuntGridTolerance)
+        long lead = (contacts.Length == 0 ? [] : locations)
             .Select(grid =>
                 (
                     grid.Id,
@@ -116,18 +116,23 @@ internal sealed partial class CapsuleerHauler
             .Where(grid => grid.Score > 0)
             .OrderByDescending(grid => grid.Score)
             .ThenBy(grid => grid.Id)
-            .FirstOrDefault();
-        if (lead.Id == 0 || lead.Id == activity.Belts[next])
+            .FirstOrDefault()
+            .Id;
+        if (lead == 0)
+        {
+            lead = HuntReport(id => locations.Any(grid => grid.Id == id))?.GridId ?? 0;
+        }
+        if (lead == 0 || lead == activity.Belts[next])
         {
             return activity.Belts;
         }
         var route = (long[])activity.Belts.Clone();
-        int old = Array.IndexOf(route, lead.Id, next);
+        int old = Array.IndexOf(route, lead, next);
         if (old >= 0)
         {
             route[old] = route[next];
         }
-        route[next] = lead.Id;
+        route[next] = lead;
         return route;
     }
 }

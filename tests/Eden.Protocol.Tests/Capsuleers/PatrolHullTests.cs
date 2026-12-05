@@ -233,6 +233,7 @@ public sealed class PatrolHullTests
         var activity = fixture.Host.GetRequiredService<IHumanPresence>().Read();
         Assert.Empty(activity.ActiveSystems);
         Assert.True(activity.Active);
+        fixture.Live.MeasureBotReplay = true;
         long hunter = fixture.Live.Economy.Read(world =>
             world
                 .Set<SavedCapsuleerHauler>()
@@ -267,6 +268,7 @@ public sealed class PatrolHullTests
             fixture.Tick();
         }
         Assert.True(health.WasDestroyed(victim.ShipId));
+        Assert.Equal(1, fixture.Live.CapsuleerReplayEncounters.BotHullKills);
         Assert.Equal(0, fixture.Scheduler.Read().Failures);
         var report = AssertKill();
         await fixture.Live.FlushAsync();
