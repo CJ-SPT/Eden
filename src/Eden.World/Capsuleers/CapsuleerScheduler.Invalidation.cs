@@ -30,6 +30,7 @@ internal sealed partial class CapsuleerScheduler
             RemoveBackgroundStart(pilot);
             if (_suspended.Contains(pilot) || world.Set<SavedCapsuleerAgent>().Find(pilot) is not { } agent)
             {
+                live.PublishHuntAssignment(pilot, null);
                 continue;
             }
             if (

@@ -34,6 +34,12 @@ public sealed record TrafficJourney(
 {
     public NullsecExpeditionWork? NullsecWork { get; init; }
 
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int AdditionalHuntSystems { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public long HuntEndsAt { get; init; }
+
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public CapsuleerPvpFitGoal? PvpShoppingFit { get; init; }
 
@@ -45,6 +51,7 @@ public static class NullsecExpeditionRules
 {
     public const int MinimumJumps = 1;
     public const int MaximumJumps = 8;
+    public const int MaximumAdditionalHuntSystems = 2;
     private const int RattingDeparturePercent = 10;
 
     public static ulong Draw(long worldSeed, long pilotId, long sequence) =>

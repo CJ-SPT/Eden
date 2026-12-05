@@ -1359,6 +1359,26 @@ Not performed; agent client testing is disabled.
 In administration, turn off one activity under Player bots, save for restart, and verify its active value on Population
 after restart.
 
+## Roam dispatch and nullsec coverage
+
+An equipped hunter can depart on an independent expedition at the same dock review that chooses a gang, local patrol,
+or camp. A third of eligible solo decisions go straight to the local check. Other solo decisions try the configured
+expedition draw first and fall through to local work when a trip cannot launch. Regional orders retain priority.
+
+Fresh regional sightings with a gap in friendly coverage can take priority over normal route geography. Otherwise,
+destinations with fewer assigned hunters rank first. Public in-space activity supplies at most one extra draw.
+The resident assignment index updates after committing a patrol, expedition, or gang order and restores from active
+hauler checkpoints. A quiet solo expedition can add up to two unvisited neighboring systems, including stationless
+ones, within ten minutes of the first sweep. The saved route retains its return dock and deadline.
+
+Ordinary gangs draw a destination system first and choose one station there. Equivalent shortest gate routes can
+vary with the saved seed. Regional objectives still choose from their established routes and supporting reports.
+[EVE University scouting](https://wiki.eveuniversity.org/Scouting)
+
+The focused route and expedition selection passed seven cases in 19.94 seconds after a 25.33-second build. In the
+128-draw route fixture, the busy system won 83 draws with no committed hunters, compared with 116 on the previous
+scorer. The adjacent traffic route, roaming gang, and patrol hunt selection passed 50 cases in 21 seconds.
+
 ## The Fulcrum approach and capsule recovery
 
 The HostCram checkpoint at 2026-11-24 09:46:37 UTC on `23a4bca1` held 35 bots in space in Zarzakh. The 25 escape

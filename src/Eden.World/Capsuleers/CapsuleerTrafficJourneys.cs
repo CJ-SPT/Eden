@@ -29,17 +29,29 @@ internal static partial class CapsuleerTrafficRoutes
             .Take(MaximumRegionalRoutes)
             .ToArray();
 
-    internal static CapsuleerTrafficRoute? Roam(
-        CatalogDbContext catalog,
-        int station,
-        long seed,
-        CapsuleerPopulationPolicy? policy = null
-    ) =>
-        catalog
-            .Definition(s_journeys, station)
-            .Where(route => policy?.CanUse(catalog.Definitions, route) != false)
-            .OrderBy(route => TravelerRoutineRules.Mix((ulong)route.DestinationStationId ^ (ulong)seed))
+    internal static CapsuleerTrafficRoute? Roam(CatalogDbContext catalog, int station, long seed, CapsuleerPopulationPolicy? policy = null)
+    {
+        var definitions = catalog.Definitions;
+        int source = catalog.RequireStation(station).SolarSystemId;
+        if (policy?.CanWork(definitions, source) == false)
+        {
+            return null;
+        }
+        var map = catalog.Definition(s_capitalJourneyMaps.Nearby, source);
+        var destination = map
+            .StationSystems.Where(stop =>
+                stop.Jumps is > 0 and <= RoamingGangRules.MaximumJumps && policy?.CanWork(definitions, stop.Id) != false
+            )
+            .OrderByDescending(stop => TravelerRoutineRules.Mix((uint)stop.Id ^ (ulong)seed))
             .FirstOrDefault();
+        if (destination.Id == 0)
+        {
+            return null;
+        }
+        var graph = definitions.GlobalDefinition(s_graph);
+        int endpoint = graph.Stations[destination.Id].MaxBy(id => TravelerRoutineRules.Mix((uint)id ^ (ulong)seed ^ StationDrawSalt));
+        return new(station, endpoint, JourneyPath(graph, map, destination.Id, (ulong)seed));
+    }
 
     private static readonly CatalogDefinition<CapsuleerTrafficRoute[]> s_journeys = new(
         "capsuleer-destination-journeys",

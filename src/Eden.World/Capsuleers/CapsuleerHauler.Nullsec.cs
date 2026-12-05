@@ -18,10 +18,10 @@ internal sealed partial class CapsuleerHauler
 {
     private bool OnNullsecExpedition => Work.Journey?.Kind == TrafficJourneyKind.NullsecExpedition;
 
-    private bool TryLaunchNullsecExpedition(ResupplyProgress supplies, FittingCalculation? resupplyFit)
+    private bool TryLaunchNullsecExpedition(ResupplyProgress supplies, FittingCalculation? resupplyFit, bool equippedHunt = false)
     {
         var policy = database.Settings.Capsuleers;
-        bool ratting = policy.BeltRatting;
+        bool ratting = !equippedHunt && policy.BeltRatting;
         bool roaming = policy.RoamingPvp && policy.RoamPercent > 0;
         if (
             !policy.NullsecExpeditions
@@ -29,7 +29,7 @@ internal sealed partial class CapsuleerHauler
             || _operation.World is not EconomyTransaction world
             || Pilot.StationId == 0
             || Pilot.InStructure
-            || Pilot.Identity.AllianceId is not null
+            || Pilot.Identity.AllianceId is not null && !equippedHunt
             || InActiveGang
             || Work.Retreating
             || Work.Freight is { Stacks.Length: > 0 }
@@ -51,6 +51,11 @@ internal sealed partial class CapsuleerHauler
         using var phase = SessionPerformance.Phase("traffic.nullsecDeparture");
         long worldSeed = world.Set<SavedCapsuleerProvisioning>().Find(1)?.WorldSeed ?? 0;
         ulong draw = NullsecExpeditionRules.Draw(worldSeed, pilotId, Work.DwellSequence);
+        // An equipped hunter keeps some departures for its local patrol or camp.
+        if (equippedHunt && (draw >> 32) % 3 == 0)
+        {
+            return false;
+        }
         ratting &= NullsecExpeditionRules.ShouldRat(draw);
         roaming &= NullsecExpeditionRules.ShouldRoam(draw, policy.RoamPercent);
         var catalog = _operation.Catalog;
@@ -68,8 +73,7 @@ internal sealed partial class CapsuleerHauler
         var avoided = NullsecThreats();
         var live = Live;
         Func<int, int>? rattingPopulation = live is not null && ratting ? live.CapsuleerCountInSystem : null;
-        var activity = roaming ? live?.MapStatistics.Population(Now) : null;
-        int HuntingPopulation(int system) => activity is null ? 0 : activity.Systems.GetValueOrDefault(system).InSpace / activity.Samples;
+        var huntActivity = roaming ? HuntActivityBySystem() : null;
         if (
             roaming
             && !HasPvpShip
@@ -82,7 +86,7 @@ internal sealed partial class CapsuleerHauler
                 false,
                 true,
                 draw,
-                HuntingPopulation
+                huntActivity: huntActivity
             )
                 is { } potentialRoam
         )
@@ -171,7 +175,8 @@ internal sealed partial class CapsuleerHauler
                 ratting,
                 roaming,
                 draw,
-                roaming ? HuntingPopulation : rattingPopulation
+                rattingPopulation,
+                huntActivity
             )
             is not { } destination
         )
@@ -201,6 +206,35 @@ internal sealed partial class CapsuleerHauler
         LaunchActivity();
         BeginTravel();
         return true;
+    }
+
+    private Func<int, HuntActivity>? HuntActivityBySystem()
+    {
+        if (Live is not { } live)
+        {
+            return null;
+        }
+        var population = live.MapStatistics.Population(Now);
+        var region = LocalReports(out int group);
+        var reports = (region?.Reports ?? [])
+            .Where(report =>
+                report.ObserverGroupId == group
+                && report.ExpiresAt > Work.ActiveTicks
+                && report.OtherGroupId != group
+                && report.Kind
+                    is RegionalReportKind.Attack
+                        or RegionalReportKind.CombatShip
+                        or RegionalReportKind.Freight
+                        or RegionalReportKind.Mining
+            )
+            .GroupBy(report => report.SystemId)
+            .ToDictionary(
+                sightings => sightings.Key,
+                sightings =>
+                    sightings.Select(report => report.ShipId).Distinct().Count()
+                    + (sightings.Any(report => report.Kind == RegionalReportKind.Attack) ? 1 : 0)
+            );
+        return live.HuntActivityFor(pilotId, system => population.Systems.GetValueOrDefault(system).InSpace / population.Samples, reports);
     }
 
     private bool NullsecWorkAllowed(TrafficJourney journey, CapsuleerPopulationPolicy policy) =>
@@ -347,15 +381,76 @@ internal sealed partial class CapsuleerHauler
 
         _background = false;
         RefreshObjects();
+        long remaining = TimeSpan.FromMinutes(RattingRules.MaximumMinutes).Ticks;
+        if (roam)
+        {
+            long endsAt = journey.HuntEndsAt == 0 ? checked(Work.ActiveTicks + remaining) : journey.HuntEndsAt;
+            remaining = endsAt - Work.ActiveTicks;
+            if (remaining <= 0)
+            {
+                return false;
+            }
+            _work = Work with { Journey = journey with { HuntEndsAt = endsAt } };
+        }
         _work = Work with
         {
-            Ratting = new(journey.SourceStationId, grids, 0, TimeSpan.FromMinutes(RattingRules.MaximumMinutes).Ticks)
-            {
-                Patrol = patrol,
-                LastObservedAt = Now,
-            },
+            Ratting = new(journey.SourceStationId, grids, 0, remaining) { Patrol = patrol, LastObservedAt = Now },
         };
         FlyToBelt();
+        return true;
+    }
+
+    private bool ContinueQuietRoam(RattingProgress activity)
+    {
+        if (
+            Work.Journey is not { Kind: TrafficJourneyKind.NullsecExpedition, NullsecWork: NullsecExpeditionWork.Roaming } journey
+            || activity.Patrol is not { Kind: PatrolKind.Roam, CommittedAt: 0 }
+            || Work.Retreating
+            || Work.Defense is not null
+            || _warpBlocked
+            || journey.HuntEndsAt <= Work.ActiveTicks
+            || journey.AdditionalHuntSystems >= NullsecExpeditionRules.MaximumAdditionalHuntSystems
+            || !NullsecWorkAllowed(journey, database.Settings.Capsuleers)
+            || !HasPvpShip
+            || CapsuleerDefenseRules.Retreat(health.Read(pilotId, Now), true)
+            || !defense.Profile(pilotId).RattingWeapons.Any(weapon => weapon.AvailableShots > 0)
+        )
+        {
+            return false;
+        }
+        var avoided = NullsecThreats();
+        if (journey.Systems.Any(avoided.Contains))
+        {
+            return false;
+        }
+        avoided.UnionWith(journey.Systems);
+        var next = CapsuleerTrafficRoutes.NullsecExpedition(
+            _operation.Catalog,
+            Pilot.SystemId,
+            (HullClass)Pilot.ShipGroupId,
+            database.Settings.Capsuleers,
+            avoided,
+            ratting: false,
+            roaming: true,
+            TravelerRoutineRules.Draw(
+                Work.Routine ?? TravelerRoutineRules.Create(pilotId),
+                journey.Sequence + journey.AdditionalHuntSystems
+            ),
+            huntActivity: HuntActivityBySystem(),
+            maximumJumps: 1
+        );
+        if (next is null)
+        {
+            return false;
+        }
+        int[] systems = [.. journey.Systems, next.Systems[^1]];
+        _route = new(journey.SourceStationId, journey.DestinationStationId, systems);
+        _work = Work with
+        {
+            Ratting = null,
+            Journey = journey with { Systems = systems, AdditionalHuntSystems = journey.AdditionalHuntSystems + 1 },
+        };
+        BeginTravel();
         return true;
     }
 

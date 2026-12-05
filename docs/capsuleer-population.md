@@ -233,11 +233,12 @@ availability can end a sortie and send the pilot back to an accessible dock.
 
 ## Independent lowsec and nullsec expeditions
 
-Armed pilots can leave a highsec home by stargate. Hunters prefer reachable nullsec and can patrol lowsec when no
-permitted nullsec destination is in reach. Independent belt-ratting trips require nullsec. Route selection accounts
+Armed pilots can leave a highsec home by stargate. Hunters prefer nullsec when scouting reports and committed hunters
+give nearby destinations equal priority. Independent belt-ratting trips require nullsec. Route selection accounts
 for ammunition and remembered threats. A pilot who needs a dedicated combat fit can visit a stocked trade hub, buy the
 ship and fittings, and bring them home for a sortie. Refit funding or the pilot's own earnings cover the purchase.
-A stationless system can be the destination when the pilot has a reachable return dock.
+A stationless system can be the destination when the pilot has a reachable return dock. After a quiet sweep, the hunter
+can search up to two more systems on neighboring gates within the same ten-minute hunt.
 The Population inspector shows the recorded journey while it is active.
 [Expedition selection and persistence](protocol/capsuleers.md#independent-nullsec-expeditions)
 
@@ -252,6 +253,8 @@ Existing worlds retain their saved values. Set **Roam chance per departure (%)**
 lowsec and nullsec pilots (%)** to 80 in **Player bots** to adopt those defaults on restart. The combat-fit share
 applies to new pilots. Existing pilots use the combat ships they already own or can acquire through their work.
 Local patrols visit up to four belts and gates, hold briefly on each grid and return to their station.
+Equipped hunters consider a gang first and reserve one third of solo departures for local patrols or camps. On their
+other solo departures they can take the expedition draw before checking for a local patrol.
 Armed travelers also use the roam chance at outbound lowsec and nullsec gates, including in stationless systems. A pilot selected
 to hunt waits 18–40 seconds for a visible target, can stay longer in a fight, then continues the original trip.
 Pilots delivering freight, shopping for supplies or retreating continue through the gate. In lowsec a hunter

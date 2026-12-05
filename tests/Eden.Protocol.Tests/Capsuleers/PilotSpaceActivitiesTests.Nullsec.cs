@@ -41,7 +41,11 @@ public sealed partial class PilotSpaceActivitiesTests
     public Task HighsecHunterPatrolsStationlessLowsecAndReturnsAfterRestart() =>
         StationlessExpedition(roaming: true, rattingDraw: false, lowsec: true);
 
-    private static async Task StationlessExpedition(bool roaming, bool rattingDraw, bool lowsec)
+    [Fact]
+    public Task QuietExpeditionSweepsAnotherStationlessSystemAndReleasesItsAssignment() =>
+        StationlessExpedition(roaming: true, rattingDraw: false, lowsec: false, circuit: true);
+
+    private static async Task StationlessExpedition(bool roaming, bool rattingDraw, bool lowsec, bool circuit = false)
     {
         const int corridor = 30001970;
         const int first = corridor + 1;
@@ -147,6 +151,23 @@ public sealed partial class PilotSpaceActivitiesTests
             Assert.Equal(route, onSite.Work.Journey!.Systems);
             Assert.Equal(roaming ? PatrolKind.Roam : null, onSite.Work.Ratting?.Patrol?.Kind);
             Assert.False(inbound.GetRequiredService<LiveWorld>().IsDetailedSystem(target));
+            if (circuit)
+            {
+                var live = inbound.GetRequiredService<LiveWorld>();
+                var assigned = live.HuntActivityFor(pilot, _ => 0, new Dictionary<int, int>());
+                Assert.Equal(1, assigned(target).Assigned);
+                int other = first == target ? second : first;
+                var swept = AdvanceUntil(
+                    inbound,
+                    state => state.Pilot.SystemId == other && state.Work.Ratting?.Patrol?.Kind == PatrolKind.Roam
+                );
+                Assert.Equal(0, assigned(target).Assigned);
+                Assert.Equal(1, assigned(other).Assigned);
+                Assert.Equal(1, swept.Work.Journey!.AdditionalHuntSystems);
+                Assert.Equal(onSite.Work.Journey.HuntEndsAt, swept.Work.Journey.HuntEndsAt);
+                route = [.. route, other];
+                Assert.Equal(route, swept.Work.Journey.Systems);
+            }
             var returning = AdvanceUntil(inbound, state => state.Pilot.SystemId == corridor && state.Work.RouteDirection < 0);
             Assert.Equal(route, returning.Work.Journey!.Systems);
             var docked = AdvanceUntil(inbound, state => state.Pilot.Position is null && state.Pilot.StationId == Station);
@@ -194,6 +215,10 @@ public sealed partial class PilotSpaceActivitiesTests
             Connect(SystemId, corridor, 50009800);
             Connect(corridor, first, 50009802);
             Connect(corridor, second, 50009804);
+            if (circuit)
+            {
+                Connect(first, second, 50009806);
+            }
             if (!addBelts)
             {
                 return;

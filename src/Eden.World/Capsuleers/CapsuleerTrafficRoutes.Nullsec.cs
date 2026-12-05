@@ -7,11 +7,15 @@ namespace Eden.World.Capsuleers;
 
 internal sealed record NullsecDestination(int[] Systems, NullsecExpeditionWork Work);
 
+internal readonly record struct HuntActivity(int InSpace, int Assigned, int FriendlyAssigned, int ReportedDemand)
+{
+    internal int Priority => ReportedDemand > FriendlyAssigned ? ReportedDemand - FriendlyAssigned : -Assigned;
+}
+
 internal static partial class CapsuleerTrafficRoutes
 {
-    private const ulong QuietRoamingDestinationPenalty = 4;
-    private const ulong LightTrafficPenalty = 2;
-    private const ulong BusyRoamingPopulation = 5;
+    private const ulong QuietHuntDrawSalt = 0x9E3779B97F4A7C15UL;
+    private const ulong TrafficHuntDrawSalt = 0xD1B54A32D192ED03UL;
 
     internal static bool IsNullsec(CatalogProvider catalog, int system) => catalog.SystemContentSecurity(system) is <= 0;
 
@@ -27,20 +31,22 @@ internal static partial class CapsuleerTrafficRoutes
         bool ratting,
         bool roaming,
         ulong draw,
-        Func<int, int>? population = null
+        Func<int, int>? population = null,
+        Func<int, HuntActivity>? huntActivity = null,
+        int maximumJumps = NullsecExpeditionRules.MaximumJumps
     )
     {
         var definitions = catalog.Definitions;
-        var nearby = Nearby(catalog, source, hull, NullsecExpeditionRules.MaximumJumps, avoided);
+        var nearby = Nearby(catalog, source, hull, maximumJumps, avoided);
         var work = roaming ? NullsecExpeditionWork.Roaming : NullsecExpeditionWork.Ratting;
-        (bool Nullsec, bool MultipleNullSystems, bool MultipleJumps, ulong Rank) best = default;
+        (int Priority, bool Nullsec, bool MultipleNullSystems, bool MultipleJumps, ulong Rank) best = default;
         int[]? selected = null;
         foreach (var (system, jumps) in nearby.Systems)
         {
             bool nullsec = IsNullsec(definitions, system);
             if (
                 jumps < NullsecExpeditionRules.MinimumJumps
-                || !nullsec && (!roaming || best.Nullsec || !IsRoamingSpace(definitions, system))
+                || !nullsec && (!roaming || !IsRoamingSpace(definitions, system))
                 || !policy.CanWork(definitions, system)
             )
             {
@@ -52,29 +58,36 @@ internal static partial class CapsuleerTrafficRoutes
                 continue;
             }
             ulong destinationDraw = TravelerRoutineRules.Mix(draw ^ (uint)system);
-            ulong residents = (ulong)(population?.Invoke(system) ?? 0);
-            // Bounded public activity bias keeps a hub from dominating every departure.
-            ulong divisor = roaming
-                ? residents == 0
-                    ? QuietRoamingDestinationPenalty
-                    : residents < BusyRoamingPopulation
-                        ? LightTrafficPenalty
-                        : 1UL
-                : 1UL + residents;
-            ulong rank = destinationDraw / divisor;
+            var activity = roaming ? huntActivity?.Invoke(system) ?? default : default;
+            // Two independent tickets for any hunt system and just one extra for public traffic.
+            // A higher population can never amplify that bonus. Committed hunts consume coverage immediately.
+            ulong rank = roaming
+                ? Math.Max(destinationDraw, TravelerRoutineRules.Mix(destinationDraw ^ QuietHuntDrawSalt))
+                : destinationDraw / (1UL + (ulong)(population?.Invoke(system) ?? 0));
+            if (roaming && activity.InSpace > activity.Assigned)
+            {
+                rank = Math.Max(rank, TravelerRoutineRules.Mix(destinationDraw ^ TrafficHuntDrawSalt));
+            }
+            int priority = roaming ? activity.Priority : 0;
             bool multipleJumps = jumps > NullsecExpeditionRules.MinimumJumps;
             // Only reconstruct paths whose best possible priority could beat the current destination.
             if (
-                selected is not null && (nullsec, nullsec && multipleJumps, multipleJumps, rank).CompareTo(best) <= 0
+                selected is not null && (priority, nullsec, nullsec && multipleJumps, multipleJumps, rank).CompareTo(best) <= 0
                 || nearby.PathTo(system, destinationDraw) is not { } systems
             )
             {
                 continue;
             }
-            var priority = (nullsec, nullsec && systems.Skip(1).Count(next => IsNullsec(definitions, next)) >= 2, multipleJumps, rank);
-            if (selected is null || priority.CompareTo(best) > 0)
+            var candidate = (
+                priority,
+                nullsec,
+                nullsec && systems.Skip(1).Count(next => IsNullsec(definitions, next)) >= 2,
+                multipleJumps,
+                rank
+            );
+            if (selected is null || candidate.CompareTo(best) > 0)
             {
-                best = priority;
+                best = candidate;
                 selected = systems;
             }
         }

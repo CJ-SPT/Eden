@@ -3,6 +3,7 @@ using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Diagnostics;
+using Eden.World.Fittings;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Capsuleers;
@@ -124,7 +125,7 @@ internal sealed partial class CapsuleerHauler
                         return true;
                     }
                 }
-                else if (TryGangDeparture(authorizedHunt: true) || TryLaunchSortie(supplies, scoutedAnomaly, fit, intentionalHunt: true))
+                else if (TryEquippedHunt(supplies, scoutedAnomaly, fit))
                 {
                     return true;
                 }
@@ -181,7 +182,11 @@ internal sealed partial class CapsuleerHauler
         _work = Work with { Resupply = supplies };
         return CapsuleerCorporations.Organization(world, pilotId).PvpFitGoal is not null
                 && TryLaunchSortie(supplies, scoutedAnomaly, fit, fundingFit: true)
-            || TryGangDeparture(authorizedHunt: true)
-            || TryLaunchSortie(supplies, scoutedAnomaly, fit, intentionalHunt: true);
+            || TryEquippedHunt(supplies, scoutedAnomaly, fit);
     }
+
+    private bool TryEquippedHunt(ResupplyProgress supplies, CombatAnomaly? scoutedAnomaly, FittingCalculation? fit) =>
+        TryGangDeparture(authorizedHunt: true)
+        || TryLaunchNullsecExpedition(supplies, fit, equippedHunt: true)
+        || TryLaunchSortie(supplies, scoutedAnomaly, fit, intentionalHunt: true);
 }

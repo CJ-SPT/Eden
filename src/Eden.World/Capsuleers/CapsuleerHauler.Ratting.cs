@@ -458,6 +458,10 @@ internal sealed partial class CapsuleerHauler
         };
         if (activity.BeltIndex + 1 >= activity.Belts.Length || activity.RemainingTicks <= 0 || Work.Retreating)
         {
+            if (activity.RemainingTicks > 0 && ContinueQuietRoam(activity))
+            {
+                return;
+            }
             _work = Work with { Ratting = activity with { Phase = RattingPhase.Returning, TargetId = 0 } };
         }
         else

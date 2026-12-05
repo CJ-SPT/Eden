@@ -23,13 +23,16 @@ public sealed class CapsuleerTrafficRoutesTests
         fixture.Connect(FirstSystem, quiet);
         using CatalogDbContext catalog = new(fixture.Path);
         CapsuleerPopulationPolicy policy = new();
-        var destinations = Enumerable.Range(1, 128).Select(seed => Destination((ulong)seed, [])).ToArray();
+        var traffic = new HuntActivity(10, 0, 0, 0);
+        var destinations = Enumerable.Range(1, 128).Select(seed => Destination((ulong)seed, [], traffic)).ToArray();
 
-        Assert.InRange(destinations.Count(system => system == busy), 100, 127);
-        Assert.Contains(quiet, destinations);
-        Assert.Equal(quiet, Destination(1, [busy]));
+        Assert.InRange(destinations.Count(system => system == busy), 65, 95);
+        var covered = traffic with { Assigned = 2, FriendlyAssigned = 2 };
+        Assert.Equal(quiet, Destination(1, [], covered));
+        Assert.Equal(busy, Destination(1, [], covered with { ReportedDemand = 3 }));
+        Assert.Equal(quiet, Destination(1, [busy], covered with { ReportedDemand = 3 }));
 
-        int Destination(ulong seed, HashSet<int> avoided) =>
+        int Destination(ulong seed, HashSet<int> avoided, HuntActivity activity) =>
             CapsuleerTrafficRoutes
                 .NullsecExpedition(
                     catalog,
@@ -40,9 +43,37 @@ public sealed class CapsuleerTrafficRoutesTests
                     ratting: false,
                     roaming: true,
                     TravelerRoutineRules.Mix(seed),
-                    system => system == busy ? 10 : 0
+                    huntActivity: system => system == busy ? activity : default
                 )!
                 .Systems[^1];
+    }
+
+    [Fact]
+    public void GangRoamDrawsSystemsOnceAndVariesEquivalentGatePaths()
+    {
+        const int source = FirstSystem + 1;
+        const int left = FirstSystem + 2;
+        const int right = FirstSystem + 4;
+        const int hub = FirstSystem + 5;
+        const int outpost = FirstSystem + 7;
+        using Fixture fixture = new();
+        fixture.AddStation(FirstStation, source);
+        for (int offset = 1; offset <= 8; offset++)
+        {
+            fixture.AddStation(FirstStation + offset, hub);
+        }
+        fixture.AddStation(FirstStation + 9, outpost);
+        fixture.Connect(source, left);
+        fixture.Connect(source, right);
+        fixture.Connect(left, hub);
+        fixture.Connect(right, hub);
+        fixture.Connect(left, outpost);
+        using CatalogDbContext catalog = new(fixture.Path);
+        var trips = Enumerable.Range(1, 128).Select(seed => CapsuleerTrafficRoutes.Roam(catalog, FirstStation, seed)!).ToArray();
+        var hubTrips = trips.Where(trip => trip.Systems[^1] == hub).ToArray();
+        Assert.InRange(hubTrips.Length, 45, 83);
+        Assert.Contains(hubTrips, trip => trip.Systems[1] == left);
+        Assert.Contains(hubTrips, trip => trip.Systems[1] == right);
     }
 
     [Fact]

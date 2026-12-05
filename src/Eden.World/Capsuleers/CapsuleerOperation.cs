@@ -180,6 +180,7 @@ internal sealed class CapsuleerOperation(
             foreach (var enrollment in GangEnrollments)
             {
                 live.HaulerCheckpoints[enrollment.PilotId] = enrollment;
+                live.PublishHuntAssignment(enrollment.PilotId, enrollment.Work);
             }
             if (hauler?.Work.Gang is { } gang)
             {
@@ -193,7 +194,9 @@ internal sealed class CapsuleerOperation(
                         && previous.Revision < gang.Revision
                     )
                     {
-                        live.HaulerCheckpoints[member.PilotId] = checkpoint with { Work = checkpoint.Work with { Gang = gang } };
+                        var updated = checkpoint with { Work = checkpoint.Work with { Gang = gang } };
+                        live.HaulerCheckpoints[member.PilotId] = updated;
+                        live.PublishHuntAssignment(member.PilotId, updated.Work);
                     }
                 }
             }
@@ -213,10 +216,12 @@ internal sealed class CapsuleerOperation(
                     live.MilitiaPatrolPilots.Remove(hauler.PilotId);
                 }
                 live.HaulerCheckpoints[hauler.PilotId] = hauler;
+                live.PublishHuntAssignment(hauler.PilotId, hauler.Work);
             }
             if (IncomingMiner is { } mining)
             {
                 live.MilitiaPatrolPilots.Remove(mining.PilotId);
+                live.PublishHuntAssignment(mining.PilotId, null);
                 live.HaulerCheckpoints.Remove(mining.PilotId);
                 live.ProjectedHaulers.Remove(mining.PilotId);
                 live.MinerCheckpoints[mining.PilotId] = mining;
@@ -229,6 +234,7 @@ internal sealed class CapsuleerOperation(
                 live.ProjectedMiners.Remove(hauling.PilotId);
                 live.PublishMercoxitExpedition(hauling.PilotId, null);
                 live.HaulerCheckpoints[hauling.PilotId] = hauling;
+                live.PublishHuntAssignment(hauling.PilotId, hauling.Work);
                 live.CapsuleerWorkerChanges[hauling.PilotId] = CapsuleerCareer.Hauling;
             }
             live.CapsuleerJobs[next.PilotId] = next;

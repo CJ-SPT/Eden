@@ -47,6 +47,12 @@ public static class CapsuleerPauseRules
         return work with
         {
             Defense = defense,
+            Journey = work.Journey is { HuntEndsAt: > 0 } journey
+                ? journey with
+                {
+                    HuntEndsAt = checked(journey.HuntEndsAt + delay),
+                }
+                : work.Journey,
             Exploration = work.Exploration is { } exploring
                 ? exploring with
                 {

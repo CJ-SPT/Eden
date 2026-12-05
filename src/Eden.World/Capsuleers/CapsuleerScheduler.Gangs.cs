@@ -1,5 +1,6 @@
 using Eden.Data.World.Capsuleers;
 using Eden.Gameplay.Capsuleers;
+using Eden.World.Runtime;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Capsuleers;
@@ -24,6 +25,7 @@ internal sealed partial class CapsuleerScheduler
             return;
         }
         // This is a cold admission pass over saved metadata. Ordinary turns use bounded member lookups.
+        string expedition = $"\"NullsecWork\":{(int)NullsecExpeditionWork.Roaming}";
         foreach (
             var row in world
                 .Set<SavedCapsuleerHauler>()
@@ -34,6 +36,8 @@ internal sealed partial class CapsuleerScheduler
                         || row.Progress.Contains("\"RegionalEscort\":{")
                         || row.Progress.Contains("\"CorporationSupply\":{")
                         || row.Progress.Contains("\"MilitiaPatrol\":{")
+                        || row.Progress.Contains("\"Patrol\":{")
+                        || row.Progress.Contains(expedition)
                     )
                 )
         )
@@ -44,11 +48,13 @@ internal sealed partial class CapsuleerScheduler
             }
             var work = HaulerCheckpoint.Read(row.Progress);
             if (
-                (
-                    work?.Gang is { Phase: not RoamingGangPhase.Complete }
-                    || work?.RegionalEscort is not null
-                    || work?.CorporationSupply is not null
-                    || work?.MilitiaPatrol is not null
+                work is not null
+                && (
+                    work.Gang is { Phase: not RoamingGangPhase.Complete }
+                    || work.RegionalEscort is not null
+                    || work.CorporationSupply is not null
+                    || work.MilitiaPatrol is not null
+                    || LiveWorld.HuntDestination(row.PilotId, work).HasValue
                 )
                 && world.Set<SavedCapsuleerAgent>().Find(row.PilotId) is { } agent
                 && (CapsuleerCorporations.Organization(world, row.PilotId).ActiveWorker ?? agent.Career) == CapsuleerCareer.Hauling
@@ -56,6 +62,7 @@ internal sealed partial class CapsuleerScheduler
             {
                 HaulerCheckpoint checkpoint = new(agent.PilotId, work);
                 live.HaulerCheckpoints.Add(agent.PilotId, checkpoint);
+                live.PublishHuntAssignment(agent.PilotId, work);
                 if (work.MilitiaPatrol is { Phase: not MilitiaPatrolPhase.Returning })
                 {
                     live.MilitiaPatrolPilots.Add(agent.PilotId);
