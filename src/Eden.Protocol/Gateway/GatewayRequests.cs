@@ -34,6 +34,7 @@ public sealed partial class GatewayRequests(
     IFactionWarzones? factionWarzones = null,
     IPersonalSkillPlans? personalSkillPlans = null,
     ShipSkinGateway? shipSkins = null,
+    IPilotShipSkinLicenses? skinLicenses = null,
     IPlexVault? plexVault = null,
     ICorporationAdministration? corporationAdministration = null,
     ICorporationGoals? corporationGoals = null,
@@ -52,7 +53,10 @@ public sealed partial class GatewayRequests(
     private sealed class PendingNoticeQueue
     {
         internal Queue<(Notice Notice, int Bytes)> Notices { get; } = new();
-        internal int Bytes { get; set; }
+        internal int Bytes
+        {
+            get; set;
+        }
     }
 
     private readonly ConcurrentDictionary<long, ConcurrentDictionary<int, MilitiaAdvantageState>> _factionObservations = new();
@@ -124,6 +128,13 @@ public sealed partial class GatewayRequests(
             ?? EmptyLoginReadRequests.Read(type, payload)
             ?? CharacterTitleRequests.Read(type, payload, request.AuthoritativeContext)
             ?? shipSkins?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
+            ?? ShipSkinLicenseRequests.Read(
+                type,
+                payload,
+                request.AuthoritativeContext,
+                authenticatedAccount,
+                skinLicenses
+            )
             ?? ShipLogoEntitlementRequests.Read(type, payload, request.AuthoritativeContext, authenticatedAccount, shipEmblems)
             ?? shipLogos?.Read(type, payload, request.AuthoritativeContext, authenticatedAccount)
             ?? (
@@ -260,7 +271,9 @@ public sealed partial class GatewayRequests(
 
     private sealed class EmptyNoticeRegistration : IDisposable
     {
-        public void Dispose() { }
+        public void Dispose()
+        {
+        }
     }
 
     private void QueuePendingNotices(long accountId, IReadOnlyList<Notice> notices)
