@@ -211,7 +211,7 @@ internal sealed partial class CapsuleerHauler
     {
         if (Work.Freight is { } arrived)
         {
-            CapsuleerFreight.Deliver(world, pilotId, Pilot.ShipId, arrived);
+            CapsuleerFreight.Deliver(world, pilotId, Pilot.ShipId, Pilot.StationId, arrived);
             _work = Work with { Freight = null };
         }
     }

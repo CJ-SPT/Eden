@@ -1,0 +1,176 @@
+using System.Globalization;
+using Eden.Data.World.Characters;
+using Eden.Data.World.Docking;
+using Eden.Data.World.Inventory;
+using Eden.Data.World.Skills;
+using Eden.World.Capsuleers;
+using Eden.World.Configuration;
+using Eden.World.Storage;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Eden.Protocol.Tests.Combat;
+
+public sealed partial class ServerPerformanceReplayTests
+{
+    private sealed record ThroughputObserver(long PilotId, long AccountId);
+
+    private static void ConfigureThroughputWorld(WorldDatabase database, TimeProvider clock, string progress)
+    {
+        string? cap = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_ACTIVE_PILOT_CAP");
+        string? checkpoint = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_CHECKPOINT_SECONDS");
+        if (cap is null && checkpoint is null)
+        {
+            return;
+        }
+
+        WorldConfigurationStore store = new(database, clock);
+        var state = store.Read();
+        var draft = state.Active.Draft;
+        int activePilotCap = cap is null ? draft.Settings.Capsuleers.ActivePilotCap : int.Parse(cap, CultureInfo.InvariantCulture);
+        int checkpointSeconds = checkpoint is null
+            ? draft.Settings.Simulation.CheckpointSeconds
+            : int.Parse(checkpoint, CultureInfo.InvariantCulture);
+        var settings = draft.Settings with
+        {
+            Capsuleers = draft.Settings.Capsuleers with { ActivePilotCap = activePilotCap },
+            Simulation = draft.Settings.Simulation with { CheckpointSeconds = checkpointSeconds },
+        };
+        store.Save(state.Generation, draft with { Settings = settings }, "Throughput replay");
+        WorldConfigurationStore.Activate(database, clock);
+        if (cap is not null)
+        {
+            CapsuleerPopulationActivation.Apply(database, clock);
+        }
+        Assert.Equal(activePilotCap, database.Settings.Capsuleers.ActivePilotCap);
+        Assert.Equal(checkpointSeconds, database.Settings.Simulation.CheckpointSeconds);
+        File.AppendAllText(progress, $"Copied world cap={activePilotCap} checkpointSeconds={checkpointSeconds}.\n");
+    }
+
+    private static ThroughputObserver[] PrepareThroughputObservers(
+        WorldDatabase database,
+        long templatePilot,
+        long templateAccount,
+        int count,
+        IReadOnlyList<int> populatedSystems
+    )
+    {
+        if (count == 0)
+        {
+            return [];
+        }
+
+        using WorldDbContext world = new(database.Path);
+        var template = world
+            .Pilots.Include(pilot => pilot.ActiveShip)
+                .ThenInclude(ship => ship.Position)
+            .Single(pilot => pilot.Id == templatePilot && pilot.AccountId == templateAccount);
+        var originalShip = template.ActiveShip;
+        var primaryStation = database.Catalog.FindStation(originalShip.StationId);
+        int? primarySystem = originalShip.Position?.SystemId ?? primaryStation?.SolarSystemId;
+        var stations = database.Catalog.Stations.Values.OrderBy(station => station.Id).ToLookup(station => station.SolarSystemId);
+        var sites = populatedSystems
+            .Where(system => system != primarySystem)
+            .Select(system => stations[system].FirstOrDefault())
+            .OfType<Eden.Data.Catalog.CatalogStationDefinition>()
+            .ToList();
+        if (primaryStation is not null && sites.All(station => station.SolarSystemId != primaryStation.SolarSystemId))
+        {
+            sites.Add(primaryStation);
+        }
+        if (sites.Count == 0)
+        {
+            throw new InvalidOperationException("The replay requires at least one station for the additional observers.");
+        }
+
+        var account = world.Set<Account>().Find(templateAccount)!;
+        var items = world.Set<OwnedItem>().Where(item => item.OwnerId == templatePilot && item.LocationId == originalShip.Id).ToArray();
+        var skills = world.Set<PilotSkill>().Where(skill => skill.PilotId == templatePilot).ToArray();
+        long nextItem = 9_100_000_000_000;
+        List<ThroughputObserver> observers = [];
+        for (int index = 0; index < count; index++)
+        {
+            var station = sites[index % sites.Count];
+            double radius = Math.Max(0, database.Catalog.Items.GetValueOrDefault(station.TypeId)?.Radius ?? 0);
+            string name = $"Throughput observer {index + 2}";
+            var pilot = (Pilot)world.Entry(template).CurrentValues.ToObject();
+            pilot.Id = 1_900_010_000 + index;
+            pilot.AccountId = 200_010_000 + index;
+            pilot.Name = name;
+            var ship = (Ship)world.Entry(originalShip).CurrentValues.ToObject();
+            ship.Id = 9_000_010_000_000 + index;
+            ship.OwnerId = pilot.Id;
+            ship.StationId = station.Id;
+            ship.StructureId = null;
+            ship.StoredInId = null;
+            ship.Position = new FlightPosition
+            {
+                ShipId = ship.Id,
+                SystemId = station.SolarSystemId,
+                X = station.X + radius + 25_000 + 1_000d * (index / sites.Count),
+                Y = station.Y,
+                Z = station.Z,
+            };
+            pilot.ActiveShipId = ship.Id;
+            world.AddRange(
+                new Account
+                {
+                    Id = pilot.AccountId,
+                    UserName = name,
+                    CloneGrade = account.CloneGrade,
+                },
+                new InventoryOwner { Id = pilot.Id },
+                ship,
+                pilot
+            );
+            foreach (var item in items)
+            {
+                var copy = (OwnedItem)world.Entry(item).CurrentValues.ToObject();
+                copy.Id = nextItem++;
+                copy.OwnerId = pilot.Id;
+                copy.LocationId = ship.Id;
+                world.Add(copy);
+            }
+            world.AddRange(
+                skills.Select(skill => new PilotSkill
+                {
+                    PilotId = pilot.Id,
+                    TypeId = skill.TypeId,
+                    Points = skill.Points,
+                })
+            );
+            observers.Add(new(pilot.Id, pilot.AccountId));
+        }
+        world.SaveChanges();
+        return observers.ToArray();
+    }
+
+    private sealed class ThroughputObservers : IDisposable
+    {
+        internal List<ReplayPlayer> Players { get; } = [];
+
+        internal ThroughputObservers(ServiceProvider host, TimeProvider clock, ThroughputObserver[] observers, Action<string> report)
+        {
+            try
+            {
+                foreach (var observer in observers)
+                {
+                    Players.Add(new(host, clock, observer.PilotId, observer.AccountId, report));
+                }
+            }
+            catch
+            {
+                Dispose();
+                throw;
+            }
+        }
+
+        public void Dispose()
+        {
+            foreach (var player in Players)
+            {
+                player.Dispose();
+            }
+        }
+    }
+}

@@ -140,6 +140,85 @@ public sealed class FreightTests
     }
 
     [Fact]
+    public void ReplayCountsOnlyACommittedOwnedShipmentAtItsDestination()
+    {
+        const int charge = 215;
+        const int destination = 60003760;
+        using CapsuleerHaulerTests.Fixture fixture = new();
+        var founder = fixture.Founder();
+        using var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
+        var live = host.GetRequiredService<LiveWorld>();
+        long pilot = founder.PilotId;
+        long ship = founder.FounderShipId;
+        FreightManifest manifest;
+        using (var setup = live.Economy.Begin())
+        {
+            var cargo = setup
+                .Add(
+                    new OwnedItem
+                    {
+                        Id = setup.NextItemId(),
+                        OwnerId = pilot,
+                        LocationId = ship,
+                        TypeId = charge,
+                        FlagId = (int)InventoryFlag.Cargo,
+                        Quantity = 4,
+                    }
+                )
+                .Entity;
+            var other = setup
+                .Add(
+                    new OwnedItem
+                    {
+                        Id = setup.NextItemId(),
+                        OwnerId = pilot,
+                        LocationId = ship,
+                        TypeId = charge,
+                        FlagId = (int)InventoryFlag.Cargo,
+                        Quantity = 2,
+                    }
+                )
+                .Entity;
+            manifest = new(0, destination, [new(cargo.Id, charge, 4), new(other.Id, charge, 2)]);
+            setup.Commit();
+        }
+        using (var disabled = live.Economy.Begin())
+        {
+            var partial = manifest with { Stacks = [manifest.Stacks[0] with { Quantity = 1 }] };
+            CapsuleerFreight.Deliver(disabled, pilot, ship, destination, partial);
+            disabled.Commit();
+        }
+        Assert.Equal(0, live.CapsuleerReplayWork.Deliveries);
+        live.MeasureBotReplay = true;
+        using (var wrongStation = live.Economy.Begin())
+        {
+            var partial = manifest with { Stacks = [manifest.Stacks[1] with { Quantity = 1 }] };
+            CapsuleerFreight.Deliver(wrongStation, pilot, ship, 60015157, partial);
+            wrongStation.Commit();
+        }
+        Assert.Equal(0, live.CapsuleerReplayWork.Deliveries);
+        using (var rolledBack = live.Economy.Begin())
+        {
+            CapsuleerFreight.Deliver(rolledBack, pilot, ship, destination, manifest);
+            Assert.Equal(0, live.CapsuleerReplayWork.Deliveries);
+        }
+        Assert.Equal(0, live.CapsuleerReplayWork.Deliveries);
+        using (var committed = live.Economy.Begin())
+        {
+            CapsuleerFreight.Deliver(committed, pilot, ship, destination, manifest);
+            Assert.Equal(0, live.CapsuleerReplayWork.Deliveries);
+            committed.Commit();
+        }
+        Assert.Equal(1, live.CapsuleerReplayWork.Deliveries);
+        using (var empty = live.Economy.Begin())
+        {
+            CapsuleerFreight.Deliver(empty, pilot, ship, destination, manifest);
+            empty.Commit();
+        }
+        Assert.Equal(1, live.CapsuleerReplayWork.Deliveries);
+    }
+
+    [Fact]
     public void FreightEditorRoundTripsAndRejectsInvalidBudgetsAndTypeIds()
     {
         var policy = new CapsuleerFreightPolicy(false, 10, 20, 30, 40, 50, 60, 70, "34, 215");
@@ -188,6 +267,7 @@ public sealed class FreightTests
         Assert.All(manifest.Stacks, stack => Assert.Equal(215, stack.TypeId));
         using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
         var live = host.GetRequiredService<LiveWorld>();
+        live.MeasureBotReplay = true;
         using CatalogDbContext catalog = new(f.Database.CatalogPath);
         using (var action = live.Economy.Begin())
         {
@@ -215,8 +295,10 @@ public sealed class FreightTests
                 Eden.World.Characters.PilotInteractionHistoryStore.Player(action, attacker, attacker.ActiveShipId)
             );
             action.SaveChanges();
+            Assert.Equal(0, live.CapsuleerReplayWork.BotHullLosses);
             action.Commit();
         }
+        Assert.Equal(1, live.CapsuleerReplayWork.BotHullLosses);
         await live.FlushAsync();
         using WorldDbContext reopened = new(f.Database.Path);
         var wreck = reopened.Set<WorldWreck>().Single(w => w.ShipId == founder.FounderShipId);

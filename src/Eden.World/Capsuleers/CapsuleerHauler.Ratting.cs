@@ -14,6 +14,7 @@ using Eden.World.Docking;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Loot;
+using Eden.World.Runtime.Economy;
 using Microsoft.EntityFrameworkCore;
 
 namespace Eden.World.Capsuleers;
@@ -363,6 +364,13 @@ internal sealed partial class CapsuleerHauler
                 Fly();
                 if (Pilot.Position is null)
                 {
+                    if (
+                        Pilot.StationId == activity.StationId
+                        && _operation.World is EconomyTransaction { BotReplayOwner: { } replay } world
+                    )
+                    {
+                        world.AfterCommit(replay.CountCapsuleerReturnedSortie);
+                    }
                     _work = Work with { Ratting = null };
                 }
                 break;

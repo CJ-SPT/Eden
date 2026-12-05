@@ -6,15 +6,12 @@ using System.Threading.Channels;
 using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Structures;
 using Eden.Gameplay.Capsuleers;
-using Eden.Gameplay.Docking;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Server;
 using Eden.Server.Maintenance;
 using Eden.World.Capsuleers;
-using Eden.World.Configuration;
 using Eden.World.Runtime;
 using Eden.World.Storage;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.Combat;
@@ -50,6 +47,29 @@ public sealed partial class ServerPerformanceReplayTests
     private sealed record ThroughputVisit(int System, PerformanceSample Total, IReadOnlyList<PerformanceSample> Phases);
 
     private sealed record ThroughputJobProgress(int Tracked, int Advanced, int UnchangedDue, int UnchangedFuture, int Missing);
+
+    private sealed record ThroughputAdmissionSample(
+        double Seconds,
+        int Scheduled,
+        int Saved,
+        int WaitingStarts,
+        int Due,
+        double OldestDueMilliseconds,
+        long Completed,
+        long Failures,
+        long WorkingSetBytes,
+        long PeakWorkingSetBytes
+    );
+
+    private sealed record ThroughputAdmission(
+        int Target,
+        int TimeoutSeconds,
+        bool Reached,
+        ThroughputAdmissionSample Final,
+        IReadOnlyList<ThroughputAdmissionSample> Samples,
+        IReadOnlyList<WorldCheckpoint> Checkpoints,
+        string? LastFailure
+    );
 
     private sealed record ThroughputPvpPilot(CapsuleerCareer FounderCareer, int? OriginRegionId, CapsuleerPvpPacing? Pacing);
 
@@ -101,6 +121,12 @@ public sealed partial class ServerPerformanceReplayTests
         }
         bool verifyGameplaySql = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_VERIFY_ZERO_SQL") == "1";
         bool measurePvpPacing = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_PVP_PACING") == "1";
+        bool admissionOnly = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_ADMISSION_ONLY") == "1";
+        bool nativeCheckpoints = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_NATIVE_CHECKPOINTS") == "1";
+        bool prepare = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_PREPARATION") == "1";
+        bool resumeOccupied = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_RESUME_OCCUPIED") == "1";
+        bool maintainMarket = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_MARKET_MAINTENANCE") == "1";
+        bool traceWorker = verifyGameplaySql || Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_WORKER_TRACE") != "0";
         systems = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_SYSTEMS") ?? systems.ToString());
         int observers = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_OBSERVERS") ?? "1");
         int seconds = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_SECONDS") ?? "600");
@@ -108,6 +134,13 @@ public sealed partial class ServerPerformanceReplayTests
             ? int.Parse(minimum)
             : null;
         int admissionTimeout = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_ADMISSION_SECONDS") ?? "0");
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(systems);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(observers);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(seconds);
+        if (admissionOnly && (requiredPilots is not > 0 || admissionTimeout <= 0))
+        {
+            throw new InvalidOperationException("Admission-only mode requires a positive minimum pilot count and admission timeout.");
+        }
         long observerPilot = long.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_OBSERVER_PILOT") ?? "90000006");
         long observerAccount = long.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_OBSERVER_ACCOUNT") ?? "1000003");
         var startTime = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_START_UTC") is { } start
@@ -156,21 +189,10 @@ public sealed partial class ServerPerformanceReplayTests
             ThroughputClock clock = new(startTime);
             File.AppendAllText(progress, "Initializing copied world.\n");
             WorldInitialization.Initialize(database, clock);
-            if (Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_ACTIVE_PILOT_CAP") is { } cap)
-            {
-                int activePilotCap = int.Parse(cap, CultureInfo.InvariantCulture);
-                WorldConfigurationStore store = new(database, clock);
-                var state = store.Read();
-                var draft = state.Active.Draft;
-                var settings = draft.Settings with { Capsuleers = draft.Settings.Capsuleers with { ActivePilotCap = activePilotCap } };
-                store.Save(state.Generation, draft with { Settings = settings }, "Throughput replay");
-                WorldConfigurationStore.Activate(database, clock);
-                CapsuleerPopulationActivation.Apply(database, clock);
-                Assert.Equal(activePilotCap, database.Settings.Capsuleers.ActivePilotCap);
-                File.AppendAllText(progress, $"Set copied world's active pilot cap to {activePilotCap}.\n");
-            }
+            ConfigureThroughputWorld(database, clock, progress);
             int[] communities;
             int[] explorationSystems;
+            int[] populatedSystems;
             using (WorldDbContext world = new(database.Path))
             {
                 var reportedCommunities = world
@@ -179,7 +201,7 @@ public sealed partial class ServerPerformanceReplayTests
                     .Select(agent => agent.CommunitySystemId)
                     .Distinct()
                     .ToHashSet();
-                communities = world
+                populatedSystems = world
                     .Set<SavedCapsuleerAgent>()
                     .GroupBy(agent => agent.CommunitySystemId)
                     .Select(group => new { System = group.Key, Pilots = group.Count() })
@@ -187,17 +209,19 @@ public sealed partial class ServerPerformanceReplayTests
                     .OrderByDescending(group => reportedCommunities.Contains(group.System))
                     .ThenBy(group => Math.Abs(group.Pilots - 14))
                     .ThenBy(group => group.System)
-                    .Take(systems)
                     .Select(group => group.System)
                     .ToArray();
+                communities = populatedSystems.Take(systems).ToArray();
+                Assert.NotEmpty(communities);
                 explorationSystems = communities;
-                if (Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_RESUME_OCCUPIED") == "1")
+                if (resumeOccupied)
                 {
                     var outsideCommunities = SavedCapsuleerSystems(database, world, communities).Except(communities).Order().ToArray();
                     explorationSystems = [.. communities, .. outsideCommunities];
                     File.AppendAllText(progress, $"Additional saved ship systems to visit: {string.Join(", ", outsideCommunities)}.\n");
                 }
             }
+            var seededObservers = PrepareThroughputObservers(database, observerPilot, observerAccount, observers - 1, populatedSystems);
             using var host = ServerServices.Build(database, clock, liveWorld: true);
             if (verifyGameplaySql)
             {
@@ -205,8 +229,43 @@ public sealed partial class ServerPerformanceReplayTests
                 ServerStartup.WarmCatalogs(host, database);
             }
             using var player = new ReplayPlayer(host, clock, observerPilot, observerAccount, Report);
-            using var additional = new ThroughputObservers(host, clock, observers - 1, player.Context.Pilot, Report);
+            using var additional = new ThroughputObservers(host, clock, seededObservers, Report);
             ReplayPlayer[] players = [player, .. additional.Players];
+            Assert.Equal(observers, players.Length);
+            var configuration = new
+            {
+                Source = Path.GetFullPath(source),
+                StartUtc = startTime,
+                systems,
+                Communities = communities,
+                ExplorationSystems = explorationSystems,
+                Observers = players.Select(observer => new { observer.Context.Pilot.PilotId, observer.Context.Pilot.SystemId }).ToArray(),
+                RequestedObservers = observers,
+                backlog,
+                seconds,
+                AdmissionOnly = admissionOnly,
+                AdmissionTimeoutSeconds = admissionTimeout,
+                MinimumPilots = requiredPilots,
+                database.Settings.Capsuleers.ActivePilotCap,
+                database.Settings.Capsuleers.EarnedPvpShips,
+                database.Settings.Economy.StandardMarket,
+                database.Settings.Simulation.CheckpointSeconds,
+                NativeCheckpoints = nativeCheckpoints,
+                MarketMaintenance = maintainMarket,
+                PrepareUnvisited = prepare,
+                ResumeOccupied = resumeOccupied,
+                VerifyGameplaySql = verifyGameplaySql,
+                WorkerTracing = traceWorker,
+                MeasurePvpPacing = measurePvpPacing,
+                ImmutableCatalogLinks = immutableCatalogs is not null,
+                Environment.ProcessorCount,
+                System.Runtime.GCSettings.IsServerGC,
+                GcHeapHardLimit = Environment.GetEnvironmentVariable("DOTNET_GCHeapHardLimit"),
+                FileBackedWorld = database.Settings.Simulation.DiskBackedWorld
+                    ?? Environment.GetEnvironmentVariable("EDEN_LIVE_SQLITE_FILE") == "1",
+                FileBackedCheckpointCapture = database.Settings.Simulation.DiskBackedWorld
+                    ?? Environment.GetEnvironmentVariable("EDEN_CHECKPOINT_CAPTURE_FILE") == "1",
+            };
             var maintenance = host.GetRequiredService<CapsuleerMaintenance>();
             var diagnostics = host.GetRequiredService<ICapsuleerDiagnostics>();
             var live = host.GetRequiredService<LiveWorld>();
@@ -239,7 +298,7 @@ public sealed partial class ServerPerformanceReplayTests
             List<ThroughputVisit> visits = [];
             var exploration = Stopwatch.StartNew();
             long beforeExploration = GC.GetAllocatedBytesForCurrentThread();
-            using (var explorer = host.GetRequiredService<IHumanPresence>().Select(90000001, communities[0]))
+            using (var explorer = host.GetRequiredService<IHumanPresence>().Select(1_900_009_999, communities[0]))
             {
                 foreach (int system in explorationSystems)
                 {
@@ -278,7 +337,7 @@ public sealed partial class ServerPerformanceReplayTests
                                 }
                             );
                     explorer.Transfer(system);
-                    if (Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_PREPARATION") == "1")
+                    if (prepare)
                     {
                         host.GetRequiredService<ICapsuleerBackgroundPreparation>().PrepareNext();
                     }
@@ -300,7 +359,6 @@ public sealed partial class ServerPerformanceReplayTests
             {
                 clock.Offset = TimeSpan.FromSeconds(70);
             }
-            bool traceWorker = verifyGameplaySql || Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_WORKER_TRACE") != "0";
             using var metrics = Eden.Infrastructure.Diagnostics.SessionPerformance.Begin(
                 "sustained bot worker",
                 Report,
@@ -314,22 +372,41 @@ public sealed partial class ServerPerformanceReplayTests
             maintenance.Start();
             var activityRewards = host.GetRequiredService<ActivityRewardMaintenance>();
             activityRewards.Start();
-            var marketMaintenance =
-                Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_MARKET_MAINTENANCE") == "1"
-                    ? host.GetRequiredService<MarketMaintenance>()
-                    : null;
+            var marketMaintenance = maintainMarket ? host.GetRequiredService<MarketMaintenance>() : null;
             marketMaintenance?.Start();
             var populationMaintenance = host.GetRequiredService<CapsuleerPopulationMaintenance>();
-            if (Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_PREPARATION") == "1")
+            if (prepare)
             {
                 populationMaintenance.Start();
             }
-            var admission = Stopwatch.StartNew();
+            ThroughputAdmission? admission = null;
             if (admissionTimeout > 0 && requiredPilots is { } admissionTarget)
             {
-                await WaitForThroughputPopulation(diagnostics, live, admissionTarget, admissionTimeout, progress);
+                admission = await WaitForThroughputPopulation(
+                    diagnostics,
+                    live,
+                    admissionTarget,
+                    admissionTimeout,
+                    progress,
+                    nativeCheckpoints
+                );
+                File.WriteAllText(
+                    Path.Combine(destination, name + ".admission.json"),
+                    JsonSerializer.Serialize(new { configuration, admission })
+                );
             }
-            admission.Stop();
+            if (admissionOnly)
+            {
+                await StopWorkers();
+                output.WriteLine(
+                    $"Admission scheduled {admission!.Final.Scheduled}/{admission.Target} after {admission.Final.Seconds:F1}s."
+                );
+                return;
+            }
+            if (admission is not null)
+            {
+                Assert.True(admission.Reached, $"Admitted {admission.Final.Scheduled}/{admission.Target} pilots before the timeout.");
+            }
             Dictionary<long, long>? startingSequences = null;
             if (requiredPilots is not null)
             {
@@ -343,6 +420,7 @@ public sealed partial class ServerPerformanceReplayTests
             var pvpStart = measurePvpPacing ? CaptureThroughputPvpPacing(live, database) : null;
             long completedAtStart = diagnostics.Read().CompletedActions;
             long paidAtStart = scheduler.PaidCollections;
+            var workAtStart = live.CapsuleerReplayWork;
             long parallelBatchesAtStart = scheduler.ParallelSubwarpBatches;
             long parallelSamplesAtStart = scheduler.ParallelSubwarpSamples;
             int generation2AtStart = GC.CollectionCount(2);
@@ -353,6 +431,7 @@ public sealed partial class ServerPerformanceReplayTests
             long timedAllocations = 0;
             bool allocationSamplesMonotonic = true;
             long arrivalsStarted = Stopwatch.GetTimestamp();
+            DateTimeOffset measurementStartedAt = clock.GetUtcNow();
             Stopwatch elapsed = Stopwatch.StartNew();
             ConcurrentQueue<ThroughputRequest> requests = new();
             List<Task> pendingRequests = [];
@@ -395,7 +474,6 @@ public sealed partial class ServerPerformanceReplayTests
                 await Task.WhenAll(pendingRequests);
             });
             ConcurrentQueue<WorldCheckpoint> checkpointReports = [];
-            bool nativeCheckpoints = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_NATIVE_CHECKPOINTS") == "1";
             var checkpoints = nativeCheckpoints
                 ? Task.CompletedTask
                 : FlushThroughputCheckpoints(live, elapsed, seconds, checkpointReports);
@@ -489,29 +567,32 @@ public sealed partial class ServerPerformanceReplayTests
                 );
                 Assert.Equal(0, state.Failures);
             }
+            DateTimeOffset measurementEndedAt = clock.GetUtcNow();
             double cpuMilliseconds = (process.TotalProcessorTime - startedCpu).TotalMilliseconds;
             long completedDuringReplay = previousCompleted - completedAtStart;
             long paidDuringReplay = scheduler.PaidCollections - paidAtStart;
+            var workAtEnd = live.CapsuleerReplayWork;
             await arrivals;
             foreach (var session in sessions)
             {
                 session.Dispose();
             }
-            populationMaintenance.Dispose();
-            maintenance.Dispose();
-            activityRewards.Dispose();
-            await checkpoints;
-            if (marketMaintenance is not null)
-            {
-                await marketMaintenance.DisposeAsync();
-                Assert.Null(marketMaintenance.LastFailure);
-            }
+            await StopWorkers(checkpoints);
             long stoppedAt = startingSequences is null ? 0 : host.GetRequiredService<IHumanPresence>().Read().ElapsedTicks;
+            var beforeFlush = live.LastCheckpoint;
+            var flush = Stopwatch.StartNew();
             await live.FlushAsync();
+            flush.Stop();
+            var finalFlush = live.LastCheckpoint != beforeFlush ? live.LastCheckpoint : null;
             if (live.LastCheckpoint is { } finalCheckpoint)
             {
                 checkpointReports.Enqueue(finalCheckpoint);
             }
+            var timedCheckpoints = live
+                .RecentCheckpoints.Where(checkpoint =>
+                    checkpoint.CompletedAt >= measurementStartedAt && checkpoint.CompletedAt <= measurementEndedAt
+                )
+                .ToArray();
             var jobProgress = startingSequences is null ? null : ReadThroughputJobProgress(live, startingSequences, stoppedAt);
             var pvpPacing = pvpStart is null ? null : SummarizeThroughputPvpPacing(pvpStart, CaptureThroughputPvpPacing(live, database));
 
@@ -524,17 +605,31 @@ public sealed partial class ServerPerformanceReplayTests
                         observers,
                         backlog,
                         seconds,
+                        Configuration = configuration,
                         RecoveredSeconds = recovered,
                         SetupMilliseconds = setup.Elapsed.TotalMilliseconds,
-                        AdmissionMilliseconds = admission.Elapsed.TotalMilliseconds,
+                        AdmissionMilliseconds = (admission?.Final.Seconds ?? 0) * 1000,
+                        Admission = admission,
                         CompletedDuringReplay = completedDuringReplay,
                         PaidCollectionsDuringReplay = paidDuringReplay,
+                        ProductiveWork = new
+                        {
+                            Deliveries = workAtEnd.Deliveries - workAtStart.Deliveries,
+                            ReturnedSorties = workAtEnd.ReturnedSorties - workAtStart.ReturnedSorties,
+                            BotHullLosses = workAtEnd.BotHullLosses - workAtStart.BotHullLosses,
+                        },
+                        WarmOperations = SummarizeThroughputRequests(requests),
                         ExplorationMilliseconds = exploration.Elapsed.TotalMilliseconds,
                         ExplorationAllocatedBytes = explorationBytes,
                         ColdSamples = cold,
                         ColdOwnership = coldOwnership,
                         Visits = visits,
                         Checkpoints = checkpointReports.DistinctBy(checkpoint => checkpoint.CompletedAt).ToArray(),
+                        TimedCheckpoints = timedCheckpoints,
+                        FinalFlush = finalFlush,
+                        FinalFlushMilliseconds = flush.Elapsed.TotalMilliseconds,
+                        MeasurementStartedAt = measurementStartedAt,
+                        MeasurementEndedAt = measurementEndedAt,
                         NpcPopulation = live.NpcPopulationCounts.ToArray(),
                         MeasurementTimestamp = arrivalsStarted,
                         TimestampFrequency = Stopwatch.Frequency,
@@ -592,6 +687,22 @@ public sealed partial class ServerPerformanceReplayTests
             if (File.Exists(Path.Combine(source, "manifest.json")))
             {
                 File.Copy(Path.Combine(source, "manifest.json"), Path.Combine(destination, name + ".manifest.json"), overwrite: true);
+            }
+
+            async Task StopWorkers(Task? checkpointRun = null)
+            {
+                populationMaintenance.Dispose();
+                maintenance.Dispose();
+                activityRewards.Dispose();
+                if (checkpointRun is not null)
+                {
+                    await checkpointRun;
+                }
+                if (marketMaintenance is not null)
+                {
+                    await marketMaintenance.DisposeAsync();
+                    Assert.Null(marketMaintenance.LastFailure);
+                }
             }
             output.WriteLine($"Systems={systems} backlog={backlog} recovered={recovered} scheduled={diagnostics.Read().ScheduledAgents}");
             if (verifyGameplaySql)
@@ -882,42 +993,83 @@ public sealed partial class ServerPerformanceReplayTests
         File.AppendAllText(progress, $"Prepared roster in {elapsed.Elapsed.TotalSeconds:F1}s.\n");
     }
 
-    private static async Task WaitForThroughputPopulation(
+    private static async Task<ThroughputAdmission> WaitForThroughputPopulation(
         ICapsuleerDiagnostics diagnostics,
         LiveWorld live,
         int target,
         int timeoutSeconds,
-        string progress
+        string progress,
+        bool nativeCheckpoints
     )
     {
         Stopwatch elapsed = Stopwatch.StartNew();
-        int nextCheckpoint = 15;
+        var checkpointAtStart = live.LastCheckpoint;
+        using var process = Process.GetCurrentProcess();
+        List<ThroughputAdmissionSample> samples = [];
+        const int intervalSeconds = 15;
+        double nextReport = 0;
         while (true)
         {
             var state = diagnostics.Read();
-            if (state.ScheduledAgents >= target)
+            double seconds = elapsed.Elapsed.TotalSeconds;
+            bool reached = state.ScheduledAgents >= target && state.Failures == 0;
+            bool stopped = reached || state.Failures != 0 || seconds >= timeoutSeconds;
+            if (stopped || seconds >= nextReport)
             {
-                File.AppendAllText(progress, $"Admitted {state.ScheduledAgents} pilots after {elapsed.Elapsed.TotalSeconds:F1}s.\n");
-                return;
-            }
-            Assert.Equal(0, state.Failures);
-            Assert.True(
-                elapsed.Elapsed.TotalSeconds < timeoutSeconds,
-                $"Admission timed out at {state.ScheduledAgents} scheduled, {state.Population.Agents} saved and {state.DueJobs} due."
-            );
-            if (elapsed.Elapsed.TotalSeconds >= nextCheckpoint)
-            {
-                await live.FlushAsync();
-                nextCheckpoint += 15;
+                process.Refresh();
+                ThroughputAdmissionSample sample = new(
+                    seconds,
+                    state.ScheduledAgents,
+                    state.Population.Agents,
+                    state.WaitingBackgroundStarts,
+                    state.DueJobs,
+                    TimeSpan.FromTicks(state.OldestDelayTicks).TotalMilliseconds,
+                    state.CompletedActions,
+                    state.Failures,
+                    process.WorkingSet64,
+                    process.PeakWorkingSet64
+                );
+                samples.Add(sample);
                 File.AppendAllText(
                     progress,
-                    $"admission={elapsed.Elapsed.TotalSeconds:F1}s scheduled={state.ScheduledAgents} "
-                        + $"saved={state.Population.Agents} due={state.DueJobs}\n"
+                    $"admission={seconds:F1}s scheduled={sample.Scheduled} saved={sample.Saved} waiting={sample.WaitingStarts} "
+                        + $"due={sample.Due} ageMs={sample.OldestDueMilliseconds:F1} rssBytes={sample.WorkingSetBytes}\n"
                 );
+                if (stopped)
+                {
+                    var checkpoints = live
+                        .RecentCheckpoints.Where(checkpoint =>
+                            checkpointAtStart is null || checkpoint.CompletedAt > checkpointAtStart.CompletedAt
+                        )
+                        .ToArray();
+                    return new(target, timeoutSeconds, reached, sample, samples, checkpoints, state.LastFailure);
+                }
+                if (!nativeCheckpoints && nextReport > 0)
+                {
+                    await live.FlushAsync();
+                }
+                nextReport += intervalSeconds;
             }
             await Task.Delay(TimeSpan.FromSeconds(1));
         }
     }
+
+    private static object SummarizeThroughputRequests(IEnumerable<ThroughputRequest> requests) =>
+        requests
+            .Where(request => request.ArrivalSecond > LatencyWarmupSeconds)
+            .GroupBy(request => request.Result.Operation)
+            .OrderBy(group => group.Key, StringComparer.Ordinal)
+            .Select(group => new
+            {
+                Operation = group.Key,
+                Requests = group.Count(),
+                P95Milliseconds = ThroughputPercentile(group.Select(request => request.Total), 0.95),
+                P99Milliseconds = ThroughputPercentile(group.Select(request => request.Total), 0.99),
+                Sql = group.Sum(request => request.Result.Sql),
+                Connections = group.Sum(request => request.Result.Connections),
+                FittingBuilds = group.Sum(request => request.Result.Fits),
+            })
+            .ToArray();
 
     private static async Task WriteThroughputLog(string path, ChannelReader<string> reports)
     {
@@ -927,33 +1079,6 @@ public sealed partial class ServerPerformanceReplayTests
         await foreach (string line in reports.ReadAllAsync())
         {
             await log.WriteLineAsync(line);
-        }
-    }
-
-    private sealed class ThroughputObservers : IDisposable
-    {
-        internal List<ReplayPlayer> Players { get; } = [];
-
-        internal ThroughputObservers(ServiceProvider host, TimeProvider clock, int count, DockedPilot primary, Action<string> report)
-        {
-            (long Pilot, long Account)[] identities = [(90000001, 1000001), (90000002, 1000002), (90000004, 1000004)];
-            var ships = host.GetRequiredService<Eden.World.Docking.SqliteWorld>();
-            foreach (var identity in identities.Where(identity => identity.Pilot != primary.PilotId).Take(count))
-            {
-                var pilot =
-                    ships.FindPilot(identity.Account, identity.Pilot)
-                    ?? throw new InvalidOperationException($"Saved observer {identity.Pilot} is unavailable.");
-                ships.SetPosition(pilot.ShipId, new(primary.X + 2000000 + Players.Count * 100000, primary.Y, primary.Z), primary.SystemId);
-                Players.Add(new(host, clock, identity.Pilot, identity.Account, report));
-            }
-        }
-
-        public void Dispose()
-        {
-            foreach (var player in Players)
-            {
-                player.Dispose();
-            }
         }
     }
 }

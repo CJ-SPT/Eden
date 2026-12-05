@@ -344,8 +344,9 @@ internal static class CapsuleerFreight
         return true;
     }
 
-    internal static void Deliver(WorldAction world, long pilot, long ship, FreightManifest freight)
+    internal static void Deliver(WorldAction world, long pilot, long ship, int station, FreightManifest freight)
     {
+        var replay = station == freight.Destination ? (world as EconomyTransaction)?.BotReplayOwner : null;
         foreach (var stack in freight.Stacks)
         {
             if (
@@ -356,6 +357,11 @@ internal static class CapsuleerFreight
             )
             {
                 continue;
+            }
+            if (replay is not null && item.Quantity > 0 && stack.Quantity > 0)
+            {
+                world.AfterCommit(replay.CountCapsuleerDelivery);
+                replay = null;
             }
             if (item.Quantity <= stack.Quantity)
             {

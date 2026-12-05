@@ -6,6 +6,108 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Bot admission and sustained useful work
+
+The throughput replay measures admission separately from steady-state activity. Admission reports the scheduled
+population, due queue, and time to the requested population. During a steady-state run, each observer sends full
+session frames and regional market requests. Native checkpoint timing and final flush timing are reported separately
+from the request samples.
+
+The replay records settled mining collections, delivered freight, and returned local sorties alongside action
+counts and queue age. Freight counts when the manifest delivers owned items. A sortie counts when a ratter or a
+local patrol docks at its return station, including a safe retreat. Hull losses count after their ordinary world transaction commits.
+The optional pacing report groups recorded PvP milestones by founder career and origin region.
+
+### Automated validation
+
+The Release solution build took 15.21 seconds with zero warnings or errors. The exact selection passed 10 cases
+in 19.63 seconds. It selected `ReplayCountsOnlyACommittedOwnedShipmentAtItsDestination`,
+`HaulerWreckRetainsTheScannableStacksAcrossCheckpoint`, `TravelerRatsUnobservedAndPausesWhenTheLastHumanLeaves`,
+`BotFundsRegionalKitOrdersAndHaulsManufacturedStockAcrossRestarts`, and `SustainedPercentilesSortArrivalOrder`.
+
+The matched steady-state runs used independent copies of the frozen HostCram Standard-market save on `e359555a`
+with the replay instrumentation in this section. Each replay used 6,000 enabled bots, 955 community visits,
+three observers in systems `30045344`, `30003453`, and `30003020`,
+150 timed seconds, a 30-second native checkpoint interval, and separate market maintenance. The Windows 11
+workstation ran Release with four logical processors exposed, server GC, a 6 GiB managed heap limit, and file-backed
+SQLite and checkpoint capture. The optional immutable-catalog symlinks required a Windows privilege unavailable
+to the test process, so both runs used ordinary private copies.
+
+| Measurement | Run A | Run B |
+| --- | ---: | ---: |
+| Completed bot actions | 272,881 | 273,033 |
+| Paid mining collections | 13,392 | 13,355 |
+| Returned sorties | 64 | 64 |
+| Delivered freight / bot hull losses | 0 / 0 | 0 / 0 |
+| Oldest due job age p95, final half | 283.17 ms | 303.74 ms |
+| Warm session frame p95 / p99 | 15.33 / 17.46 ms | 15.46 / 19.14 ms |
+| Warm regional best-ask p95 / p99 | 20.10 / 22.59 ms | 16.63 / 22.01 ms |
+| Peak sampled working set | 3.76 GiB | 3.64 GiB |
+| Process CPU time | 99.61 s | 105.11 s |
+| Native checkpoints during measurement | 5 | 5 |
+| Median checkpoint wait / capture | 357.64 / 22.94 ms | 347.83 / 24.43 ms |
+| Median checkpoint projection / copy / write | 1,443.85 / 932.73 / 751.25 ms | 1,521.97 / 1,015.34 / 788.93 ms |
+| Final flush wall time | 3.09 s | 3.57 s |
+
+The request workload produced 450 completed requests per run. All 360 warm requests in each run recorded zero SQL
+commands, connections and fitting builds. Neither run recorded a scheduler failure. Of the 6,000 tracked jobs,
+5,999 advanced and one had a future deadline. The matched configurations and outcome checks were verified against
+both JSON reports. Command elapsed times were 221.89 seconds and 214.55 seconds, including copy, startup and final flush.
+The frozen save has earned PvP acquisition disabled. The observed windows establish paid mining and sortie activity.
+The focused settlement replays verify freight and loss counting.
+
+The separate cold admission probe requested 10,000 bots after visiting one community, with one continuing observer
+and the save's 300-second native checkpoint interval. It went from 11 scheduled pilots at the admission boundary to
+3,836 in 240.28 seconds, with 2,581 queued to start. The final sample held 131 due jobs, an oldest due age of 44.40 ms,
+and zero scheduler failures. No native checkpoint fell inside the admission window. The command took 296.77 seconds
+including copy, startup and teardown. Sustained capacity at 10,000 remains unverified.
+
+To repeat the measurement, set `EDEN_BOT_REPLAY_SOURCE` to the frozen save and `EDEN_PERFORMANCE_OUTPUT` to a
+separate report directory. Select the exact `Eden.Protocol.Tests.Combat.ServerPerformanceReplayTests.ReplaySustainedBotThroughput`
+method in Release with the configuration below. Supply the recorded observer pilot and account IDs if using this save.
+
+```text
+EDEN_BOT_REPLAY_CASE=900-False
+EDEN_BOT_REPLAY_SYSTEMS=955
+EDEN_BOT_REPLAY_MINIMUM_PILOTS=6000
+EDEN_BOT_REPLAY_ADMISSION_SECONDS=240
+EDEN_BOT_REPLAY_RESUME_OCCUPIED=1
+EDEN_BOT_REPLAY_OBSERVERS=3
+EDEN_BOT_REPLAY_OBSERVER_PILOT=90000001
+EDEN_BOT_REPLAY_OBSERVER_ACCOUNT=1000001
+EDEN_BOT_REPLAY_START_UTC=2026-11-22T21:06:39Z
+EDEN_BOT_REPLAY_SECONDS=150
+EDEN_BOT_REPLAY_NATIVE_CHECKPOINTS=1
+EDEN_BOT_REPLAY_CHECKPOINT_SECONDS=30
+EDEN_BOT_REPLAY_MARKET_MAINTENANCE=1
+EDEN_BOT_REPLAY_WORKER_TRACE=0
+EDEN_BOT_REPLAY_PVP_PACING=1
+EDEN_CHECKPOINT_CAPTURE_FILE=1
+EDEN_LIVE_SQLITE_FILE=1
+DOTNET_PROCESSOR_COUNT=4
+DOTNET_gcServer=1
+DOTNET_GCHeapHardLimit=0x180000000
+```
+
+For the cold admission case, also set `EDEN_BOT_REPLAY_ADMISSION_ONLY=1` and `EDEN_BOT_REPLAY_ACTIVE_PILOT_CAP=10000`,
+change `EDEN_BOT_REPLAY_MINIMUM_PILOTS` to `10000` and set `EDEN_BOT_REPLAY_SYSTEMS` and `EDEN_BOT_REPLAY_OBSERVERS`
+to `1`. Clear the occupied-system and checkpoint-interval overrides to preserve the cold start and saved cadence.
+Each invocation selects one measured theory case. The other cases return before opening the save.
+
+After `main` advanced to `6865ee1f`, the integrated Release solution build passed in 35.62 seconds with zero
+warnings or errors, and the same 10 focused cases passed in 15.52 seconds. Changed-file .NET style, CSharpier,
+the Markdown anchor check and both Python policy suites passed. The frozen source world checksum was unchanged.
+The repository-wide width check reported existing findings outside the milestone. Reports are under ignored
+`artifacts/bot-milestone-validation/capacity/`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+Repeat the matched workload on the dedicated server with its deployment checkpoint interval and resource limits.
+
 ## Concurrent subwarp sampling across systems
 
 The maintenance scheduler can calculate one-second miner subwarp samples for up to four distinct offscreen systems

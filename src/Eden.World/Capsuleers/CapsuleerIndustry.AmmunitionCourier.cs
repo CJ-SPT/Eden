@@ -224,6 +224,7 @@ internal sealed partial class CapsuleerIndustry
             owner = courier.PilotId;
             flag = (int)InventoryFlag.Hangar;
         }
+        var replay = world.BotReplayOwner;
         foreach (var stack in freight.Stacks)
         {
             if (
@@ -242,6 +243,11 @@ internal sealed partial class CapsuleerIndustry
             if (item.Quantity == 0)
             {
                 world.Remove(item);
+            }
+            if (replay is not null && delivered > 0)
+            {
+                world.AfterCommit(replay.CountCapsuleerDelivery);
+                replay = null;
             }
         }
     }

@@ -549,6 +549,7 @@ public sealed partial class PilotSpaceActivitiesTests
         const int distant = 30000142;
         presence.Update(observer, distant);
         var live = host.GetRequiredService<LiveWorld>();
+        live.MeasureBotReplay = true;
         var scheduler = host.GetRequiredService<ICapsuleerScheduler>();
         var maintenance = host.GetRequiredService<CapsuleerMaintenance>();
         HaulerObservation? state = null;
@@ -563,6 +564,7 @@ public sealed partial class PilotSpaceActivitiesTests
             }
         }
         Assert.NotNull(state!.Work.Ratting);
+        Assert.Equal(0, live.CapsuleerReplayWork.ReturnedSorties);
         Assert.Equal(RattingPhase.TravellingToBelt, state.Work.Ratting.Phase);
         Assert.Equal(40009051L, state.Work.Ratting.Belts.Single());
         long launched = state.Work.Ratting.RemainingTicks;
@@ -612,6 +614,7 @@ public sealed partial class PilotSpaceActivitiesTests
             }
         }
         Assert.True(completed, $"Last phase {state!.Work.Ratting?.Phase}, activity {state.Work.Activity}");
+        Assert.Equal(1, live.CapsuleerReplayWork.ReturnedSorties);
         Assert.Equal(Station, state!.Pilot.StationId);
         Assert.False(live.IsDetailedSystem(SystemId));
         if (!loot)

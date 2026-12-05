@@ -1235,7 +1235,7 @@ internal sealed partial class CapsuleerHauler(
             if (freight is not null)
             {
                 bool intact = EscortedFreightIntact(freight);
-                CapsuleerFreight.Deliver(_operation.World, pilotId, Pilot.ShipId, freight);
+                CapsuleerFreight.Deliver(_operation.World, pilotId, Pilot.ShipId, Pilot.StationId, freight);
                 DeliverRegionalShipment(intact);
             }
             freight = CapsuleerFreight.Load(

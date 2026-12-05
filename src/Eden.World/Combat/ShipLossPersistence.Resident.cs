@@ -233,6 +233,14 @@ internal static partial class ShipLossPersistence
             : MilitiaEnlistmentStore.Effective(world, pilot).HasValue ? MapActivityKind.MilitiaShipLoss
             : MapActivityKind.ShipLoss;
         MapStatisticsStore.Record(world, system, now, kind);
+        if (
+            kind != MapActivityKind.CapsuleLoss
+            && pilot.AccountId == CapsuleerCommunityStore.MinerAccountId
+            && world is EconomyTransaction { BotReplayOwner: { } replay }
+        )
+        {
+            world.AfterCommit(replay.CountCapsuleerHullLoss);
+        }
         return insurance;
     }
 

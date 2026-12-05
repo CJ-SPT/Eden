@@ -319,8 +319,10 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
 
         using var reopened = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
         var restored = reopened.GetRequiredService<LiveWorld>();
+        restored.MeasureBotReplay = true;
         using var occupied = reopened.GetRequiredService<IHumanPresence>().Select(Customer, Home);
         Advance(reopened, observation => observation.Work.CorporationSupply is null && observation.Pilot.StationId == Depot);
+        Assert.Equal(1, restored.CapsuleerReplayWork.Deliveries);
         restored.Economy.Inspect(world =>
         {
             var delivered = world.Filter<OwnedItem>(item => item.OwnerId == buyer).ToArray();

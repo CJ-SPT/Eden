@@ -40,6 +40,8 @@ internal sealed partial class EconomyTransaction(
 
     internal bool NpcMiningFleetsEnabled => owner?.NpcMiningFleetsEnabled == true;
 
+    internal LiveWorld? BotReplayOwner => owner is { MeasureBotReplay: true } ? owner : null;
+
     internal bool ShipCloaked(long ship, long now) =>
         store.Cloaked(ship) || Set<Eden.Data.World.Propulsion.SpatialNavigationState>().Find(ship)?.GateCloakUntil > now;
 
