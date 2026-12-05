@@ -1,0 +1,8 @@
+syntax = "proto3";
+package eve_public.cosmetic.ship.skin.thirdparty.api;
+option csharp_namespace = "Eden.Protocol.Gateway.ShipSkinData.Api";
+
+// Build 3662168 eve_public/cosmetic/ship/skin/thirdparty/api/requests.proto.
+message GetRequest {}
+
+message GetResponse {}

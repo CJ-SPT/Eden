@@ -81,6 +81,13 @@ internal sealed class ShipCosmeticsHandler(IPilotShipSkinLicenses licenses, IPil
         {
             return new PilotCallResult.Failure(error.Message);
         }
+        catch (InvalidOperationException error)
+        {
+            // The resident world may not be loaded (e.g. no LiveWorld for this save path).
+            // Return a clean failure instead of letting it surface as a ServerException;
+            // the client expects a proper error response, not an unexpected exception.
+            return new PilotCallResult.Failure(error.Message);
+        }
     }
 
     private BlueList<ShipSkinLicenseReply> List(long pilotId, int? hullTypeId = null) =>

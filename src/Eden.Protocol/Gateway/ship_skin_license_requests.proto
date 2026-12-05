@@ -7,6 +7,23 @@ import "google/protobuf/timestamp.proto";
 // Build 3662168 eve_public/cosmetic/ship/skin/thirdparty/license/api/requests.proto.
 message GetOwnedRequest {}
 
+message GetRequest {
+  LicenseIdentifier license = 1;
+}
+
+message LicenseIdentifier {
+  CharacterIdentifier character = 1;
+  SkinIdentifier skin = 2;
+}
+
+message CharacterIdentifier {
+  int64 sequential = 1;
+}
+
+message SkinIdentifier {
+  int32 skin_id = 1;
+}
+
 message SkinLicense {
   int32 skin_id = 1;
   google.protobuf.Timestamp expires = 2;
@@ -15,4 +32,8 @@ message SkinLicense {
 
 message GetOwnedResponse {
   repeated SkinLicense licenses = 1;
+}
+
+message GetResponse {
+  SkinLicense license = 1;
 }
