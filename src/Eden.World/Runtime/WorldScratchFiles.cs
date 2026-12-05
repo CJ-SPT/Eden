@@ -8,6 +8,8 @@ internal static class WorldScratchFiles
     private const string LiveSqliteSuffix = ".live-sqlite-";
     private const string StagingSuffix = ".save-";
     private const string Journal = "-journal";
+    private const string Wal = "-wal";
+    private const string SharedMemory = "-shm";
 
     internal static string CreateCapture(string worldPath) => Create(worldPath + CaptureSuffix);
 
@@ -63,6 +65,10 @@ internal static class WorldScratchFiles
             {
                 name = name[..^Journal.Length];
             }
+            else if (name.EndsWith(Wal, comparison) || name.EndsWith(SharedMemory, comparison))
+            {
+                name = name[..^Wal.Length];
+            }
             if (name.Length == 32 && Guid.TryParseExact(name, "N", out _))
             {
                 TryDelete(path);
@@ -89,6 +95,8 @@ internal static class WorldScratchFiles
     {
         TryDelete(path);
         TryDelete(path + Journal);
+        TryDelete(path + Wal);
+        TryDelete(path + SharedMemory);
     }
 
     private static void TryDelete(string path)

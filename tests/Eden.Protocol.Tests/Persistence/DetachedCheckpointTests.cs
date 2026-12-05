@@ -145,7 +145,8 @@ public sealed class DetachedCheckpointTests
                 captureCommands,
                 command =>
                     Assert.True(
-                        command == "PRAGMA data_version" || command.StartsWith("SELECT page_count", StringComparison.Ordinal),
+                        command is "PRAGMA data_version" or "PRAGMA main.page_count"
+                            || command.StartsWith("SELECT page_count", StringComparison.Ordinal),
                         command
                     )
             );

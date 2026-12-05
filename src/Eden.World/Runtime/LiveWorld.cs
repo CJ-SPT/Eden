@@ -63,6 +63,7 @@ internal sealed partial class LiveWorld : IDisposable
     private readonly WorldDatabase _database;
     private readonly SqliteConnection _compatibility;
     private readonly string? _compatibilityFile;
+    private readonly bool _walCheckpointSource;
     private readonly FileStream _ownership;
     private readonly TimeProvider _clock;
     private readonly Action<SqliteConnection, string>? _persist;
@@ -609,20 +610,17 @@ internal sealed partial class LiveWorld : IDisposable
             {
                 disk.Open();
                 // Finish any previous WAL before installing standalone checkpoint files.
-                using var command = disk.CreateCommand();
-                command.CommandText = "PRAGMA journal_mode=DELETE";
-                if (
-                    !string.Equals(
-                        Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture),
-                        "delete",
-                        StringComparison.Ordinal
-                    )
-                )
-                {
-                    throw new IOException("The saved world could not leave WAL mode. Stop other users of this world before opening it.");
-                }
+                UseStandaloneJournal(disk);
                 using var copyPhase = SessionPerformance.Phase("startup.worldCopy");
                 disk.BackupDatabase(_compatibility);
+            }
+            if (_compatibilityFile is not null && _copy is null)
+            {
+                // Only the disposable live image uses WAL. Writers and automatic WAL
+                // checkpoints remain serialized by the persistence owner.
+                using var journal = _compatibility.CreateCommand();
+                journal.CommandText = "PRAGMA main.journal_mode=WAL";
+                _walCheckpointSource = string.Equals(journal.ExecuteScalar() as string, "wal", StringComparison.OrdinalIgnoreCase);
             }
             _observedDataVersion = DataVersion();
             using (WorldDbContext directory = new(_compatibility))
@@ -769,7 +767,7 @@ internal sealed partial class LiveWorld : IDisposable
             return;
         }
         // Limit SQLite's usual page cache size and let the OS reclaim file pages. The scratch image can be
-        // rebuilt from the durable checkpoint after a crash. Keep the rollback journal for transactions.
+        // rebuilt from the durable checkpoint after a crash. Keep SQLite transaction journaling enabled.
         using var command = connection.CreateCommand();
         command.CommandText = "PRAGMA main.cache_size=-32768; PRAGMA main.mmap_size=0; PRAGMA main.synchronous=OFF";
         command.ExecuteNonQuery();
@@ -1071,12 +1069,24 @@ internal sealed partial class LiveWorld : IDisposable
             {
                 disk.Open();
                 snapshot.BackupDatabase(disk);
+                UseStandaloneJournal(disk);
             }
             InstallCheckpointFile(staging, path);
         }
         finally
         {
             WorldScratchFiles.Delete(staging);
+        }
+    }
+
+    private static void UseStandaloneJournal(SqliteConnection disk)
+    {
+        using var command = disk.CreateCommand();
+        command.CommandText = "PRAGMA main.journal_mode=DELETE";
+        SessionPerformance.CheckpointMetadataCommand(command.CommandText);
+        if (!string.Equals(command.ExecuteScalar() as string, "delete", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new IOException("The checkpoint database could not switch to a standalone rollback journal.");
         }
     }
 

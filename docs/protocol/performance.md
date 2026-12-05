@@ -6,6 +6,40 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Disk checkpoints copy a pinned generation
+
+On the 10,000-pilot HostCram replay, one native SQLite step held persistence for 1.22 seconds. Disk-backed
+worlds now use WAL on the disposable live SQLite image when the filesystem supports it. The checkpoint
+captures residents and pins a read transaction on a private connection while it owns persistence. It then
+releases ownership for every native backup step. Legacy SQL writes and resident transactions can advance
+during that copy. Those changes remain pending for the next checkpoint, including on a failed copy.
+SQLite writes and their automatic WAL checkpoints still use the serialized persistence path.
+[SQLite write-ahead logging](https://sqlite.org/wal.html) · [SQLite backup API](https://sqlite.org/c3ref/backup_finish.html)
+
+Disk capture files and durable output are converted to standalone rollback-journal databases before
+publication. Shutdown and startup reclaim temporary WAL and shared-memory files for the exact scratch
+identities. In-memory SQLite and a disk filesystem that declines WAL keep the coordinated page batch
+path. A disk checkpoint's maximum owner hold covers the pin, and its maximum SQLite step includes time
+outside ownership.
+
+### Automated validation
+
+The exact `WritersRunBetweenPageBatchesAndFinalImageMatchesResidentGeneration` and
+`DiskCaptureReclaimsAbandonedImagesAndCleansUpAfterCaptureAndWriteFailures` filter passed ten cases in
+8.22 seconds after a 17.61-second Debug feature build. Disk cases checked that one pin owns persistence,
+commits and rollbacks can finish between native steps, the captured resident and SQL rows remain coherent,
+and the next save persists newer changes in a standalone database.
+
+The Release solution built without warnings in 7.22 seconds. The expanded persistence selection passed
+56 tests in 11 seconds. It selected live-world, detached-checkpoint, incremental-checkpoint, ownership
+timing and checkpoint-ownership cases and excluded the two injected-copy methods with baseline timeouts.
+The metadata-only assertion also accepts the existing in-memory page-count probe. Both Python policy
+suites and changed-file formatting passed.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
 ## Saved bot rosters and capacity memory
 
 The sustained replay can prepare a reusable fixture on a private copy of an existing Standard-market world.

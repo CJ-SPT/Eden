@@ -9,6 +9,17 @@ internal sealed partial class LiveWorld
 {
     private readonly bool _diskCheckpointCapture;
 
+    private readonly record struct CheckpointCopyTiming(
+        TimeSpan Wait,
+        TimeSpan Elapsed,
+        TimeSpan MaximumOwnerHold,
+        TimeSpan MaximumSqliteStep,
+        TimeSpan MaximumResidentCapture,
+        TimeSpan ResidentWait,
+        long AllocatedBytes,
+        int Steps
+    );
+
     private WorldSnapshot? CaptureIncrementalSnapshot()
     {
         using var context = UseShared();
@@ -44,6 +55,12 @@ internal sealed partial class LiveWorld
                 configure.CommandText = "PRAGMA synchronous=OFF";
                 SessionPerformance.CheckpointMetadataCommand(configure.CommandText);
                 configure.ExecuteNonQuery();
+            }
+            if (_walCheckpointSource)
+            {
+                var pinned = CapturePinnedDiskSnapshot(database, captureFile);
+                transferred = pinned is not null;
+                return pinned;
             }
             WorldResidentCapture completed;
             while (true)
@@ -122,32 +139,15 @@ internal sealed partial class LiveWorld
                 // The FIFO owner admits queued sessions before the next page batch.
                 CheckpointStepCompleted?.Invoke(steps);
             }
-            var snapshot = new WorldSnapshot(
+            var snapshot = BuildIncrementalSnapshot(
                 database,
-                completed.Combat,
-                completed.Generation,
-                wait,
-                capture,
-                completed.Heat,
-                completed.Tractors,
-                completed.Miners,
-                completed.Haulers,
-                completed.Activity,
-                completed.Jobs,
-                copy,
-                captureAllocated,
-                copyAllocated,
-                CheckpointSize(database),
-                completed.Routines,
-                completed.Economy,
-                maximumPause,
-                steps,
-                completed.MapStatistics,
                 captureFile,
-                completed.Fleets,
-                maximumSqliteStep,
-                maximumResidentCapture,
-                residentWait
+                completed with
+                {
+                    Capture = capture,
+                    AllocatedBytes = captureAllocated,
+                },
+                new(wait, copy, maximumPause, maximumSqliteStep, maximumResidentCapture, residentWait, copyAllocated, steps)
             );
             transferred = true;
             return snapshot;
@@ -156,8 +156,9 @@ internal sealed partial class LiveWorld
         {
             try
             {
-                using (Acquire("checkpoint copy cleanup"))
+                if (!_walCheckpointSource)
                 {
+                    using var owner = Acquire("checkpoint copy cleanup");
                     backup?.Dispose();
                     Volatile.Write(ref _checkpointCopying, false);
                 }
@@ -171,4 +172,136 @@ internal sealed partial class LiveWorld
             }
         }
     }
+
+    private WorldSnapshot? CapturePinnedDiskSnapshot(SqliteConnection database, string? captureFile)
+    {
+        // A private pager can keep a WAL read snapshot while other connections write to the live image.
+        using SqliteConnection source = new(
+            new SqliteConnectionStringBuilder
+            {
+                DataSource = _compatibilityFile!,
+                Mode = SqliteOpenMode.ReadOnly,
+                Cache = SqliteCacheMode.Private,
+                Pooling = false,
+            }.ToString()
+        );
+        SqliteTransaction? read = null;
+        try
+        {
+            WorldResidentCapture? resident;
+            TimeSpan wait;
+            TimeSpan ownerHold;
+            long requested = Stopwatch.GetTimestamp();
+            using (Acquire("checkpoint pin generation"))
+            {
+                long ownerStarted = Stopwatch.GetTimestamp();
+                if (_disposed)
+                {
+                    return null;
+                }
+                if (SqlConnections != 0)
+                {
+                    throw new InvalidOperationException("Complete world connections before capturing a checkpoint.");
+                }
+                resident = CaptureResidents();
+                if (resident is null)
+                {
+                    return null;
+                }
+                wait = Stopwatch.GetElapsedTime(requested, ownerStarted) + resident.Wait;
+                source.Open();
+                read = source.BeginTransaction(deferred: true);
+                using var pin = source.CreateCommand();
+                pin.Transaction = read;
+                // A deferred transaction needs a read of the database to establish its snapshot.
+                pin.CommandText = "SELECT count(*) FROM main.sqlite_schema";
+                SessionPerformance.CheckpointMetadataCommand(pin.CommandText);
+                pin.ExecuteScalar();
+                Volatile.Write(ref _checkpointCopying, true);
+                Interlocked.Increment(ref _checkpointCopies);
+                ownerHold = Stopwatch.GetElapsedTime(ownerStarted);
+            }
+
+            TimeSpan elapsed = TimeSpan.Zero;
+            TimeSpan maximumStep = TimeSpan.Zero;
+            long allocated = 0;
+            int steps = 0;
+            using (WorldDatabaseCopy.Incremental copy = new(source, database))
+            {
+                while (true)
+                {
+                    long startAllocation = GC.GetAllocatedBytesForCurrentThread();
+                    long start = Stopwatch.GetTimestamp();
+                    bool complete = copy.Step();
+                    TimeSpan step = Stopwatch.GetElapsedTime(start);
+                    allocated += GC.GetAllocatedBytesForCurrentThread() - startAllocation;
+                    elapsed += step;
+                    maximumStep = maximumStep > step ? maximumStep : step;
+                    steps++;
+                    if (complete)
+                    {
+                        break;
+                    }
+                    CheckpointStepCompleted?.Invoke(steps);
+                }
+            }
+            read.Dispose();
+            read = null;
+            if (captureFile is not null)
+            {
+                UseStandaloneJournal(database);
+            }
+            return BuildIncrementalSnapshot(
+                database,
+                captureFile,
+                resident,
+                new(wait, elapsed, ownerHold, maximumStep, resident.Wait + resident.Capture, resident.Wait, allocated, steps)
+            );
+        }
+        finally
+        {
+            try
+            {
+                read?.Dispose();
+            }
+            finally
+            {
+                Volatile.Write(ref _checkpointCopying, false);
+            }
+        }
+    }
+
+    private static WorldSnapshot BuildIncrementalSnapshot(
+        SqliteConnection database,
+        string? captureFile,
+        WorldResidentCapture resident,
+        CheckpointCopyTiming timing
+    ) =>
+        new(
+            database,
+            resident.Combat,
+            resident.Generation,
+            timing.Wait,
+            resident.Capture,
+            resident.Heat,
+            resident.Tractors,
+            resident.Miners,
+            resident.Haulers,
+            resident.Activity,
+            resident.Jobs,
+            timing.Elapsed,
+            resident.AllocatedBytes,
+            timing.AllocatedBytes,
+            CheckpointSize(database),
+            resident.Routines,
+            resident.Economy,
+            timing.MaximumOwnerHold,
+            timing.Steps,
+            resident.MapStatistics,
+            captureFile,
+            resident.Fleets,
+            timing.MaximumSqliteStep,
+            timing.MaximumResidentCapture,
+            timing.ResidentWait
+        );
 }
