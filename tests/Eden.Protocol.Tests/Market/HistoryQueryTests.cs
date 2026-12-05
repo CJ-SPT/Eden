@@ -8,6 +8,7 @@ using Eden.Protocol.Serialization;
 using Eden.Protocol.Tests.PilotSessions;
 using Eden.World.Corporations;
 using Eden.World.Market;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -121,6 +122,49 @@ public sealed class HistoryQueryTests
         Assert.Throws<InvalidDataException>(() => market.Transactions(90000001, new(Limit: 0)));
         Assert.Null(new WalletJournalFilter(9999, 12).Period(October).Until);
         Assert.Equal(October.AddDays(-30).ToFileTimeUtc(), new WalletJournalFilter(null, null).Period(October).From);
+    }
+
+    [Fact]
+    public void NativePersonalMarketTransactionsUseAnInclusiveStartDateAndRecentDefault()
+    {
+        TestClock clock = new(new DateTimeOffset(October));
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        using CorporationTestClient client = new(world, 1000001);
+        var pilot = client.Context.Pilot;
+        long recent = October.AddDays(-30).ToFileTimeUtc();
+        using (var setup = world.Services.GetRequiredService<LiveWorld>().Economy.Begin())
+        {
+            foreach (long time in new[] { recent - 1, recent, clock.Now })
+            {
+                setup.Add(
+                    new MarketExecution
+                    {
+                        PilotId = pilot.PilotId,
+                        StationId = pilot.NpcStationId,
+                        CounterpartyId = 1000035,
+                        TypeId = 34,
+                        Quantity = 1,
+                        PriceCents = 100,
+                        Time = time,
+                    }
+                );
+            }
+            setup.Commit();
+        }
+
+        Assert.Equal(new[] { clock.Now }, Dates(clock.Now));
+        Assert.Equal(new[] { clock.Now, recent }, Dates(recent));
+        Assert.Equal(new[] { clock.Now, recent }, Dates(null));
+        Assert.Equal(new[] { clock.Now, recent, recent - 1 }, Dates(0));
+
+        long[] Dates(long? fromDate)
+        {
+            var result = client.CallService("marketProxy", "CharGetTransactions", [fromDate]);
+            var rows = Assert.IsType<List<object?>>(
+                BlueMarshal.Decode(BlueMarshal.Encode(Assert.IsType<PilotCallResult.Success>(result).Reply))
+            );
+            return rows.Select(row => Assert.IsType<long>(Assert.IsType<Dictionary<string, object?>>(row)["transactionDate"])).ToArray();
+        }
     }
 
     [Fact]

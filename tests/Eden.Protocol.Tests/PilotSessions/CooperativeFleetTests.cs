@@ -106,6 +106,28 @@ public sealed partial class CooperativeFleetTests
     }
 
     [Fact]
+    public void SquadDeletionNotifiesFleetWithOnlyTheDeletedSquadId()
+    {
+        using TestWorld world = new(liveWorld: true);
+        using FleetClient leader = new(world, 1000001);
+        using FleetClient member = new(world, 1000002);
+        long fleet = Join(leader, member);
+        var fleets = world.Services.GetRequiredService<ICooperativeFleets>();
+        long wing = fleets.Read(leader.PilotId, fleet).Wings[0].Id;
+
+        long squad = Assert.IsType<long>(leader.Reply("CreateSquad", [wing]));
+        Assert.Null(leader.Reply("DeleteSquad", [squad]));
+        member.Advance();
+
+        var events = member.Context.Notifications.OfType<FleetHierarchyNotification>().ToArray();
+        var added = Assert.Single(events, notice => notice.Name == "OnFleetSquadAdded");
+        var deleted = Assert.Single(events, notice => notice.Name == "OnFleetSquadDeleted");
+        Assert.Equal(new object?[] { wing, squad }, BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(added.Arguments)), 2));
+        Assert.Equal(new object?[] { squad }, BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(deleted.Arguments)), 1));
+        Assert.DoesNotContain(fleets.Read(member.PilotId, fleet).Wings[0].Squads, group => group.Id == squad);
+    }
+
+    [Fact]
     public void NativeHierarchyRolesOptionsAndBroadcastsReachOnlyAuthorizedMembers()
     {
         TestClock clock = new();

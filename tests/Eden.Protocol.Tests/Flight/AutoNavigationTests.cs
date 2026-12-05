@@ -151,9 +151,12 @@ public sealed class AutoNavigationTests
         );
         if (landingMeters > GateTravelRules.ActivationRange)
         {
-            Assert.IsType<PilotCallResult.UnsupportedCall>(
+            var tooFar = Assert.IsType<PilotCallResult.NamedFailure>(
                 fixture.Call("CmdStargateJump", [gate.Id, (long)gate.DestinationGateId!, home.ShipId])
             );
+            Assert.Equal("NotCloseEnoughToJump", tooFar.Name);
+            Assert.Empty(BlueRead.Fields(BlueMarshal.Decode(BlueMarshal.Encode(tooFar.Values))));
+            Assert.Equal(home.SystemId, flight.Pilot.SystemId);
         }
         Assert.Null(fixture.Reply("CmdFollowBall", [gate.Id, 0d]));
         fixture.Advance(1000);

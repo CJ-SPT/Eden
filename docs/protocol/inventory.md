@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Ship hold filters from native inventory](#ship-hold-filters-from-native-inventory)
 - [Decoding inventory fragments](#decoding-inventory-fragments)
 - [Anchoring secure cargo containers](#anchoring-secure-cargo-containers)
 - [Launching reusable cargo containers from a ship](#launching-reusable-cargo-containers-from-a-ship)
@@ -1720,3 +1721,23 @@ zero warnings or errors. `NativeTradeCapacityAndStackAllPreserveBothSidesAndOrig
 capacity reply, assembled volume, participant boundaries, stale manifests, and settlement of previously merged
 source stacks. `NativeTradeStackAllConsolidatesVaultOffersBeforeConsent` verifies staged vault balances and final
 settlement. The route classifier passed all 21 cases and recognizes both trade methods as ordinary handler candidates.
+
+## Ship hold filters from native inventory
+
+Build 3662168's `invCacheContainer.List` normalizes the local call and sends `moniker.List(flag=flag)` on a cache miss.
+It primes the client cache with every returned row and marks the returned flags as listed. `ListCargo`, `ListDroneBay`,
+and the capacity calculation use this path. Eden now applies the requested flag to active and inactive owned ships and to
+shared ship storage. Positional filters and an unfiltered `None` still work. The lookup uses the bound ship's identity and
+existing hold-access rules.
+
+REA 6.10.1 extracted `eve/client/script/environment/invCache.pyj` from the pinned archive with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` in record
+`ev_efa77d3b8c87ecb9286ecce6c8a9a253a863b7317d50c4a262e20b31ed90e162`. Inert Python 2.7 disassembly of
+`invCacheContainer.List` at offsets 95–113 identifies the remote keyword and its value. EVE.js 261130.2 corroborates
+the keyword in `server/src/services/inventory/invBrokerService.js`, `Handle_List`. Eden comparison base `36ebd6a4`.
+[EVE University inventory overview](https://wiki.eveuniversity.org/Managing_Your_Assets)
+
+`InactiveShipInventoryTests.NativeBoundShipListFiltersHoldsByKeyword` exercises active and inactive native bindings,
+multiple populated flags, an empty requested hold, and the positional and `None` forms. The existing
+`CapitalTravelTests.SharedFleetHangarRevalidatesAccessAndTransfersOwnershipAcrossCheckpoint` also checks the keyword
+against both a populated and an absent shared hold.

@@ -7,6 +7,28 @@ Asteroids, mining, reprocessing, manufacturing, markets, loyalty balances and LP
 [Planetary industry](planetary.md) now covers surface colonies, extraction, all 68 processing schematics,
 command launches and NPC customs import/export. Earlier milestone scope statements below remain historical.
 
+## Mixed reprocessing selections
+
+The build 3662168 reprocessing window enables the action when it has output to show and submits the selected input rows
+for their source location. The response contains the IDs actually processed. Eden now leaves incomplete or unsupported
+stacks untouched while processing eligible stacks from the same validated selection. Input consumption, mineral output,
+tax and progress record together. A missing input, a stack outside the authorized source, an entirely ineligible selection
+or a destination failure rejects before committing changes.
+
+REA 6.10.1 extracted `reprocessing/ui/controller.pyj`, `reprocessing/ui/inputItemAdder.pyj` and
+`reprocessing/ui/reprocessingWnd.pyj` in record `ev_b86e2b5a1a8088638a026d0643f2fd12e9b1a74b115018812ceee79361aecd99`.
+`Controller.IsValid` admits ordinary hangar modules even when their type has no reprocessing materials.
+Civilian Miner (type 3651) is a Mining Laser in the pinned catalog with no `client/typematerials` entry.
+`InputItemAdder.GetItems` returns all selected rows. `Controller.Reprocess` at offsets 0–51 sends them to the reprocessor,
+then uses the returned IDs at offsets 54–91 to identify the remaining rows. `ItemReprocessor._LockItems` confirms the IDs
+are forwarded for each source location, in REA record `ev_efa77d3b8c87ecb9286ecce6c8a9a253a863b7317d50c4a262e20b31ed90e162`.
+The archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. EVE.js 261130.2
+`miningIndustry.js` corroborates skipping a stack that has no complete portion. Eden comparison base `36ebd6a4`.
+[EVE University reprocessing](https://wiki.eveuniversity.org/Refining)
+
+`ReprocessingTests.NativeReprocessingReturnsOnlyTheIdsOfEligibleStacksInAMixedSelection` checks the native result,
+unchanged incomplete and unsupported stacks, rejection of a missing input and a repeat after the eligible stack is exhausted.
+
 ## Corporation jobs, facility pricing and production inputs
 
 Eden's Industry window supports personal and corporation jobs through the same six activity routes. Members with Rent
@@ -193,6 +215,27 @@ uses state 1 for Filled. Eden uses the build 3662168 bytecode's state mapping.
 `NativeOrderHistoryShowsCompletedCancelledAndExpiredOrdersWithTheirClosureTimes` checks the wire
 descriptor, status codes, exact expiry and persisted timestamps. `OrderHistoryMigrationPreservesLegacyRowsWithUnknownClosureTimes`
 checks the schema 243 upgrade and resident load.
+
+## Personal market transaction date bounds
+
+The build 3662168 Wallet refresh passes `None` from `MarketTransactionsPanel.UpdateTransactions`
+through `PersonalMarketTransactionsPanel._GetTransactions` to `Market.GetPersonalMarketTransactions`.
+That method forwards its `fromDate` parameter in the sole argument to `marketProxy.CharGetTransactions`
+at bytecode offsets 44–50 in `eve/client/script/ui/shared/marketSvc.pyj`.
+
+Eden applies an inclusive lower bound before limiting the result. A Wallet refresh with `None`
+uses the latest 30 days. An explicit zero requests all available history up to the existing result limit.
+Internal market readers can still use an exclusive upper bound. EVE.js uses the same inclusive comparison
+and 30-day default in `marketProxyService.js` (SHA-256
+`e0b38655a757e4a2cebb2934ad16ca7c7a2f21b670f5e4bfafdaa016172b03e4`).
+[EVE University trading](https://wiki.eveuniversity.org/Trading)
+
+REA extraction records `ev_d19f0b928dc258c90a4d75fffae581fcadcf75d9dd28088e9d600f2c77850ffd`
+and `ev_7c09b6a936a3948c59e95a2395b97cb4e05b3ca0577a099ccedddc395c74cf5d` identify those
+members in the original archive (SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`).
+The comparison uses static Python 2.7 bytecode against Eden revision `36ebd6a4`.
+`NativePersonalMarketTransactionsUseAnInclusiveStartDateAndRecentDefault` exercises the selected-pilot call
+with resident execution rows and checks the explicit cutoff, the default, and a zero cutoff through Blue.
 
 ## Station and system market ask tuples
 

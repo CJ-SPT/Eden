@@ -221,6 +221,9 @@ internal sealed class CombatAnomalyHandler(
         _known = current;
     }
 
+    internal CombatAnomaly? FindPositionalSite(long pilotId, int system, long siteId, long now) =>
+        Anomalies(system, now, missions.TrainingSites(pilotId, system)).FirstOrDefault(site => site.Id == siteId && !site.IsSignature);
+
     private IReadOnlyList<CombatAnomaly> Anomalies(int system, long now, IReadOnlyList<CombatAnomaly> training)
     {
         var ordinary = sites.List(system, now);

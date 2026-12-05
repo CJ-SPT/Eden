@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Probe Scanner anomaly bookmarks and autopilot gate retry](#probe-scanner-anomaly-bookmarks-and-autopilot-gate-retry)
 - [Exordium rookie shipcaster travel](#exordium-rookie-shipcaster-travel)
 - [Current vacant hull positions for movement and cloaking](#current-vacant-hull-positions-for-movement-and-cloaking)
 - [Vacant hull collisions](#vacant-hull-collisions)
@@ -75,6 +76,43 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Stargate travel, November 2, 2026](#stargate-travel-november-2-2026)
 - [Native player Orbit and moving navigation targets](#native-player-orbit-and-moving-navigation-targets)
 - [Shared ship motion and collision correction](#shared-ship-motion-and-collision-correction)
+
+## Probe Scanner anomaly bookmarks and autopilot gate retry
+
+Build **3662168** `BookmarkSvc.ACLBookmarkScanResult` calls
+`SensorSuiteService.GetPositionalSiteItemIDFromTargetID` and, for a positional result, passes its site ID through
+`ACLBookmarkLocation` to the bound park's `BookmarkLocation` method. The call sites are at offsets 12 and 45 in
+`ACLBookmarkScanResult` and 195 in `ACLBookmarkLocation`. `sensorSuiteService.pyj` returns the matching anomaly's
+`siteID` at offset 55. Eden now resolves the scanner's positional anomaly IDs against the same current system
+and pilot view used to publish `OnSignalTrackerFullState`. It saves the authoritative coordinates and returns the
+normal eight-value bookmark tuple. The bookmark stays usable as a coordinate after the anomaly despawns. The
+`BookmarkScanResult` path still checks the pilot's completed probe result before saving a cosmic signature.
+
+In `autopilot.pyj`, `AutoPilot._HandleJumpUserErrors` matches `NotCloseEnoughToJump` at offsets 102–114.
+Offsets 138–203 then restore full throttle and follow the same destination gate. A valid gate jump outside activation
+range now returns that native user error, allowing the stock client to resume the approach.
+
+REA 6.10.1 extracted the pinned modules from archive SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368` under evidence IDs
+`ev_f050d2660edd754990aa3f69c9da1853cb10947535c4ef72186bf8e93355e814` and
+`ev_6f85aa34448ad1b57941edbda0e5998a91c9153bd3bbc4a1a37baf2d1b4e169d`.
+The selected compressed members have SHA-256 prefixes `9d7c6e3a93be` (`bookmarkSvc.pyj`), `081fbcb13abd`
+(`sensorSuiteService.pyj`) and `d14d26b5d7cf` (`autopilot.pyj`). The call and error branches were confirmed by inert
+Python 2.7 bytecode disassembly. EVE.js 261130.2 `beyonceService.js` at SHA-256 prefix `37c8064f988d` independently
+handles positional anomaly bookmarks and reports a user-facing gate range error. The pinned client supplies the error key.
+[EVE University bookmarks](https://wiki.eveuniversity.org/Bookmark) · [EVE University autopilot](https://wiki.eveuniversity.org/Autopilot)
+
+**Automated validation.** `NativePositionalAnomalyCanBeSavedFromTheProbeScannerBeforeWarp` passed in a six-case batch of
+exact method filters (11.40 seconds of test time). It takes the site ID from the encoded scanner notification, bookmarks
+it from outside the grid, and initiates a warp to the saved coordinates.
+`AutopilotWarpApproachJumpReturnAndDockUseConfiguredGateRangeAndPersist` passed all three parameter cases in a five-case
+batch of exact method filters (12.43 seconds of test time). It checks the error key and its empty parameter dictionary,
+then completes the approach and jump. `GateJumpUsesPairedGatesAndRestoresTheDestinationAfterRestart` passed in the same
+batch and covers gate pairing and restart behavior.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Save a public anomaly from the Probe Scanner before visiting it and warp to the saved location.
 
 ## Exordium rookie shipcaster travel
 

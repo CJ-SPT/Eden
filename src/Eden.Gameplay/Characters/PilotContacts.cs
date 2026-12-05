@@ -8,6 +8,8 @@ public sealed record ContactLabel(long Id, string Name, int? Color);
 
 public sealed record PersonalContacts(IReadOnlyList<PersonalContact> Addresses, IReadOnlyList<long> Blocked);
 
+public readonly record struct BuddyContact(long ContactId, bool AllowsPresence);
+
 public sealed record CharacterIdentity(long Id, string Name, int Gender, long? NameId = null, bool IsNpc = false);
 
 public readonly record struct CharacterAffiliation(int CorporationId, int AllianceId = 0, MilitiaFaction? WarFaction = null);
@@ -17,6 +19,12 @@ public interface ICharacterDirectory
     IReadOnlyList<CharacterIdentity> Read(IReadOnlyList<long> ids);
     int? Corporation(long characterId);
     IReadOnlyDictionary<long, CharacterAffiliation> Affiliations(IReadOnlyList<long> ids);
+}
+
+public interface IPilotBuddyPresence
+{
+    IReadOnlyList<BuddyContact> ReadBuddyWatchlist(long pilotId);
+    bool CanObservePresence(long pilotId, long contactId);
 }
 
 public interface IPilotContacts

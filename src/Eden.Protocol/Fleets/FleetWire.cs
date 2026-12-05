@@ -185,6 +185,7 @@ internal sealed record FleetHierarchyNotification(FleetEvent.Hierarchy Change)
 {
     public override object?[] Arguments =>
         Change.Name is not null ? [Change.SquadId ?? Change.WingId, Change.Name]
+        : Change.Deleted && Change.SquadId is { } deleted ? [deleted]
         : Change.SquadId is { } squad ? [Change.WingId, squad]
         : [Change.WingId];
 }

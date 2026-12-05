@@ -464,11 +464,11 @@ internal sealed class InventoryHandler(
                 return new PilotCallResult.Failure("Shared storage is unavailable at your current location.");
             }
             IEnumerable<InventoryItem> items = (hangar?.Items ?? []).Concat(bay?.Vessels ?? []);
+            long? listFlag = ListFlag(args, keywords);
             return method switch
             {
-                "List" when args is [] or [null] => new BlueList<InventoryRow>(items.Select(Item).ToArray()),
-                "List" when args is [long flag] => new BlueList<InventoryRow>(
-                    items.Where(item => item.FlagId == flag).Select(Item).ToArray()
+                "List" when args is [] or [null or long] => new BlueList<InventoryRow>(
+                    items.Where(item => listFlag is null || item.FlagId == listFlag).Select(Item).ToArray()
                 ),
                 "ListByFlags" when keywords?.GetValueOrDefault("flags") is List<object?> flags => new BlueList<InventoryRow>(
                     items.Where(item => flags.Contains((long)item.FlagId)).Select(Item).ToArray()
@@ -557,7 +557,7 @@ internal sealed class InventoryHandler(
             }
             if (method == "List")
             {
-                return List(pilot, service, args.FirstOrDefault() as long?, VoidSpaceHandler.CanEnter(context, voidSpace));
+                return List(pilot, service, ListFlag(args, keywords), VoidSpaceHandler.CanEnter(context, voidSpace));
             }
             // Build 3662168's empty launch tube menu lists the bound ship's fighter bay.
             if (method == "ListFighterBay")
@@ -662,7 +662,7 @@ internal sealed class InventoryHandler(
             ("@hangar", "List") when pilot.InStructure && ListFlag(args, keywords) == CorporationStorageRules.CapsuleerDeliveriesFlag =>
                 ListCapsuleerDeliveries(pilot.PilotId),
             ("@hangar", "List") => List(pilot, service, ListFlag(args, keywords)),
-            ("@ship", "List") => List(pilot, service, args.FirstOrDefault() as long?, VoidSpaceHandler.CanEnter(context, voidSpace)),
+            ("@ship", "List") => List(pilot, service, ListFlag(args, keywords), VoidSpaceHandler.CanEnter(context, voidSpace)),
             ("@ship", "GetAvailableTurretSlots") => AvailableTurrets(pilot, pilot.ShipId, args, keywords),
             ("@pilot", "List") => BlueEmpty.List,
             ("@hangar" or "@ship", "Add" or "MultiAdd") => MoveFromWire(context, service, method, args, keywords),

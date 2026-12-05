@@ -32,6 +32,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Chat startup, first send and initial roster correction (November 5, 2026)](#chat-startup-first-send-and-initial-roster-correction-november-5-2026)
 - [Chat certificate manifest correction (November 5, 2026)](#chat-certificate-manifest-correction-november-5-2026)
 - [Native chat and multi-pilot Local (November 5, 2026)](#native-chat-and-multi-pilot-local-november-5-2026)
+- [Descriptor-backed buddy presence](#descriptor-backed-buddy-presence)
 - [Personal contacts and online status](#personal-contacts-and-online-status)
 - [Personal calendar invitation CSPA](#personal-calendar-invitation-cspa)
 - [Persistent personal calendar](#persistent-personal-calendar)
@@ -837,6 +838,28 @@ After rebasing onto resident-world commit `4ab8541`, the three-pilot system-tran
 
 **Optional maintainer checks:** With two pilots in one system, exchange Local messages and inspect the member count; jump/dock/log off one pilot and inspect both rosters; accept a private invitation and reply across systems.
 
+## Descriptor-backed buddy presence
+
+Pinned build **3662168** `eve/client/script/ui/shared/comtool/onlineStatus.pyj` primes its presence cache with
+`GetInitialState().Index('contactID')` at line 83. Login, logoff, and cache-miss handlers at lines 34–67 pass the
+indexed cache's `header` directly to `blue.DBRow`. The legacy `Rowset` used a list of column names for that header.
+`carbon/common/script/sys/crowset.pyj` lines 81–85 and 129–131 preserve the `blue.DBRowDescriptor` when indexing a
+`CRowset`. Eden now returns that container with `contactID` (I4) and `online` (Boolean) descriptor columns,
+including when the buddy list is empty. EVE.js **261130.2** `onlineStatusService.js` (SHA-256 prefix `83be1e11eb45`)
+uses the same container and descriptor.
+
+Presence is visible for a pair of pilots when both place each other on their buddy lists and neither blocks the other.
+Initial rows still include the caller's own buddy list, with `online` false for entries without consent. Direct lookup
+and tick notifications apply the same consent check. The selected pilot can read their own online status. A reciprocal
+edit, removal or block invalidates the resident buddy-list view before the next poll. The monitor also updates the client
+cache when an online buddy enters or leaves the caller's own watchlist. EVE.js `onlineStatusRuntime.js`
+(SHA-256 prefix `f0d3658c5fd7`) also requires mutual membership. [EVE University Contacts](https://wiki.eveuniversity.org/Contacts#Adding_Contacts)
+
+Static evidence is from the original archive with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. REA verified the selected members before inert
+Python 2.7 disassembly. Extraction evidence IDs are `ev_d59b01a3d91ed22e4b6d52dfac82f65b3d14ea1fbe108c8d8597484e0281a7ad`
+for the presence service and `ev_6da974467cc16631242f9d187310d6b008e068c06885417f199146efc6f4e220` for the rowset classes.
+
 ## Personal contacts and online status
 
 Build **3662168** inert inspection of `eve/client/script/ui/shared/neocom/addressBook/addressbookService.pyj` confirms `GetContactList()` returns a KeyVal with `addresses` and `blocked` lists. Contact entries expose `contactID`, `relationshipID`, `inWatchlist` and `labelMask`; blocked entries expose `senderID`. `AddContact` and `EditContact` receive `(contactID, standing, watchlist, sendNotification, message)`. Bulk standing changes use `EditContactsRelationshipID(ids, standing)`. Deletion, blocking and unblocking take a list of IDs. `GetLabels()` returns a dictionary keyed by each label's bit value, with `labelID`, `name` and `color`. Label operations are `CreateLabel(name, color)`, `EditLabel(id, name, color)`, `DeleteLabel(id)`, `AssignLabels(ids, mask)` and `RemoveLabels(ids, mask)`. The client updates its own contact/label caches after successful edits, so these operations do not send duplicate cache notifications.
@@ -845,7 +868,7 @@ Eden now persists these operations for known local pilots. Offline pilots resolv
 
 World version **41** adds `WorldContact`, `WorldBlockedContact` and `WorldContactLabel`, with pilot foreign keys, composite keys and unique per-pilot label names. Every edit/batch and label-bit cleanup commits in one transaction. Migration from version 40 preserves character settings and initializes empty contact data. Reopening does not reset saved contacts, blocks or labels.
 
-`eve/client/script/ui/shared/comtool/onlineStatus.pyj` primes `GetInitialState().Index('contactID')`, fetches missing entries through `GetOnlineStatus(characterID)`, and consumes `OnContactLoggedOn/Off(characterID)`. Eden's online policy exposes selected-session presence for the caller's own local contacts. Initial state includes watchlisted contacts; blocked contacts report offline. The existing connection presence registry now retains in-space pilots as well as docked guests, while station lists still filter by station. A primed watchlist receives each observed online/offline transition once on session ticks, with no docking, undocking or ship-switch flicker. Logoff resets the connection's subscription and disconnect removes its presence. Changes shorter than a session tick can be coalesced. At that milestone, sending contact notifications/CSPA, NPC-agent contacts and corporation/alliance contacts remained unavailable; selecting Send Notification failed explicitly and required clearing it before saving. NPC-agent address-book support was added by the later directory milestone below. The later notification-inbox milestone adds personal contact messages; paid CSPA and organization contacts remain pending.
+`eve/client/script/ui/shared/comtool/onlineStatus.pyj` primes `GetInitialState().Index('contactID')`, fetches missing entries through `GetOnlineStatus(characterID)`, and consumes `OnContactLoggedOn/Off(characterID)`. This milestone introduced selected-session presence and watchlist polling. The later [buddy presence correction](#descriptor-backed-buddy-presence) records the current visibility policy and reply shape. The existing connection presence registry now retains in-space pilots as well as docked guests, while station lists still filter by station. A primed watchlist receives each observed online/offline transition once on session ticks, with no docking, undocking or ship-switch flicker. Logoff resets the connection's subscription and disconnect removes its presence. Changes shorter than a session tick can be coalesced. At that milestone, sending contact notifications/CSPA, NPC-agent contacts and corporation/alliance contacts remained unavailable; selecting Send Notification failed explicitly and required clearing it before saving. NPC-agent address-book support was added by the later directory milestone below. The later notification-inbox milestone adds personal contact messages; paid CSPA and organization contacts remain pending.
 
 References: unchanged pinned `code.ccp` hash and Carbon Blue revision **fcbf0c2e7f092568adb82edb7b8fb97df75ad4ae** recorded above; the existing rowset, KeyVal and list adapters remain in use. No gameplay Python was executed and no client was launched.
 

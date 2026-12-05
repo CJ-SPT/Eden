@@ -425,13 +425,17 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         decimal tax = Tax(world, pilot, station);
         long now = time ?? Now;
         double multiplier = AugmentationMultiplier(world, catalog, pilotId, now);
-        var quotes = items.Select(i => Quote(world, catalog, pilot, i, station, tax, multiplier)).ToArray();
-        if (quotes.Any(q => q.Portions == 0 || q.Recoverables.Count == 0 && q.Randomized.Count == 0))
+        // The native window submits every selected row and uses the returned IDs to identify the rows we could process.
+        var batch = items
+            .Select(item => (Item: item, Quote: Quote(world, catalog, pilot, item, station, tax, multiplier)))
+            .Where(entry => entry.Quote.Portions > 0 && (entry.Quote.Recoverables.Count > 0 || entry.Quote.Randomized.Count > 0))
+            .ToArray();
+        if (batch.Length == 0)
         {
-            throw new InvalidDataException("Each item stack must contain at least one complete reprocessing batch.");
+            throw new InvalidDataException("Select at least one complete reprocessing batch.");
         }
         Dictionary<int, int> output = [];
-        foreach (var material in quotes.SelectMany(RandomizedReprocessingRules.Roll).Where(m => m.Quantity > 0))
+        foreach (var material in batch.SelectMany(entry => RandomizedReprocessingRules.Roll(entry.Quote)).Where(m => m.Quantity > 0))
         {
             output[material.TypeId] = checked(output.GetValueOrDefault(material.TypeId) + material.Quantity);
         }
@@ -443,17 +447,16 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
         {
             double capacity = PilotInventoryStore.HoldCapacity(world, catalog, pilotId, ship.Id, (int)InventoryFlag.Cargo);
             double used = InventoryPersistence.UsedVolume(world, catalog, pilotId, ship.Id, (int)InventoryFlag.Cargo);
-            double removed = items
-                .Zip(quotes)
-                .Where(pair => pair.First.LocationId == ship.Id && pair.First.FlagId == (int)InventoryFlag.Cargo)
-                .Sum(pair => PilotInventoryStore.Volume(catalog, pair.Second.TypeId) * pair.Second.QuantityToProcess);
+            double removed = batch
+                .Where(entry => entry.Item.LocationId == ship.Id && entry.Item.FlagId == (int)InventoryFlag.Cargo)
+                .Sum(entry => PilotInventoryStore.Volume(catalog, entry.Quote.TypeId) * entry.Quote.QuantityToProcess);
             double added = output.Sum(p => PilotInventoryStore.Volume(catalog, p.Key) * p.Value);
             if (added > capacity - used + removed + InventoryDefinitions.ResourceTolerance)
             {
                 throw new CargoCapacityException(Math.Max(0, capacity - used + removed), added);
             }
         }
-        long cost = quotes.Sum(q => q.CostCents);
+        long cost = batch.Sum(entry => entry.Quote.CostCents);
         long? balance = null;
         if (cost > 0)
         {
@@ -479,7 +482,7 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             }
         }
         List<InventoryChange> changes = [];
-        foreach (var (item, quote) in items.Zip(quotes))
+        foreach (var (item, quote) in batch)
         {
             var previous = PilotInventoryStore.Read(catalog, item);
             HostedOperationsStore.Record(world, catalog, pilotId, HostedOperationEvent.Reprocess, item.TypeId, quote.QuantityToProcess);
@@ -499,6 +502,6 @@ internal sealed class PilotReprocessingStore(WorldDatabase database, TimeProvide
             changes.Add(InventoryPersistence.MergeOutput(world, catalog, pilotId, outputLocationId, outputFlagId, typeId, quantity));
         }
         PilotTaskTrackingStore.Record(world, catalog, pilotId, now, TaskEvents.Reprocessed);
-        return new(items.Select(i => i.Id).ToArray(), output, changes, balance);
+        return new(batch.Select(entry => entry.Item.Id).ToArray(), output, changes, balance);
     }
 }

@@ -16,6 +16,7 @@ namespace Eden.World.Characters;
 [Injectable]
 internal sealed class PilotContactsStore(WorldDatabase database, INpcDirectory npcs, InboxChangeSignal inbox, TimeProvider? clock = null)
     : IPilotContacts,
+        IPilotBuddyPresence,
         ICharacterDirectory,
         ILocalCharacterSearch
 {
@@ -112,6 +113,37 @@ internal sealed class PilotContactsStore(WorldDatabase database, INpcDirectory n
 
     public PersonalContacts Read(long pilotId) =>
         LiveReadModels.Find(database.Path)?.Contacts(pilotId, () => ReadContacts(pilotId)) ?? ReadContacts(pilotId);
+
+    public IReadOnlyList<BuddyContact> ReadBuddyWatchlist(long pilotId) =>
+        LiveReadModels.Find(database.Path)?.BuddyWatchlist(pilotId, () => ReadWatchlist(pilotId)) ?? ReadWatchlist(pilotId);
+
+    private IReadOnlyList<BuddyContact> ReadWatchlist(long pilotId) =>
+        WorldActionScope.Inspect<IReadOnlyList<BuddyContact>>(
+            database,
+            world =>
+            {
+                var ids = world
+                    .Filter<SavedContact>(c => c.PilotId == pilotId && c.InWatchlist)
+                    .Select(c => c.ContactId)
+                    .OrderBy(id => id)
+                    .ToArray();
+                return ids.Select(id => new BuddyContact(id, AllowsPresence(world, pilotId, id))).ToArray();
+            },
+            consistentFileRead: true
+        );
+
+    public bool CanObservePresence(long pilotId, long contactId) =>
+        WorldActionScope.Inspect(
+            database,
+            world =>
+                world.Set<SavedContact>().Find(pilotId, contactId) is { InWatchlist: true } && AllowsPresence(world, pilotId, contactId),
+            consistentFileRead: true
+        );
+
+    private static bool AllowsPresence(WorldAction world, long pilotId, long contactId) =>
+        world.Set<SavedContact>().Find(contactId, pilotId) is { InWatchlist: true }
+        && world.Set<SavedBlockedContact>().Find(pilotId, contactId) is null
+        && world.Set<SavedBlockedContact>().Find(contactId, pilotId) is null;
 
     private PersonalContacts ReadContacts(long pilotId)
     {

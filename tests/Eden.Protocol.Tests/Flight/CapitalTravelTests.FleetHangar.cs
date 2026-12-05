@@ -44,6 +44,20 @@ public sealed partial class CapitalTravelTests
         );
         long portion = Assert.Single(contents.Items).Id;
         Assert.Equal(4, Assert.Single(contents.Items).Quantity);
+        var nativeHold = Assert.IsType<BlueList<InventoryRow>>(
+            Assert
+                .IsType<PilotCallResult.Success>(
+                    miner.CallWithKeywords(bound, "List", new() { ["flag"] = (long)InventoryFlag.FleetHangar })
+                )
+                .Reply
+        );
+        Assert.Equal(portion, Assert.Single(nativeHold.Items).Id);
+        var otherHold = Assert.IsType<BlueList<InventoryRow>>(
+            Assert
+                .IsType<PilotCallResult.Success>(miner.CallWithKeywords(bound, "List", new() { ["flag"] = (long)InventoryFlag.Cargo }))
+                .Reply
+        );
+        Assert.Empty(otherHold.Items);
         Assert.Equal(owner.PilotId, Assert.Single(fixture.Inventory.List(owner.PilotId, owner.ShipId), i => i.Id == portion).OwnerId);
         Assert.Equal(6, Assert.Single(fixture.Inventory.List(guest.PilotId, guest.ShipId), i => i.Id == stack).Quantity);
         Assert.IsType<PilotCallResult.Failure>(Move("@ship", fixture.CargoId, owner.ShipId, InventoryFlag.Cargo, 1));

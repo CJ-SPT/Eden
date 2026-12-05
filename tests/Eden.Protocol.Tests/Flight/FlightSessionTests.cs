@@ -578,7 +578,7 @@ public sealed class FlightSessionTests
         using FlightSession session = new(db.Store, pilot, clock, new(), db.Objects);
         session.CallWire("ship", "Undock", [pilot.ShipId]);
         session.Snapshot();
-        Assert.Same(PilotCallResult.Unsupported, session.StartJump(args, systems));
+        Assert.Equal("NotCloseEnoughToJump", Assert.IsType<PilotCallResult.NamedFailure>(session.StartJump(args, systems)).Name);
         Assert.Null(session.CallWire("beyonce", "CmdWarpToStuff", ["item", (long)gate.Id]));
         clock.Seconds += 360;
         session.Checkpoint();

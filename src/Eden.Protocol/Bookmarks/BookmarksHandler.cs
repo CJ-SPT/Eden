@@ -3,6 +3,7 @@ using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Structures;
 using Eden.Infrastructure.Registration;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 
@@ -15,7 +16,8 @@ internal sealed class BookmarksHandler(
     ISystemObjects systems,
     ICombatAnomalies sites,
     IPilotProbeScanning scanning,
-    TimeProvider clock
+    TimeProvider clock,
+    CombatAnomalyHandler anomalies
 ) : ISelectedPilotCallHandler
 {
     private const int PersonalAccessLevel = 1;
@@ -193,6 +195,12 @@ internal sealed class BookmarksHandler(
             // Generated rocks, scenery, ships and other temporary objects remain useful
             // as coordinates after depletion, destruction, movement or removal.
             return new(null, BookmarkRules.SolarSystemTypeId, pilot.SystemId, target.Position);
+        }
+        // Build 3662168 ACLBookmarkScanResult sends positional anomaly IDs through BookmarkLocation.
+        long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
+        if (anomalies.FindPositionalSite(pilot.PilotId, pilot.SystemId, itemId, now) is { } site)
+        {
+            return new(null, BookmarkRules.SolarSystemTypeId, pilot.SystemId, site.Position);
         }
         throw new InvalidDataException("Choose your ship or a visible location in this solar system.");
     }

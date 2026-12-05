@@ -17,6 +17,7 @@ public sealed class OnlineStatusTests
         using TestWorld db = new(clock: clock, liveWorld: true);
         var contacts = db.Services.GetRequiredService<IPilotContacts>();
         contacts.Add(90000001, 90000002, 0, true);
+        contacts.Add(90000002, 90000001, 0, true);
         using Client first = new(db, 1000001, clock);
         first.Call("GetInitialState", []);
         using (var metrics = SessionPerformance.Begin("watchlist polling", _ => { }, force: true)!)
@@ -47,12 +48,13 @@ public sealed class OnlineStatusTests
     {
         TestClock clock = new();
         using TestWorld db = new(clock: clock);
-        db.Services.GetRequiredService<IPilotContacts>().Add(90000001, 90000002, 5, true);
+        var contacts = db.Services.GetRequiredService<IPilotContacts>();
+        contacts.Add(90000001, 90000002, 5, true);
+        contacts.Add(90000002, 90000001, 0, true);
         using Client first = new(db, 1000001, clock);
         Assert.False(first.Status(90000002));
-        var initial = Assert.IsType<CompatibilityRowset>(first.Call("GetInitialState", []).Reply);
-        var row = Assert.IsType<OnlineContactReply>(Assert.Single(initial.Rows));
-        Assert.Equal(new OnlineContactReply(90000002, false), row);
+        var initial = Assert.IsType<OnlineWatchlistReply>(first.Call("GetInitialState", []).Reply);
+        Assert.False(Assert.Single(initial.Contacts).Value);
         using Client second = new(db, 1000002, clock);
         Tick();
         AssertEvent(true);
@@ -109,6 +111,7 @@ public sealed class OnlineStatusTests
         using TestWorld db = new();
         var contacts = db.Services.GetRequiredService<IPilotContacts>();
         contacts.Add(90000001, 90000002, 0, true);
+        contacts.Add(90000002, 90000001, 0, true);
         using Client first = new(db, 1000001, TimeProvider.System);
         using Client second = new(db, 1000002, TimeProvider.System);
         first.Call("GetInitialState", []);
@@ -127,11 +130,65 @@ public sealed class OnlineStatusTests
         Assert.IsType<PilotCallResult.Failure>(
             first.Router.Call(first.Context, "onlineStatus", "GetOnlineStatus", new object?[] { "bad" }, _ => { })
         );
-        Assert.Empty(Assert.IsType<CompatibilityRowset>(second.Call("GetInitialState", []).Reply).Rows);
+        var secondInitial = Assert.IsType<OnlineWatchlistReply>(second.Call("GetInitialState", []).Reply);
+        Assert.True(Assert.Single(secondInitial.Contacts).Value);
         first.Online.Reset();
         first.Context.Notifications.Clear();
         first.Online.Advance(first.Context);
         Assert.Empty(first.Context.Notifications);
+    }
+
+    [Fact]
+    public void BuddyVisibilityRequiresMutualWatchlistAndTracksEitherPilotsBlock()
+    {
+        using TestWorld db = new(liveWorld: true);
+        var contacts = db.Services.GetRequiredService<IPilotContacts>();
+        using Client first = new(db, 1000001, TimeProvider.System);
+        using Client second = new(db, 1000002, TimeProvider.System);
+        contacts.Add(90000001, 90000002, 0, true);
+        contacts.Add(90000002, 90000001, 0, false);
+
+        var initial = Assert.IsType<OnlineWatchlistReply>(first.Call("GetInitialState", []).Reply);
+        var descriptor = BlueRows.Descriptor([("contactID", BlueColumnType.Int32), ("online", BlueColumnType.Boolean)]);
+        BlueConstructor row = new("blue.DBRow", [descriptor, new object?[] { 90000002, false }]);
+        BlueConstructor expected = new("carbon.common.script.sys.crowset.CRowset", [descriptor, new List<object?> { row }]);
+        Assert.Equal(BlueMarshal.Encode(expected), BlueMarshal.Encode(initial));
+        Assert.Empty(Assert.IsType<OnlineWatchlistReply>(second.Call("GetInitialState", []).Reply).Contacts);
+        Assert.False(first.Status(90000002));
+        Assert.False(second.Status(90000001));
+        Assert.True(first.Status(90000001));
+        AssertObservedChange(null);
+
+        contacts.Edit(90000002, 90000001, 0, true);
+        Assert.True(second.Status(90000001));
+        AssertObservedChange(true);
+        second.Online.Advance(second.Context);
+        Assert.Equal(new ContactPresenceChanged(90000001, true), Assert.Single(second.Context.Notifications));
+        second.Context.Notifications.Clear();
+        contacts.SetBlocked(90000002, [90000001], true);
+        Assert.False(second.Status(90000001));
+        AssertObservedChange(false);
+        contacts.SetBlocked(90000002, [90000001], false);
+        AssertObservedChange(true);
+        contacts.Delete(90000002, [90000001]);
+        AssertObservedChange(false);
+        second.Online.Advance(second.Context);
+        Assert.Equal(new ContactPresenceChanged(90000001, false), Assert.Single(second.Context.Notifications));
+
+        void AssertObservedChange(bool? expectedOnline)
+        {
+            first.Online.Advance(first.Context);
+            if (expectedOnline is bool online)
+            {
+                Assert.Equal(new ContactPresenceChanged(90000002, online), Assert.Single(first.Context.Notifications));
+                Assert.Equal(online, first.Status(90000002));
+            }
+            else
+            {
+                Assert.Empty(first.Context.Notifications);
+            }
+            first.Context.Notifications.Clear();
+        }
     }
 
     private sealed class Client : IDisposable

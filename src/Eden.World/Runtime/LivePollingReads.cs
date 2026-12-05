@@ -14,6 +14,11 @@ internal sealed partial class LiveReadModels
         "WorldAgentContact",
         "WorldBlockedContact"
     );
+    private readonly ResidentSnapshot<long, IReadOnlyList<BuddyContact>> _buddyWatchlists = new(
+        "resident.buddy-watchlist",
+        "WorldContact",
+        "WorldBlockedContact"
+    );
     private readonly ResidentSnapshot<long, IReadOnlyList<RedeemToken>> _redeemTokens = new(
         "resident.redeemTokens",
         "WorldAccount",
@@ -39,6 +44,9 @@ internal sealed partial class LiveReadModels
             }
         );
 
+    internal IReadOnlyList<BuddyContact> BuddyWatchlist(long pilot, Func<IReadOnlyList<BuddyContact>> load) =>
+        Read(_buddyWatchlists, pilot, () => Array.AsReadOnly(load().ToArray()));
+
     internal IReadOnlyList<RedeemToken> RedeemTokens(long account, long now, Func<IReadOnlyList<RedeemToken>> load) =>
         Read(
             _redeemTokens,
@@ -54,6 +62,7 @@ internal sealed partial class LiveReadModels
     private void ObservePolling(IReadOnlyCollection<CombatRowChange> changes)
     {
         _contacts.Observe(changes);
+        _buddyWatchlists.Observe(changes);
         _redeemTokens.Observe(changes);
         _corporationWallets.Observe(changes);
     }
@@ -61,6 +70,7 @@ internal sealed partial class LiveReadModels
     private void ClearPolling()
     {
         _contacts.Clear();
+        _buddyWatchlists.Clear();
         _redeemTokens.Clear();
         _corporationWallets.Clear();
     }

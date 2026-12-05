@@ -6,6 +6,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Mining;
 using Eden.Gameplay.Structures;
 using Eden.Protocol.Bookmarks;
+using Eden.Protocol.Exploration;
 using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.World.Storage;
@@ -79,6 +80,43 @@ public sealed partial class BookmarkServiceTests
     }
 
     [Fact]
+    public void NativePositionalAnomalyCanBeSavedFromTheProbeScannerBeforeWarp()
+    {
+        using Fixture f = new(liveWorld: true);
+        PassiveCatalogFixture.LoadCombatAnomalies(new WorldDatabase(f.Db.Path).CatalogPath);
+        f.Select(true);
+        var pilot = f.Context.Pilot;
+        f.Db.Store.SetPosition(pilot.ShipId, Fixture.Start, CombatAnomalyRules.SystemId);
+        f.Context.ChangeShip(f.Db.Store.FindPilot(1000001)!);
+        f.Context.Flight.Relocate(f.Context.Pilot, []);
+        f.Context.Flight.Snapshot();
+
+        Assert.IsType<PilotCallResult.Success>(f.Call("SignalTrackerRegister", [], "scanMgr"));
+        var packet = Assert.Single(f.Context.Notifications, note => note.Name == "OnSignalTrackerFullState");
+        var arguments = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(packet.Arguments)), 3);
+        var state = BlueRead.Tuple(arguments[1], 4);
+        var sites = Assert.IsType<Dictionary<long, object?>>(state[0]);
+        var site = Assert.Single(sites.Values.Select(Fields), row => Equals(row["dungeonID"], (long)CombatAnomalyRules.DungeonId));
+        long siteId = Assert.IsType<long>(site["siteID"]);
+        var point = BlueRead.Tuple(site["position"], 3);
+        var position = new SpacePosition((double)point[0]!, (double)point[1]!, (double)point[2]!);
+        Assert.True(position.DistanceTo(Fixture.Start) > NavigationDefinitions.MaximumTargetDistance);
+
+        long folder = f.Folder("Scanner locations");
+        var created = BlueRead.Tuple(
+            Reply(f.Call("BookmarkLocation", [siteId, folder, "Saved anomaly", "", 0L], "beyonce", new() { ["subfolderID"] = null })),
+            8
+        );
+        long id = Assert.IsType<long>(created[0]);
+        Assert.Null(created[1]);
+        Assert.Equal((long)BookmarkRules.SolarSystemTypeId, created[2]);
+        Assert.Equal(point, created[3..6]);
+        Assert.Equal((long)CombatAnomalyRules.SystemId, created[6]);
+        Assert.Equal(position, f.Store.Find(pilot.PilotId, id).Target.Position);
+        Assert.IsType<PilotCallResult.Success>(f.Call("CmdWarpToStuff", ["bookmark", id], "beyonce", new() { ["fleet"] = false }));
+    }
+
+    [Fact]
     public void UnknownAndOutOfGridTemporaryObjectsCannotCreateBookmarks()
     {
         StaticSpaceObject asteroid = new(
@@ -149,6 +187,11 @@ public sealed partial class BookmarkServiceTests
             new BookmarkObjects(objects),
             f.Db.Services.GetRequiredService<ICombatAnomalies>(),
             f.Db.Services.GetRequiredService<IPilotProbeScanning>(),
-            f.Clock
+            f.Clock,
+            new CombatAnomalyHandler(
+                f.Db.Services.GetRequiredService<ICombatAnomalies>(),
+                f.Db.Services.GetRequiredService<Eden.Gameplay.Agents.IPilotMissions>(),
+                f.Clock
+            )
         );
 }

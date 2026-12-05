@@ -5,6 +5,7 @@ using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Structures;
 using Eden.Protocol.PilotSessions;
+using Eden.Protocol.Serialization;
 
 namespace Eden.Protocol.Flight;
 
@@ -137,10 +138,14 @@ internal sealed class FlightTravel
             || request.ShipId != context.Pilot.ShipId
             || objects.FirstOrDefault(o => o.Id == request.SourceId) is not { DestinationSystemId: int systemId } source
             || source.DestinationGateId != request.ExitId
-            || !GateTravelRules.InRange(position, context.Pilot.Flight.ShipRadius, source)
         )
         {
             return new(PilotCallResult.Unsupported);
+        }
+        if (!GateTravelRules.InRange(position, context.Pilot.Flight.ShipRadius, source))
+        {
+            // Build 3662168 AutoPilot._HandleJumpUserErrors uses this key to resume approaching the gate.
+            return new(new PilotCallResult.NamedFailure("NotCloseEnoughToJump", BlueEmpty.Dictionary));
         }
         if (CheckPermission(crimewatch, context.Pilot.PilotId, CrimewatchTravel.Jump, systemId) is { } blocked)
         {

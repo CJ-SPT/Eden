@@ -19,6 +19,8 @@ internal sealed class MarketHandler(
     CorporationWalletHandler corporateWallet
 ) : ISelectedPilotCallHandler
 {
+    private const int DefaultPersonalTransactionDays = 30;
+
     private static double Isk(long cents) => (double)cents / MarketDefinitions.CentsPerIsk;
 
     private static MarketOrderRow Row(MarketOrder order, int? duration = null) => new(order, duration);
@@ -358,10 +360,12 @@ internal sealed class MarketHandler(
                 case "BuyMultipleItems" when args is [long destination, List<object?> entries, false or 0L or true or 1L]:
                     var purchases = entries.Select(MarketRequestWire.Purchase).ToArray();
                     return Buy(context, destination, purchases, args[2] is true or 1L, multiBuy: true);
-                case "CharGetTransactions" when args is [null or long]:
+                case "CharGetTransactions" when args is [null or long and >= 0]:
+                    // The pinned wallet sends None on refresh and names the optional timestamp fromDate.
+                    long fromDate = (long?)args[0] ?? clock.GetUtcNow().AddDays(-DefaultPersonalTransactionDays).ToFileTime();
                     return new BlueList<MarketTransactionReply>(
                         market
-                            .Transactions(context.Pilot.PilotId, new(args[0] as long?))
+                            .Transactions(context.Pilot.PilotId, new() { From = fromDate })
                             .Select(trade => new MarketTransactionReply(trade, context.Pilot.PilotId))
                             .ToArray()
                     );
@@ -392,6 +396,8 @@ internal sealed class MarketHandler(
                     return new PilotCallResult.Failure("Choose a supported market order.", ShowInformationDialog: true);
                 case "GetPlexOldPriceHistory" or "GetPlexNewPriceHistory":
                     return new PilotCallResult.Failure("PLEX price history does not accept arguments.");
+                case "CharGetTransactions":
+                    return new PilotCallResult.Failure("Choose a valid personal market start date.");
                 default:
                     return PilotCallResult.Unsupported;
             }

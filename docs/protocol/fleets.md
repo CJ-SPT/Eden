@@ -53,6 +53,20 @@ EVE.js **261130.2** `fleetSetupRuntime.js` (SHA-256
 [CCP fleet setup behavior](https://www.eveonline.com/news/view/fleetchanges_ui) ·
 [UniWiki Fleet interface](https://wiki.eveuniversity.org/Fleet_interface)
 
+## Squad deletion notification
+
+Pinned build **3662168** `eve/client/script/parklife/fleetSvc.pyj` lines 1487–1494 has distinct hierarchy callbacks.
+`OnFleetSquadAdded(wingID, squadID)` receives both IDs, and `OnFleetSquadDeleted(squadID)` receives the deleted ID.
+The deletion callback refreshes `GetWings()` and dispatches `OnFleetSquadDeleted_Local(squadID)`. Eden previously sent
+two IDs to both callbacks, so the client could not run the deletion handler. The server now sends one argument for
+deletion, and the regression checks both notifications as received by a fleet peer and reads back the updated wing.
+[Fleet interface](https://wiki.eveuniversity.org/Fleet_interface)
+
+REA extraction evidence `ev_d59b01a3d91ed22e4b6d52dfac82f65b3d14ea1fbe108c8d8597484e0281a7ad` identifies the archived
+member with SHA-256 `2a6923c0ae6aa7872e03b15eee3c8010954440f088ee7ff6f5b9b97b9f1329c6` in the original `code.ccp`.
+Inert disassembly establishes the client arity. EVE.js **261130.2** `fleetRuntime.js` (SHA-256 prefix `ba51d3e75134`)
+sends the same deletion and creation payloads.
+
 ## Fleet departure and bridge notifications
 
 When an observer's departure is followed by enough pending events to overflow its queue, the fleet owner

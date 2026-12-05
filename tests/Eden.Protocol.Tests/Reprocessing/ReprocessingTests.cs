@@ -615,6 +615,57 @@ public sealed class ReprocessingTests
     }
 
     [Fact]
+    public void NativeReprocessingReturnsOnlyTheIdsOfEligibleStacksInAMixedSelection()
+    {
+        using Fixture f = new(133);
+        var pilot = f.Pilot;
+        const long incomplete = OreId + 1;
+        long unsupported = Assert
+            .Single(f.Inventory.List(pilot.PilotId, pilot.StationId), item => item.TypeId == InventoryDefinitions.CivilianMinerType)
+            .Id;
+        using LiveWorld live = new(new(f.Db.Path), TimeProvider.System, _ => { });
+        using (var world = live.Economy.Begin(new(pilots: [pilot.PilotId])))
+        {
+            world.Add(
+                new OwnedItem
+                {
+                    Id = incomplete,
+                    OwnerId = pilot.PilotId,
+                    TypeId = ScorditeType,
+                    LocationId = pilot.StationId,
+                    FlagId = (int)InventoryFlag.Hangar,
+                    Quantity = 99,
+                }
+            );
+            world.Commit();
+        }
+        using CorporationTestClient client = new(f.Db, 1000001);
+        Assert.IsType<PilotCallResult.Failure>(Reprocess(OreId, incomplete, long.MaxValue));
+        Assert.Equal(133, Quantity(OreId));
+        Assert.Equal(99, Quantity(incomplete));
+
+        var reply = Assert.IsType<PilotCallResult.Success>(Reprocess(incomplete, unsupported, OreId));
+        var wire = Assert.IsType<object?[]>(BlueMarshal.Decode(BlueMarshal.Encode(reply.Reply)));
+        Assert.Equal(OreId, Assert.Single(Assert.IsType<List<object?>>(wire[0])));
+        var outputs = Assert.IsType<Dictionary<long, object?>>(wire[1]);
+        Assert.Equal(75L, outputs[TritaniumType]);
+        Assert.Equal(55L, outputs[PyeriteType]);
+        Assert.Equal(33, Quantity(OreId));
+        Assert.Equal(99, Quantity(incomplete));
+        Assert.Equal(1, Quantity(unsupported));
+        Assert.IsType<PilotCallResult.Failure>(Reprocess(OreId, incomplete, unsupported));
+
+        PilotCallResult Reprocess(params long[] ids) =>
+            client.CallService(
+                "reprocessingSvc",
+                "Reprocess",
+                [ids.Cast<object?>().ToList(), (long)pilot.StationId, pilot.PilotId, (long)pilot.StationId, (long)InventoryFlag.Hangar]
+            );
+
+        int Quantity(long itemId) => Assert.Single(f.Inventory.List(pilot.PilotId, pilot.StationId), item => item.Id == itemId).Quantity;
+    }
+
+    [Fact]
     public void EntirelyConsumedStacksLeaveNoDatabaseRowAndOutputsMerge()
     {
         using Fixture f = new(200);
@@ -754,7 +805,7 @@ public sealed class ReprocessingTests
         var foreign = Assert.Single(f.Inventory.List(90000002, pilot.StationId), i => i.TypeId == InventoryDefinitions.CivilianMinerType);
         Assert.Throws<InvalidDataException>(() => f.Run(OreId, foreign.Id));
         Assert.Throws<InvalidDataException>(() => f.Run(OreId, OreId));
-        Assert.Throws<InvalidDataException>(() => f.Run(OreId, starter.Id));
+        Assert.Throws<InvalidDataException>(() => f.Run(starter.Id));
         Assert.Empty(Assert.Single(f.Quote(starter.Id).Items).Recoverables);
         Assert.Throws<InvalidDataException>(() => f.Store.Quote(pilot.PilotId, pilot.StationId + 1, pilot.ShipId, [OreId]));
         Assert.Throws<InvalidDataException>(() => f.Store.Quote(pilot.PilotId, pilot.StationId, pilot.ShipId + 1, [OreId]));

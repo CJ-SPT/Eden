@@ -7,7 +7,7 @@ using Eden.Protocol.Serialization;
 namespace Eden.Protocol.Characters;
 
 [Injectable(InjectionType.Scoped)]
-internal sealed class OnlineStatusHandler(IPilotContacts contacts, SharedStationGuests presence) : ISelectedPilotCallHandler
+internal sealed class OnlineStatusHandler(IPilotBuddyPresence contacts, SharedStationGuests presence) : ISelectedPilotCallHandler
 {
     private Dictionary<long, bool>? _observed;
 
@@ -30,15 +30,12 @@ internal sealed class OnlineStatusHandler(IPilotContacts contacts, SharedStation
         if (method == "GetInitialState" && args.Length == 0)
         {
             _observed = Read(context);
-            return new CompatibilityRowset(
-                ["contactID", "online"],
-                _observed.Select(entry => (IBlueWritable)new OnlineContactReply(entry.Key, entry.Value)).ToArray()
-            );
+            return new OnlineWatchlistReply(_observed);
         }
         if (method == "GetOnlineStatus" && args is [long id] && id > 0)
         {
-            var state = contacts.Read(context.Pilot.PilotId);
-            return !state.Blocked.Contains(id) && state.Addresses.Any(c => c.ContactId == id) && presence.IsOnline(id);
+            long pilotId = context.Pilot.PilotId;
+            return (id == pilotId || contacts.CanObservePresence(pilotId, id)) && presence.IsOnline(id);
         }
         return new PilotCallResult.Failure("Invalid online status request.");
     }
@@ -52,9 +49,16 @@ internal sealed class OnlineStatusHandler(IPilotContacts contacts, SharedStation
         var current = Read(context);
         foreach (var entry in current)
         {
-            if (_observed.TryGetValue(entry.Key, out bool previous) && previous != entry.Value)
+            if (_observed.GetValueOrDefault(entry.Key) != entry.Value)
             {
                 context.Notifications.Add(new ContactPresenceChanged(entry.Key, entry.Value));
+            }
+        }
+        foreach (var entry in _observed)
+        {
+            if (entry.Value && !current.ContainsKey(entry.Key))
+            {
+                context.Notifications.Add(new ContactPresenceChanged(entry.Key, false));
             }
         }
         _observed = current;
@@ -64,16 +68,29 @@ internal sealed class OnlineStatusHandler(IPilotContacts contacts, SharedStation
 
     private Dictionary<long, bool> Read(PilotCallContext context)
     {
-        var state = contacts.Read(context.Pilot.PilotId);
-        return state
-            .Addresses.Where(c => c.InWatchlist)
-            .ToDictionary(c => c.ContactId, c => !state.Blocked.Contains(c.ContactId) && presence.IsOnline(c.ContactId));
+        return contacts
+            .ReadBuddyWatchlist(context.Pilot.PilotId)
+            .ToDictionary(c => c.ContactId, c => c.AllowsPresence && presence.IsOnline(c.ContactId));
     }
 }
 
-internal sealed record OnlineContactReply(long ContactId, bool Online) : BlueModel
+internal sealed record OnlineWatchlistReply(IReadOnlyDictionary<long, bool> Contacts) : BlueModel
 {
-    public override object ToBlue() => new object?[] { ContactId, Online };
+    private static readonly (string Name, BlueColumnType Type)[] s_columns =
+    [
+        ("contactID", BlueColumnType.Int32),
+        ("online", BlueColumnType.Boolean),
+    ];
+
+    public override object ToBlue()
+    {
+        // The pinned client indexes this CRowset and builds new DBRows from its retained descriptor.
+        var descriptor = BlueRows.Descriptor(s_columns);
+        var rows = Contacts
+            .Select(c => (object?)new BlueConstructor("blue.DBRow", [descriptor, new object?[] { checked((int)c.Key), c.Value }]))
+            .ToList();
+        return new BlueConstructor("carbon.common.script.sys.crowset.CRowset", [descriptor, rows]);
+    }
 }
 
 internal sealed record ContactPresenceChanged(long ContactId, bool Online)

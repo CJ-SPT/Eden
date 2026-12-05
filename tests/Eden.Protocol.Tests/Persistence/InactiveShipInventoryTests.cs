@@ -25,6 +25,32 @@ public sealed class InactiveShipInventoryTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void NativeBoundShipListFiltersHoldsByKeyword(bool inactive)
+    {
+        using Fixture f = new();
+        long ship = inactive ? Spare : f.Active;
+        long cargo = f.Add(1, ship);
+        long fitted = f.Add(1, ship, InventoryFlag.HighSlot0);
+        var binding = Assert.IsType<BlueObjectReference>(
+            Assert.IsType<PilotCallResult.Success>(f.Call("invbroker", "GetInventoryFromId", [ship, 0L])).Reply.ToBlue()
+        );
+        string service = f.Context.ResolveReference(binding.Id)!;
+
+        Assert.Equal(cargo, Assert.Single(Rows([], new() { ["flag"] = (long)InventoryFlag.Cargo })).Id);
+        Assert.Equal(fitted, Assert.Single(Rows([], new() { ["flag"] = (long)InventoryFlag.HighSlot0 })).Id);
+        Assert.Empty(Rows([], new() { ["flag"] = (long)InventoryFlag.DroneBay }));
+        Assert.Equal(cargo, Assert.Single(Rows([(long)InventoryFlag.Cargo])).Id);
+        Assert.Equal(new[] { cargo, fitted }.Order(), Rows([], new() { ["flag"] = null }).Select(item => item.Id).Order());
+
+        IReadOnlyList<InventoryRow> Rows(object?[] args, Dictionary<string, object?>? keywords = null) =>
+            Assert
+                .IsType<BlueList<InventoryRow>>(Assert.IsType<PilotCallResult.Success>(f.Call(service, "List", args, keywords)).Reply)
+                .Items;
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void NativeMovesUseTheBoundInactiveShipAndSurviveCheckpointReopening(bool multi)
     {
         using Fixture f = new();

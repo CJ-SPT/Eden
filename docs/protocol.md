@@ -467,6 +467,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Chat, mail and contacts
 
+- [Descriptor-backed buddy presence](protocol/social.md#descriptor-backed-buddy-presence)
+
 - [Staff chat mutes](protocol/social.md#staff-chat-mutes)
 - [Hosted server notices and open receipts](protocol/social.md#hosted-server-notices-and-open-receipts)
 - [Private chat reminders](protocol/social.md#private-chat-reminders)
@@ -657,6 +659,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 - [Fleet persistence and reconnect](protocol/fleets.md#fleet-persistence-and-reconnect)
 - [Saved fleet setups](protocol/fleets.md#saved-fleet-setups)
+- [Squad deletion notification](protocol/fleets.md#squad-deletion-notification)
 - [Offline fleet invitations](protocol/fleets.md#offline-fleet-invitations)
 - [Native fleet warp formations](protocol/fleets.md#native-fleet-warp-formations)
 - [Fleet Finder standing refresh](protocol/fleets.md#fleet-finder-standing-refresh)
@@ -929,6 +932,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Inventory and ship ownership
 
+- [Ship hold filters from native inventory](protocol/inventory.md#ship-hold-filters-from-native-inventory)
+
 - [Capacity and Stack All in direct trades](protocol/inventory.md#capacity-and-stack-all-in-direct-trades)
 - [Anchoring secure cargo containers](protocol/inventory.md#anchoring-secure-cargo-containers)
 - [Launching reusable cargo containers from a ship](protocol/inventory.md#launching-reusable-cargo-containers-from-a-ship)
@@ -990,6 +995,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Crate fitting and skill bundle records](protocol/loyalty-market.md#crate-fitting-and-skill-bundle-records)
 - [HyperNet Relay](protocol/hypernet.md#native-offer-and-ticket-workflows)
 - [Market Order History status and dates](protocol/industry.md#market-order-history-status-and-dates)
+- [Personal market transaction date bounds](protocol/industry.md#personal-market-transaction-date-bounds)
 - [Station and System market ask tuples](protocol/industry.md#station-and-system-market-ask-tuples)
 
 - [Facility tax reads](protocol/industry.md#facility-tax-reads)
@@ -997,6 +1003,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [CONCORD exchange location](protocol/industry.md#concord-exchange-location)
 - [Market delivery and industry job corrections](protocol/industry.md#market-delivery-and-industry-job-corrections)
 - [Packaged equipment and Metal Scraps reprocessing](protocol/industry.md#packaged-equipment-and-metal-scraps-reprocessing)
+- [Mixed reprocessing selections](protocol/industry.md#mixed-reprocessing-selections)
 
 - [Market and industry output stack condition](protocol/industry.md#market-and-industry-output-stack-condition)
 - [Immediate corporation market sales](protocol/industry.md#immediate-corporation-market-sales)
@@ -1090,6 +1097,8 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Client package retention](protocol/modding.md#client-package-retention--november-15-2026)
 
 ### Navigation and travel
+
+- [Probe Scanner anomaly bookmarks and autopilot gate retry](protocol/navigation.md#probe-scanner-anomaly-bookmarks-and-autopilot-gate-retry)
 
 - [Hosted solar-system security changes](protocol/navigation.md#hosted-solar-system-security-changes)
 - [Jovian Symbolic Navigator travel](protocol/navigation.md#jovian-symbolic-navigator-travel)
