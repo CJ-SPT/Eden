@@ -2302,3 +2302,34 @@ The first native online-state check also exposed an unhandled call shape: Godma'
 **Live Windows client.** Used the Computer Use skill on the same normal-damage `shield-boost-20261102` save. Selected **Eden Pilot**, verified the recovered Ibis and its **100 Tritanium / Civilian Miner / 6 of 125 m³** cargo outside Perimeter II - Moon 1, and right-clicked the online booster's HUD button. Chose **Put Offline**, accepted the local module prompt, and observed **Information — Change module online state on your docked active ship.** Dismissed it and successfully docked on the same connection. The captured client log records the expected CustomInfo UserError from `_ChangeOnline`; optional gateway and unsupported ping-service errors still occur. This native run accepted the validation dialog and continued gameplay; successful docked native-effect toggles were automated coverage.
 
 Independent comparison with the prior shield-cycle audit retained every item/slot/online row, skill, queue, wallet, loss, wreck, health, capacitor and cooldown row after rejection. Booster **2000000000027** remained singleton, online and fitted at flag **19**. The normal-damage host/client are left running docked at the same station with the recovered Ibis active.
+
+## December 5 pinned-client REA audit
+
+The audit compared Eden at `965f9313` with client build **3662168**. REA 6.10.1 verified and extracted selected
+members from the original script archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. Static bytecode inspection
+identified the call sites and response consumers. Each topic records its REA evidence references and regressions.
+
+| Area | Bugs fixed | Protocol records |
+| --- | ---: | --- |
+| Fleet and mail | 10 | [Fleet Finder](fleets.md#fleet-finder-invitations-and-application-feedback), [mail](social.md#mail-body-recovery-and-label-selection) |
+| Bookmarks, scanning and targeting | 9 | [Locations](navigation.md#locations-window-and-scanner-bookmark-parity), [probe scanning](information.md#probe-scan-requests-and-ship-changes), [target cancellation](combat.md#target-scan-cancellation-after-completion) |
+| Industry, market, crates and contracts | 8 | [Industry jobs](industry.md#industry-job-monitor-and-location-recovery), [wallet and delivery](industry.md#market-transaction-completeness-and-delivery-badging), [crates](industry.md#partial-crate-stack-opening), [blueprints](contracts.md#blueprint-searches) |
+| Character services, skills, clones and missions | 6 | [Character services](characters.md#pinned-character-search-cohort-clone-and-ship-tree-fixes), [mission cargo](agents.md#returning-recovered-combat-mission-cargo) |
+
+Both blueprint search categories share one filtering defect and count once.
+
+**Automated validation.** The solution built with zero warnings and errors. The first wider feature filter
+ran 716 cases in 441.15 seconds, with 712 passing, one skipped and three failing. The bookmark-store
+exception compatibility and blueprint fixture failures passed in the 64-case rerun in 31.42 seconds.
+`CapitalTravelTests.VentureStoresAndBoardsTheSameHullAtSharedRorqualAfterRestart` also fails on base
+`965f9313` with the same maintenance-bay boarding assertion. On the final solution build, the affected
+character, mission-tracker, jump-clone, industry, contract-search, market, mail and bookmark filter passed
+211 cases in 147.77 seconds. The character-settings filter passed all five cases in 8.02 seconds.
+Both Python policy suites passed, with nine cases each. CSharpier and the width
+policy passed for all changed C# files. The repository-wide formatting check reported existing violations
+in unrelated source files and local NuGet artifacts. The full .NET suite was outside this filter.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.

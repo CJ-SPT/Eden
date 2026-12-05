@@ -34,6 +34,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Native chat and multi-pilot Local (November 5, 2026)](#native-chat-and-multi-pilot-local-november-5-2026)
 - [Descriptor-backed buddy presence](#descriptor-backed-buddy-presence)
 - [Personal contacts and online status](#personal-contacts-and-online-status)
+- [Mail body recovery and label selection](#mail-body-recovery-and-label-selection)
 - [Personal calendar invitation CSPA](#personal-calendar-invitation-cspa)
 - [Persistent personal calendar](#persistent-personal-calendar)
 - [Contact notification CSPA](#contact-notification-cspa)
@@ -1205,6 +1206,26 @@ mail and journal replies, recipient exemptions and explicit blocks, and checkpoi
 
 **Optional maintainer checks.** Set a charge on one pilot and send from a pilot outside their corporation and
 contact list. Approve the native dialog and inspect the sender's journal and recipient's inbox.
+
+## Mail body recovery and label selection
+
+Pinned build **3662168** `mailSvc.pyj` lines 665–673 treats a `GetBody` reply of Python None as an empty body when
+the local header is stale. Eden now supplies that reply for missing or deleted mailbox entries. An inaccessible
+message produces the same reply, and its body and read status stay private to its owner. EVE.js **261130.2**
+`mailMgrService.js` (`5e06caa8e7c5`) also returns None for an absent body.
+
+`MarkAsReadByLabel`, `MarkAsUnreadByLabel` and `MoveToTrashByLabel` at lines 575, 536 and 497 compare the
+bitwise intersection with the entire mask. Eden's shared label selection now requires every requested label,
+matching the local header updates for compound masks. EVE.js `mailState.js` (`8548e10b6d19`) corroborates the
+all-bit test on all three operations.
+
+REA extraction evidence `ev_8c016587219c4e7c44a27143fd53726a313680c38359714d27828e1af3eea3f3` identifies `mailSvc.pyj`
+(`21461d17762b`) in original archive SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+The observations come from inert disassembly. [EVE Mail](https://wiki.eveuniversity.org/EVE_Mail)
+
+`NativeMailBodyLookupReturnsNoneAfterTheHeaderWasDeletedElsewhere` and
+`NativeMailboxLabelSelectionRequiresEveryBitInTheMask` passed in the
+[Fleet Finder and mail focused validation](fleets.md#fleet-finder-invitations-and-application-feedback).
 
 ## Persistent personal EVE Mail
 

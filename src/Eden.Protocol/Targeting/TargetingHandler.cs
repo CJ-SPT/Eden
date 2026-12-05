@@ -161,14 +161,14 @@ internal sealed class TargetingHandler(
     private static void Notify(PilotCallContext context, TargetChange action, long target) =>
         context.Notifications.Add(new TargetChanged(action, target));
 
-    private void Remove(PilotCallContext context, long target)
+    private void Remove(PilotCallContext context, long target, bool notify = true)
     {
         _miningLocks.Remove(target);
         bool pending = _pending.Remove(target, out var scan);
         scan?.Completion.TrySetResult(CancelledLock());
         bool locked = _locked.Remove(target);
         shared.Remove(_shipId, target);
-        if (pending || locked)
+        if (notify && (pending || locked))
         {
             Notify(context, TargetChange.Lost, target);
         }
@@ -310,7 +310,15 @@ internal sealed class TargetingHandler(
                 _miningLocks.Remove(target);
                 _miningExcludedTargets.Remove(target);
                 return result;
-            case "RemoveTarget" or "CancelAddTarget" when args is [long target]:
+            case "CancelAddTarget" when args is [long target]:
+                // The client already clears its locking UI before calling this method.
+                if (_pending.ContainsKey(target))
+                {
+                    ExcludeAutoMiningTarget(target);
+                    Remove(context, target, notify: false);
+                }
+                return PilotCallResult.None;
+            case "RemoveTarget" when args is [long target]:
                 ExcludeAutoMiningTarget(target);
                 Remove(context, target);
                 return PilotCallResult.None;

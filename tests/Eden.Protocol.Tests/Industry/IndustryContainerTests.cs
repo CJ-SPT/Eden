@@ -154,6 +154,12 @@ public sealed class IndustryContainerTests
         Assert.Equal(ContainerId, output.LocationId);
         Assert.Equal((int)InventoryFlag.Unlocked, output.FlagId);
         Assert.Equal(100, output.Quantity);
+        reopened
+            .GetRequiredService<ICargoContainers>()
+            .Move(owner, station, new([completed.Job.BlueprintId], ContainerId, (int)InventoryFlag.Hangar, null), new());
+        var historicalJob = industry.Job(owner, jobId);
+        Assert.Equal(ContainerId, historicalJob.BlueprintLocationId);
+        Assert.Equal((int)InventoryFlag.Hangar, historicalJob.BlueprintFlagId);
         Assert.Empty(industry.Deliver(owner, jobId, system).Changes);
         await reopened.GetRequiredService<LiveWorld>().FlushAsync();
         using WorldDbContext saved = new(f.Db.Path);

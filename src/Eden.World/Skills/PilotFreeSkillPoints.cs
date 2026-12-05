@@ -166,6 +166,7 @@ internal sealed partial class PilotTrainingStore
         }
         foreach (var allocation in plan.Allocations)
         {
+            RememberSkillPointGain(world, pilotId, allocation.TypeId, allocation.Before, allocation.After);
             world.Set<PilotSkill>().Find(pilotId, allocation.TypeId)!.Points = allocation.After;
             changed.Add(allocation.TypeId);
             Record(

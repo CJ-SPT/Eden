@@ -1,7 +1,9 @@
 using Eden.Data.Catalog;
+using Eden.Data.World.Inventory;
 using Eden.Gameplay.Contracts;
 using Eden.Gameplay.Inventory;
 using Eden.World.Catalog;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -88,10 +90,68 @@ public sealed class ContractSearchTests
         Assert.Empty(contracts.Search(third, new(Description: "does not match")).Contracts);
         Assert.Single(contracts.Search(third, new(Description: "private SALE")).Contracts);
         Assert.Empty(contracts.Search(third, new(Type: (int)ContractType.Courier)).Contracts);
-        Assert.Empty(contracts.Search(third, new(Hint: 2)).Contracts);
+        Assert.Empty(contracts.Search(third, new(Blueprint: ContractBlueprintFilter.Copy)).Contracts);
         Assert.Throws<InvalidDataException>(() => contracts.Search(third, new(MinPrice: 2, MaxPrice: 1)));
         Assert.Throws<InvalidDataException>(() => contracts.Search(third, new(MinVolume: double.NaN)));
         Assert.Throws<InvalidDataException>(() => contracts.Search(third, new(Offset: 1000)));
+    }
+
+    [Fact]
+    public void NativeBlueprintSearchSeparatesOriginalsFromCopiesOfTheSameType()
+    {
+        var clock = CalendarTestData.Clock();
+        using TestWorld db = new(clock: clock);
+        ContractTests.Fund(db, ContractAssetTestData.Pilot);
+        ContractTests.Fund(db, ContractAssetTestData.Other);
+        const int blueprint = 1130;
+        using (CatalogDbContext catalog = new(new WorldDatabase(db.Path).CatalogPath, writable: true))
+        {
+            catalog.Database.ExecuteSqlRaw(
+                """
+                INSERT OR IGNORE INTO ItemCategory VALUES (9,'Blueprint');
+                INSERT OR IGNORE INTO ItemGroup VALUES (166,'Hybrid Charge Blueprint',9);
+                INSERT OR IGNORE INTO ItemType (Id,Name,GroupId) VALUES (1130,'Iron Charge S Blueprint',166);
+                INSERT OR IGNORE INTO SourceRecord VALUES ('client/types','1130','{{"volume":0.01}}');
+                """
+            );
+        }
+        long original = ContractAssetTestData.Stack(db, 1);
+        long copy = ContractAssetTestData.Stack(db, 1, owner: ContractAssetTestData.Other);
+        using (WorldDbContext world = new(db.Path))
+        {
+            var items = world.Set<OwnedItem>();
+            var originalItem = items.Find(original)!;
+            originalItem.TypeId = blueprint;
+            originalItem.Singleton = true;
+            var copyItem = items.Find(copy)!;
+            copyItem.TypeId = blueprint;
+            copyItem.Singleton = true;
+            copyItem.BlueprintRuns = 5;
+            world.SaveChanges();
+        }
+        using LiveWorld live = new(new(db.Path), clock, _ => { });
+        var contracts = db.Services.GetRequiredService<IPilotContracts>();
+        long originalContract = Create(ContractAssetTestData.Pilot, original);
+        long copyContract = Create(ContractAssetTestData.Other, copy);
+        ContractSearch query = new(ItemTypes: [blueprint], CategoryId: (int)InventoryCategory.Blueprint);
+        Assert.Equal(2, contracts.Search(ContractAssetTestData.Other, query).Found);
+        Assert.Equal(
+            originalContract,
+            Assert
+                .Single(
+                    contracts.Search(ContractAssetTestData.Other, query with { Blueprint = ContractBlueprintFilter.Original }).Contracts
+                )
+                .Contract.Id
+        );
+        Assert.Equal(
+            copyContract,
+            Assert
+                .Single(contracts.Search(ContractAssetTestData.Other, query with { Blueprint = ContractBlueprintFilter.Copy }).Contracts)
+                .Contract.Id
+        );
+
+        long Create(long issuer, long item) =>
+            contracts.Create(issuer, ContractTests.Draft(item, assignee: null) with { Items = [new(item, 1)] });
     }
 
     [Fact]

@@ -64,6 +64,11 @@ internal sealed record SkillQueueReply(IReadOnlyList<SkillQueueRow> Queue, long 
     public override object ToBlue() => new object?[] { new BlueList<SkillQueueRow>(Queue), FreePoints };
 }
 
+internal sealed record RecentSkillPointChangeReply(RecentSkillPointChange Change) : BlueModel
+{
+    public override object ToBlue() => new object?[] { Change.TypeId, Change.Points };
+}
+
 internal sealed record SkillHistoryRow(TrainingEvent Event) : BlueModel
 {
     public override object ToBlue() =>

@@ -1,4 +1,5 @@
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Protocol.Flight;
 using Eden.Protocol.PilotSessions;
@@ -40,6 +41,12 @@ public sealed class SpaceBoardingTests
         var flight = context.Flight;
         flight.Snapshot();
         flight.Updates.Clear();
+        const long scannedContact = 12345;
+        context.RecordCombatProbeContacts(
+            pilot.SystemId,
+            [new(new(scannedContact, pilot.ShipTypeId, pilot.ShipGroupId, CombatProbeGroup.Ship, position, 10, 1), 1, position, 0)]
+        );
+        Assert.Equal(position, context.CombatProbePosition(scannedContact));
 
         List<BlueInstance> packets = [];
         PilotSessionOutput output = new(
@@ -82,6 +89,7 @@ public sealed class SpaceBoardingTests
         Assert.Contains("AddBalls", DestinyCommands(packets));
         Assert.DoesNotContain("SetState", DestinyCommands(packets));
         Assert.Same(flight, context.Flight);
+        Assert.Null(context.CombatProbePosition(scannedContact));
 
         fixture.Clock.AdvanceWallTime(TimeSpan.FromSeconds(10));
         packets.Clear();

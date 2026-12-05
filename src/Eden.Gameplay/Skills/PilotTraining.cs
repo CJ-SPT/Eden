@@ -56,6 +56,8 @@ public sealed record TrainingEntry(TrainingTarget Target, long StartPoints, long
 
 public sealed record TrainingEvent(long Time, int TypeId, long Points, int EventId);
 
+public sealed record RecentSkillPointChange(int TypeId, long Points);
+
 public sealed record TrainingState(IReadOnlyList<TrainingEntry> Queue, IReadOnlyList<int> ChangedSkills)
 {
     public long? EntitlementDeadline { get; init; }
@@ -68,6 +70,7 @@ public interface IPilotTraining
     TrainingState Save(long pilotId, IReadOnlyList<TrainingTarget> targets, bool activate);
     TrainingState Pause(long pilotId);
     IReadOnlyList<TrainingEvent> History(long pilotId, int count);
+    IReadOnlyList<RecentSkillPointChange> ConsumeRecentPointChanges(long pilotId);
 }
 
 public sealed class InvalidTrainingQueue(string reason) : Exception(reason);

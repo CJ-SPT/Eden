@@ -94,12 +94,10 @@ internal sealed class PilotCrates(WorldDatabase database) : IPilotCrates
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         var world = transaction.World;
         var crate = RequireCrate(world, pilotId, crateId, fixedCrates);
-        if (crate.Quantity < count)
-        {
-            throw new InvalidDataException("This stack does not have enough crates.");
-        }
+        // The native multi-open dialog distinguishes the requested count from the actual count.
+        int opened = Math.Min(count, crate.Quantity);
         var previous = PilotInventoryStore.Read(catalog, crate);
-        crate.Quantity -= count;
+        crate.Quantity -= opened;
         if (crate.Quantity == 0)
         {
             world.Remove(crate);
@@ -110,7 +108,7 @@ internal sealed class PilotCrates(WorldDatabase database) : IPilotCrates
         {
             foreach (int type in fixedLoot)
             {
-                Deliver(type, count, blueprintCopy: false);
+                Deliver(type, opened, blueprintCopy: false);
             }
         }
         else
@@ -121,13 +119,13 @@ internal sealed class PilotCrates(WorldDatabase database) : IPilotCrates
             {
                 throw new InvalidDataException("Navy scanning upgrade blueprints are unavailable.");
             }
-            for (int index = 0; index < count; index++)
+            for (int index = 0; index < opened; index++)
             {
                 Deliver(available[Random.Shared.Next(available.Length)], 1, blueprintCopy: true);
             }
         }
         transaction.Commit();
-        return new(count, loot, changes);
+        return new(opened, loot, changes);
 
         void Deliver(int type, int quantity, bool blueprintCopy)
         {

@@ -87,6 +87,7 @@ public sealed class RegionalMarketTests
         Fund(f.Database, pilot.PilotId, firstAsk.PriceCents * quantity * 10);
         long before = market.Balance(pilot.PilotId);
         var first = Assert.IsType<PilotCallResult.Success>(Buy(firstAsk));
+        var firstDelivery = Assert.Single(context.Notifications.OfType<MarketItemReceived>());
         var updates = context.Notifications.OfType<OwnOrdersChanged>().ToArray();
         Assert.Equal(multiBuy ? new[] { "Filled", "Expiry" } : ["Filled"], updates.Select(e => e.Reason));
         if (multiBuy)
@@ -109,6 +110,9 @@ public sealed class RegionalMarketTests
         Assert.Single(market.Transactions(pilot.PilotId));
         Assert.Empty(context.Notifications);
         Assert.IsType<PilotCallResult.Success>(Buy(refreshedAsk));
+        var mergedDelivery = Assert.Single(context.Notifications.OfType<MarketItemReceived>());
+        Assert.Equal(firstDelivery.Item.Id, mergedDelivery.Item.Id);
+        Assert.Equal(2 * quantity, mergedDelivery.Item.Quantity);
         Assert.Equal(afterFirst - refreshedAsk.PriceCents * quantity, market.Balance(pilot.PilotId));
         Assert.Equal(2, market.Transactions(pilot.PilotId).Count);
         using WorldDbContext saved = new(f.Database.Path);

@@ -58,7 +58,17 @@ public sealed class SharedBookmarkServiceTests
             Reply(reader, "ownerGroupManager", "GetMembersForMultipleGroups", [new List<object?> { group }])
         );
         Reply(actor, "ownerGroupManager", "DeleteMembers", [group, new List<object?> { Wing }]);
-        Assert.IsType<PilotCallResult.Failure>(reader.CallService("accessGroupBookmarkMgr", "GetFolderInfo", [folderId]));
+        foreach (string method in new[] { "GetFolderInfo", "UpdateKnownFolderState" })
+        {
+            object?[] args = method == "GetFolderInfo" ? [folderId] : [folderId, true];
+            var denied = Assert.IsType<PilotCallResult.NamedFailure>(reader.CallService("accessGroupBookmarkMgr", method, args));
+            Assert.Equal("FolderAccessDenied", denied.Name);
+        }
+        Reply(actor, "accessGroupBookmarkMgr", "DeleteFolder", [folderId]);
+        var missing = Assert.IsType<PilotCallResult.NamedFailure>(
+            reader.CallService("accessGroupBookmarkMgr", "UpdateKnownFolderState", [folderId, true])
+        );
+        Assert.Equal("BookmarkFolderNoLongerThere", missing.Name);
         var logs = db.Services.GetRequiredService<IPilotAccessGroups>().Logs(Pilot, group);
         Assert.Contains(logs, l => l.Change == AccessGroupChange.MemberAdded && l.OwnerId == Wing && l.NewRole == AccessGroupRole.Member);
         Assert.Contains(

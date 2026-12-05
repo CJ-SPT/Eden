@@ -224,6 +224,14 @@ internal sealed class CombatAnomalyHandler(
     internal CombatAnomaly? FindPositionalSite(long pilotId, int system, long siteId, long now) =>
         Anomalies(system, now, missions.TrainingSites(pilotId, system)).FirstOrDefault(site => site.Id == siteId && !site.IsSignature);
 
+    internal CombatAnomaly? FindScannerSite(long pilotId, int system, long? siteId, string? targetId, long now)
+    {
+        var training = missions.TrainingSites(pilotId, system);
+        return Anomalies(system, now, training)
+            .Concat(Signatures(system, now, training))
+            .SingleOrDefault(site => targetId is not null ? site.TargetId == targetId : site.Id == siteId);
+    }
+
     private IReadOnlyList<CombatAnomaly> Anomalies(int system, long now, IReadOnlyList<CombatAnomaly> training)
     {
         var ordinary = sites.List(system, now);

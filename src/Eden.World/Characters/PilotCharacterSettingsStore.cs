@@ -2,6 +2,7 @@ using Eden.Data.World.Characters;
 using Eden.Gameplay.Characters;
 using Eden.Infrastructure.Registration;
 using Eden.World.Runtime.Economy;
+using Eden.World.Skills;
 using Eden.World.Storage;
 
 namespace Eden.World.Characters;
@@ -17,7 +18,7 @@ internal sealed class PilotCharacterSettingsStore(WorldDatabase database) : IPil
             {
                 CheckPilot(world, pilotId);
                 return world
-                    .Filter<SavedCharacterSetting>(s => s.PilotId == pilotId)
+                    .Filter<SavedCharacterSetting>(s => s.PilotId == pilotId && s.Key != PilotTrainingStore.RecentSkillPointsKey)
                     .OrderBy(s => s.Key)
                     .AsEnumerable()
                     .Select(Read)
@@ -46,6 +47,7 @@ internal sealed class PilotCharacterSettingsStore(WorldDatabase database) : IPil
 
     public void Save(long pilotId, CharacterSetting setting)
     {
+        CheckPublicKey(setting.Key);
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         Save(transaction.World, pilotId, setting);
         transaction.Commit();
@@ -67,6 +69,7 @@ internal sealed class PilotCharacterSettingsStore(WorldDatabase database) : IPil
 
     public void Delete(long pilotId, string key)
     {
+        CheckPublicKey(key);
         CharacterSettingsRules.CheckKey(key);
         using WorldActionScope transaction = new(database, new(pilots: [pilotId]));
         var world = transaction.World;
@@ -83,6 +86,14 @@ internal sealed class PilotCharacterSettingsStore(WorldDatabase database) : IPil
         if (world.Pilots.Find(pilotId) is null)
         {
             throw new InvalidDataException("Unknown character.");
+        }
+    }
+
+    private static void CheckPublicKey(string key)
+    {
+        if (key == PilotTrainingStore.RecentSkillPointsKey)
+        {
+            throw new InvalidDataException("Choose a client character setting name.");
         }
     }
 }

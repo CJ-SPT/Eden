@@ -30,14 +30,13 @@ internal sealed partial class PilotContractStore
                 long now = Now;
                 if (
                     search.Type
-                        is not (
-                            (int)ContractType.ItemExchange
-                            or (int)ContractType.Auction
-                            or (int)ContractType.Courier
-                            or (int)ContractType.AuctionAndItemExchange
-                            or (int)ContractType.All
-                        )
-                    || search.Hint == 2
+                    is not (
+                        (int)ContractType.ItemExchange
+                        or (int)ContractType.Auction
+                        or (int)ContractType.Courier
+                        or (int)ContractType.AuctionAndItemExchange
+                        or (int)ContractType.All
+                    )
                 )
                 {
                     return new([], 0, 0);
@@ -188,7 +187,7 @@ internal sealed partial class PilotContractStore
             || search.ItemTypeName is { Length: > 0 }
             || search.CategoryId is not null
             || search.GroupId is not null
-            || search.Hint == 1;
+            || search.Blueprint != ContractBlueprintFilter.Any;
         if (!filtered)
         {
             return rows;
@@ -206,9 +205,13 @@ internal sealed partial class PilotContractStore
         {
             matching = matching.Where(i => i.GroupId == group);
         }
-        if (search.Hint == 1)
+        if (search.Blueprint != ContractBlueprintFilter.Any)
         {
             matching = matching.Where(i => i.CategoryId == (int)InventoryCategory.Blueprint);
+            matching =
+                search.Blueprint == ContractBlueprintFilter.Copy
+                    ? matching.Where(i => i.BlueprintRuns >= 0)
+                    : matching.Where(i => i.BlueprintRuns < 0);
         }
         if (search.ItemTypeName is { Length: > 0 } name)
         {

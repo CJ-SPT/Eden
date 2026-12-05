@@ -215,7 +215,22 @@ internal sealed partial class PilotIndustryStore
                     : blueprint.LocationId;
             job.BlueprintLocationFlagId = CorporationBlueprintFlag(world, blueprint);
         }
+        else
+        {
+            job.BlueprintLocationId = blueprint.LocationId;
+            job.BlueprintLocationFlagId = (int)InventoryFlag.Hangar;
+        }
     }
+
+    private static int? OutputContainerFlag(WorldAction world, IndustryJob job) =>
+        job.CorporationId is int owner
+        && job.OutputLocationId is long containerId
+        && job.OutputFlagId is (int)InventoryFlag.None or (int)InventoryFlag.Unlocked or (int)InventoryFlag.Locked
+        && world.Set<OwnedItem>().Find(containerId) is { } container
+        && container.OwnerId == owner
+        && CorporationStorageRules.IsDivision(container.FlagId)
+            ? container.FlagId
+            : null;
 
     private static void CheckOutputCapacity(WorldAction world, CatalogDbContext catalog, IndustryJob job, long now)
     {

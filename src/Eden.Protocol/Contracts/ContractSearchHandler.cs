@@ -80,7 +80,7 @@ internal sealed class ContractSearchHandler(IPilotContracts contracts) : ISelect
                 Flag(fields, "excludeNoBuyout"),
                 OptionalNumber(fields, "availability") ?? 0,
                 OptionalText(fields, "description"),
-                OptionalNumber(fields, "searchHint") ?? 0,
+                (ContractBlueprintFilter)(OptionalNumber(fields, "searchHint") ?? 0),
                 (ContractSort)(OptionalNumber(fields, "sortBy") ?? 0),
                 Flag(fields, "sortDir", true),
                 OptionalNumber(fields, "startNum") ?? 0

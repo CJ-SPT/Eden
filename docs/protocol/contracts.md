@@ -8,6 +8,7 @@ These records preserve milestone evidence and historical observations. Dates, sc
 
 ## Contents
 
+- [Blueprint searches](#blueprint-searches)
 - [NPC station contract hull location](#npc-station-contract-hull-location)
 - [Capsule selection during creation](#capsule-selection-during-creation)
 - [Courier package subcontracting](#courier-package-subcontracting)
@@ -27,6 +28,25 @@ These records preserve milestone evidence and historical observations. Dates, sc
 - [Bulk personal contract cancellation](#bulk-personal-contract-cancellation)
 - [Corporation contracts and private assignments](#corporation-contracts-and-private-assignments)
 - [Upwell contract locations and structure departures](#upwell-contract-locations-and-structure-departures)
+
+## Blueprint searches
+
+The build 3662168 contract browser lists separate filters for blueprint originals and copies.
+`ContractSearchPanel.GetContractCategoryOptions` assigns `SEARCHHINT_BPO` at offset 264
+and `SEARCHHINT_BPC` at offset 307. `contractscommon.pyj` defines those values as 1 and 2.
+Eden uses the saved offered item's licensed run count to distinguish copies from originals.
+The originals filter selects only originals. The copies filter now selects eligible copies.
+The filters apply to items offered in exchanges and auctions.
+
+REA extraction records `ev_31342fcbd1193bf4ac153c4c408e3058712e517bb9560eed31d2a537ad98bf34`
+and `ev_6af977ec96648eadfe94e3a0d894bf11ed70df290a3a208a9872a00acf7ad7f9` identify
+`contractsearch.pyj` and `contractscommon.pyj` in the original archive, SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. Static comparison base
+`965f9313`. EVE.js 261130.2 `contractProxyService.js` supplies exchange contract context.
+[EVE University contracts](https://wiki.eveuniversity.org/Contract)
+
+`NativeBlueprintSearchSeparatesOriginalsFromCopiesOfTheSameType` creates both listings and checks
+the category-wide search and both native hint values in the resident world.
 
 ## NPC station contract hull location
 

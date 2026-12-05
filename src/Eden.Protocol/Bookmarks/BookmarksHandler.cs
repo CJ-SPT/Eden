@@ -14,7 +14,6 @@ internal sealed class BookmarksHandler(
     IPilotBookmarks bookmarks,
     BookmarkMonitor monitor,
     ISystemObjects systems,
-    ICombatAnomalies sites,
     IPilotProbeScanning scanning,
     TimeProvider clock,
     CombatAnomalyHandler anomalies
@@ -105,21 +104,22 @@ internal sealed class BookmarksHandler(
                     bookmarks.DeleteFolder(pilotId, folder);
                     break;
                 case ("GetFolderInfo", [long folder]):
-                    return new BookmarkFolderReply(bookmarks.Folder(pilotId, folder));
+                    return new BookmarkFolderReply(bookmarks.InspectFolder(pilotId, folder));
                 case ("AddToKnownFolders" or "UpdateKnownFolderState", [long folder, bool active]):
-                    return new BookmarkFolderContentsReply(bookmarks.SetFolderState(pilotId, folder, active));
+                    return new BookmarkFolderContentsReply(
+                        bookmarks.SetKnownFolderState(pilotId, folder, active, allowInactive: method == "AddToKnownFolders")
+                    );
                 case ("RemoveFromKnownFolders", [long folder]):
                     bookmarks.SetFolderState(pilotId, folder, false, false);
                     break;
                 case ("SearchFoldersWithAdminAccess", []):
                     return new BlueList<BookmarkFolderReply>(
-                        bookmarks.SearchFolders(pilotId).Select(f => new BookmarkFolderReply(f)).ToArray()
+                        bookmarks.SearchFolders(pilotId).Where(f => !f.IsPersonal).Select(f => new BookmarkFolderReply(f)).ToArray()
                     );
                 case ("CreateSubfolder", [long folder, var name]):
                     return new BookmarkSubfolderReply(bookmarks.AddSubfolder(pilotId, folder, Text(name)));
                 case ("UpdateSubfolder", [long folder, long subfolder, var name]):
-                    bookmarks.UpdateSubfolder(pilotId, folder, subfolder, Text(name));
-                    return true;
+                    return bookmarks.TryUpdateSubfolder(pilotId, folder, subfolder, Text(name));
                 case ("DeleteSubfolder", [long folder, long subfolder]):
                     return new BlueList<long>(bookmarks.DeleteSubfolder(pilotId, folder, subfolder));
                 case ("BookmarkStaticLocation" or "BookmarkLocation", [long item, long folder, var name, var note, long expiry]):
@@ -167,6 +167,11 @@ internal sealed class BookmarksHandler(
             }
             // The native bookmark service mutates its local cache after each RPC.
             return PilotCallResult.None;
+        }
+        catch (BookmarkFolderUnavailable error)
+        {
+            string name = error.Reason == BookmarkFolderFailure.Missing ? "BookmarkFolderNoLongerThere" : "FolderAccessDenied";
+            return new PilotCallResult.NamedFailure(name, BlueEmpty.Dictionary);
         }
         catch (InvalidDataException error)
         {
@@ -245,10 +250,7 @@ internal sealed class BookmarksHandler(
         }
         string? target = result is string or byte[] ? BlueMarshal.Text(result) : null;
         long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
-        var site = sites
-            .List(context.Pilot.SystemId, now)
-            .Concat(sites.Signatures(context.Pilot.SystemId, now))
-            .SingleOrDefault(site => target is not null ? site.TargetId == target : result is long id && site.Id == id);
+        var site = anomalies.FindScannerSite(context.Pilot.PilotId, context.Pilot.SystemId, result as long?, target, now);
         if (site is null || site.IsSignature && !scanning.Resolved(context.Pilot.PilotId, site.Id, site.SystemId, now))
         {
             throw new InvalidDataException("Choose a current public anomaly or a scan result you have resolved to 100%.");

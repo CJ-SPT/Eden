@@ -139,7 +139,12 @@ public sealed partial class CooperativeFleetTests
             Assert.Null(boss.Reply("Invite", [applicant.PilotId, null, null, null]));
         }
         applicant.Advance();
-        Assert.Equal(id, Assert.Single(applicant.Context.Notifications.OfType<FleetInviteNotification>()).FleetId);
+        var invite = Assert.Single(applicant.Context.Notifications.OfType<FleetInviteNotification>());
+        Assert.Equal(id, invite.FleetId);
+        Assert.Equal(
+            !approval,
+            BlueRead.Fields(BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(invite.Arguments)), 4)[3])["autoAccept"]
+        );
         applicant.Bind(id, ["AcceptInvite", new object?[] { (long)applicant.Context.Pilot.ShipTypeId }, null]);
         Assert.Equal(id, applicant.Context.Pilot.Identity.Fleet!.FleetId);
         Assert.IsType<PilotCallResult.Failure>(applicant.CallService("fleetProxy", "RemoveFleetFinderAdvert", []));
@@ -155,6 +160,96 @@ public sealed partial class CooperativeFleetTests
         Assert.Equal(applicant.PilotId, BlueRead.Fields(Assert.IsType<BlueInstance>(moved["leader"]).State)["charID"]);
         Assert.Null(applicant.Reply("DisbandFleet", []));
         Assert.Null(boss.ServiceReply("fleetProxy", "GetMyFleetFinderAdvert", []));
+    }
+
+    [Fact]
+    public void NativeApplicationRejectionNotifiesApplicantAndReplacesRecruiterCache()
+    {
+        using TestWorld world = new(liveWorld: true);
+        using FleetClient boss = new(world, 1000001);
+        using FleetClient applicant = new(world, 1000002);
+        long fleet = boss.Create();
+        var settings = AdvertData();
+        settings["joinNeedsApproval"] = true;
+        boss.ServiceReply("fleetProxy", "AddFleetFinderAdvert", [settings]);
+        Assert.Equal(true, applicant.ServiceReply("fleetProxy", "ApplyToJoinFleet", [fleet, false]));
+        Assert.Contains(applicant.PilotId, Assert.IsType<Dictionary<long, object?>>(boss.Reply("GetJoinRequests", [])).Keys);
+
+        Assert.Null(boss.Reply("RejectJoinRequest", [applicant.PilotId]));
+        var update = Assert.Single(boss.Context.Notifications.OfType<FleetJoinRequestsChangedNotification>());
+        Assert.Empty(BlueRead.Fields(Assert.Single(BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(update.Arguments)), 1))));
+        applicant.Advance();
+        var rejection = Assert.Single(applicant.Context.Notifications.OfType<FleetJoinRequestRejectedNotification>());
+        Assert.Equal(boss.PilotId, Assert.Single(BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(rejection.Arguments)), 1)));
+        Assert.Null(applicant.Context.Pilot.Identity.Fleet);
+
+        Assert.Equal(true, applicant.ServiceReply("fleetProxy", "ApplyToJoinFleet", [fleet, false]));
+        boss.Context.Notifications.Clear();
+        Assert.Null(boss.Reply("Invite", [applicant.PilotId, null, null, null]));
+        Assert.Empty(Assert.Single(boss.Context.Notifications.OfType<FleetJoinRequestsChangedNotification>()).Requests);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NativeInvitationRefusalNotifiesInviterWithTheClientReason(bool alreadyInFleet)
+    {
+        using TestWorld world = new(liveWorld: true);
+        using FleetClient boss = new(world, 1000001);
+        using FleetClient applicant = new(world, 1000002);
+        long fleet = boss.Create();
+        Assert.Null(boss.Reply("Invite", [applicant.PilotId, null, null, null]));
+        applicant.Bind(fleet);
+        Assert.Null(applicant.Reply("RejectInvite", alreadyInFleet ? [true] : []));
+
+        boss.Advance();
+        var rejection = Assert.Single(boss.Context.Notifications.OfType<FleetInvitationRejectedNotification>());
+        var args = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(rejection.Arguments)), 2);
+        Assert.Equal(applicant.PilotId, args[0]);
+        Assert.Equal(alreadyInFleet ? (long)FleetInvitationRejection.AlreadyInFleet : (long?)null, args[1]);
+        Assert.IsType<PilotCallResult.Failure>(applicant.CallBound(fleet, "AcceptInvite", [null]));
+    }
+
+    [Fact]
+    public void NativeFleetDisbandSendsTheRosterOnceToEveryFormerMember()
+    {
+        using TestWorld world = new(liveWorld: true);
+        using FleetClient boss = new(world, 1000001);
+        using FleetClient member = new(world, 1000002);
+        Join(boss, member);
+        boss.Context.Notifications.Clear();
+        member.Context.Notifications.Clear();
+
+        Assert.Null(boss.Reply("DisbandFleet", []));
+        member.Advance();
+        foreach (var client in new[] { boss, member })
+        {
+            var notice = Assert.Single(client.Context.Notifications.OfType<FleetDisbandedNotification>());
+            var args = BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(notice.Arguments)), 1);
+            Assert.Equal(new object?[] { boss.PilotId, member.PilotId }, Assert.IsType<List<object?>>(args[0]));
+            Assert.Empty(client.Context.Notifications.OfType<FleetLeaveNotification>());
+            Assert.Null(client.Context.Pilot.Identity.Fleet);
+        }
+    }
+
+    [Theory]
+    [InlineData("DisbandFleet")]
+    [InlineData("LeaveFleet")]
+    public void DestroyedAdvertisedFleetInvalidatesAnUnrelatedFinderCache(string method)
+    {
+        using TestWorld world = new(liveWorld: true);
+        using FleetClient boss = new(world, 1000001);
+        using FleetClient observer = new(world, 1000002);
+        boss.Create();
+        boss.ServiceReply("fleetProxy", "AddFleetFinderAdvert", [AdvertData()]);
+        Assert.Single(Assert.IsType<Dictionary<long, object?>>(observer.ServiceReply("fleetProxy", "GetAvailableFleetAds", [])));
+
+        Assert.Null(boss.Reply(method, []));
+        observer.Advance();
+        var invalidated = Assert.Single(observer.Context.Notifications.OfType<FleetAdvertInvalidatedNotification>());
+        Assert.Equal("OnMemberlessFleetUnregistered", invalidated.Name);
+        Assert.Empty(BlueRead.Tuple(BlueMarshal.Decode(BlueMarshal.Encode(invalidated.Arguments)), 0));
+        Assert.Empty(BlueRead.Fields(observer.ServiceReply("fleetProxy", "GetAvailableFleetAds", [])));
     }
 
     private static Dictionary<string, object?> AdvertData() =>

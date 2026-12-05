@@ -98,6 +98,66 @@ public sealed partial class ProbeScanningTests
             .ToArray();
 
     [Fact]
+    public void NativeEjectCancelsAnActiveProbeScanButKeepsTheDeployedProbes()
+    {
+        using var f = Prepare();
+        PassiveCatalogFixture.LoadCapitalTravel(f.CatalogPath);
+        long module = Load(f);
+        using LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { });
+        using var scope = f.Db.Services.CreateScope();
+        using var context = BookmarkContext(f, scope.ServiceProvider);
+        var scanning = scope.ServiceProvider.GetRequiredService<IPilotProbeScanning>();
+        var sites = scope.ServiceProvider.GetRequiredService<ICombatAnomalies>();
+        var handler = scope.ServiceProvider.GetRequiredService<ProbeScanningHandler>();
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        int system = context.Pilot.SystemId;
+        var site = Assert.Single(sites.Signatures(system, f.Clock.Now));
+        var probes = scanning.Launch(f.PilotId, module, 8, f.Clock.Now).Probes;
+        var scan = scanning.Begin(f.PilotId, Formation(probes, site.Position), f.Clock.Now);
+        handler.Enter(context);
+        context.Notifications.Clear();
+
+        Assert.Same(PilotCallResult.None, router.Call(context, "ship", "Eject", Array.Empty<object?>(), _ => { }));
+        Assert.NotEqual(scan.ShipId, context.Pilot.ShipId);
+        Assert.Null(scanning.Pending(f.PilotId));
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(scan.ReadyAt - f.Clock.Now));
+        handler.Advance(context);
+        Assert.Empty(context.Notifications.OfType<SystemScanStarted>());
+        Assert.Empty(context.Notifications.OfType<SystemScanStopped>());
+        Assert.False(scanning.Resolved(f.PilotId, site.Id, system, f.Clock.Now));
+        Assert.Equal(probes.Select(probe => probe.Id), scanning.List(f.PilotId, system, f.Clock.Now).Select(probe => probe.Id));
+    }
+
+    [Fact]
+    public void NativeAnalyzeWithoutIdleProbesCompletesWithoutResolvingSignatures()
+    {
+        using var f = Prepare();
+        var docked = f.Db.Store.FindPilot(1000001)!;
+        f.Db.Store.SetPosition(f.ShipId, new(docked.X + 1_000_000, docked.Y, docked.Z), CombatAnomalyRules.SystemId);
+        using var scope = f.Db.Services.CreateScope();
+        using var context = BookmarkContext(f, scope.ServiceProvider);
+        var router = scope.ServiceProvider.GetRequiredService<PilotCallRouter>();
+        var handler = scope.ServiceProvider.GetRequiredService<ProbeScanningHandler>();
+        string scanner = BoundSystemScan(router, context);
+
+        Assert.Same(PilotCallResult.None, CallProbeService(router, context, scanner, "RequestScans", [null]));
+        Assert.IsType<PilotCallResult.Failure>(CallProbeService(router, context, scanner, "RequestScans", [null]));
+        var started = Assert.Single(context.Notifications.OfType<SystemScanStarted>());
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(started.Scan.ReadyAt - f.Clock.Now - 1));
+        handler.Advance(context);
+        Assert.Empty(context.Notifications.OfType<SystemScanStopped>());
+        f.Clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+        handler.Advance(context);
+        handler.Advance(context);
+        var stopped = Assert.Single(context.Notifications.OfType<SystemScanStopped>());
+        Assert.Empty(stopped.Results.Signatures);
+        Assert.Empty(stopped.Results.Contacts);
+        var (scanning, sites) = Stores(f);
+        var signature = Assert.Single(sites.Signatures(context.Pilot.SystemId, f.Clock.Now));
+        Assert.False(scanning.Resolved(f.PilotId, signature.Id, signature.SystemId, f.Clock.Now));
+    }
+
+    [Fact]
     public void ReconnectReplaysAlreadyPublishedProbesWithoutConsumingMoreCharges()
     {
         using var f = Prepare();

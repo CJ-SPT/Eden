@@ -127,9 +127,16 @@ internal sealed record FleetInitReply(CooperativeFleet Fleet) : BlueModel
 
 internal abstract record FleetNotification(string EventName) : PilotNotification(EventName);
 
-internal sealed record FleetInviteNotification(long FleetId, long Inviter) : FleetNotification("OnFleetInvite")
+internal sealed record FleetInviteNotification(long FleetId, long Inviter, bool AutoAccept) : FleetNotification("OnFleetInvite")
 {
-    public override object?[] Arguments => [FleetId, Inviter, "AskJoinFleet", new Dictionary<string, object?> { ["autoAccept"] = false }];
+    public override object?[] Arguments =>
+        [FleetId, Inviter, "AskJoinFleet", new Dictionary<string, object?> { ["autoAccept"] = AutoAccept }];
+}
+
+internal sealed record FleetInvitationRejectedNotification(long PilotId, FleetInvitationRejection? Reason)
+    : FleetNotification("OnFleetJoinReject")
+{
+    public override object?[] Arguments => [PilotId, (int?)Reason];
 }
 
 internal sealed record FleetJoinNotification(FleetMember Member) : FleetNotification("OnFleetJoin")
@@ -140,6 +147,11 @@ internal sealed record FleetJoinNotification(FleetMember Member) : FleetNotifica
 internal sealed record FleetLeaveNotification(long PilotId) : FleetNotification("OnFleetLeave")
 {
     public override object?[] Arguments => [PilotId];
+}
+
+internal sealed record FleetDisbandedNotification(IReadOnlyList<long> PilotIds) : FleetNotification("OnFleetDisbanded")
+{
+    public override object?[] Arguments => [new BlueList<long>(PilotIds)];
 }
 
 internal sealed record FleetMoveFailedNotification(long PilotId) : FleetNotification("OnFleetMoveFailed")

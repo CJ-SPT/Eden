@@ -53,7 +53,7 @@ internal sealed class PilotCallContext(
     public FlightSession? ActiveFlight { get; private set; }
     internal int? PendingResculptGender { get; set; }
     private SafeLogoffCountdown? _safeLogoff;
-    private (long PilotId, int SystemId, IReadOnlyDictionary<long, CombatProbeScanResult> Contacts)? _combatProbeContacts;
+    private (long PilotId, long ShipId, int SystemId, IReadOnlyDictionary<long, CombatProbeScanResult> Contacts)? _combatProbeContacts;
     internal SafeLogoffCountdown? SafeLogoff
     {
         get => _safeLogoff;
@@ -219,8 +219,10 @@ internal sealed class PilotCallContext(
         _bindings.ReleaseLocationReferences();
     }
 
+    internal void ClearCombatProbeContacts() => _combatProbeContacts = null;
+
     internal void RecordCombatProbeContacts(int systemId, IReadOnlyList<CombatProbeScanResult> contacts) =>
-        _combatProbeContacts = (Pilot.PilotId, systemId, contacts.ToDictionary(result => result.Contact.ItemId));
+        _combatProbeContacts = (Pilot.PilotId, Pilot.ShipId, systemId, contacts.ToDictionary(result => result.Contact.ItemId));
 
     internal IReadOnlyList<CombatProbeScanResult> CombatProbeResults() => CurrentCombatProbeContacts?.Values.ToArray() ?? [];
 
@@ -231,6 +233,7 @@ internal sealed class PilotCallContext(
         _combatProbeContacts is { } scan
         && ActiveFlight?.Pilot is { Position: not null } pilot
         && pilot.PilotId == scan.PilotId
+        && pilot.ShipId == scan.ShipId
         && pilot.SystemId == scan.SystemId
             ? scan.Contacts
             : null;

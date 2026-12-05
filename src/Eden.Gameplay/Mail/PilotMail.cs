@@ -88,7 +88,7 @@ public interface IPilotMail
     MailChangeBatch Changes(long pilotId, long cursor);
     MailSnapshot Sync(long pilotId, long? first, long last);
     IReadOnlyList<MailHeader> Headers(long pilotId, IReadOnlyList<long> ids);
-    string Body(long pilotId, long messageId, bool markRead, Guid origin);
+    string? Body(long pilotId, long messageId, bool markRead, Guid origin);
     long Send(long pilotId, MailDraft draft, Guid origin);
     void Change(long pilotId, MailSelection selection, MailOperation operation, long labels, Guid origin);
     IReadOnlyList<MailLabel> Labels(long pilotId);

@@ -32,6 +32,15 @@ public sealed record JumpCloneChange(long BalanceCents, long StationId);
 
 public sealed record JumpCloneRemoval(long PilotId, long LocationId, long? VatHostId);
 
+public enum JumpCloneFacilityStatus
+{
+    Available,
+    NoCloneBay,
+    Unavailable,
+}
+
+public sealed record JumpCloneInstallCheck(JumpCloneFacilityStatus Facility, int Count, int Capacity);
+
 public interface IJumpCloneLossEvents
 {
     void Publish(long pilotId, long locationId);
@@ -66,6 +75,7 @@ public interface IPilotJumpClones : IPilotJumpCloneSkills
     JumpCloneSnapshot Read(long pilotId);
     IReadOnlyList<JumpClone> ReadStationClones(long pilotId);
     int? InstallLimit(long pilotId);
+    JumpCloneInstallCheck CheckInstallation(long pilotId);
     long Price(long pilotId);
     JumpCloneChange Install(long pilotId);
     JumpCloneChange InstallInStructure(long pilotId);

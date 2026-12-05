@@ -2735,3 +2735,21 @@ covering integrated weapons, Agency activities, energy turrets, Abyssal rooms an
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** Scan the Azdaja Redoubt encounter and inspect the two Lux weapon names in incoming combat messages.
+
+## Target scan cancellation after completion
+
+`dogmaIM.CancelAddTarget` now cancels a pending scan while leaving a completed target lock available on both ships and
+controlled structures. The pending AddTarget request still terminates with `TargetingAttemptCancelled`.
+
+REA 6.10.1 extraction `ev_d75582391f9a8b8ca8514fb26cff5ffaa3d937ac72134307590b6d1dd5941421` identifies build 3662168
+`targetMgr.pyj` (`84a954c2c07d`). `TargetMgr.CancelAddTarget`, line 1505, clears local locking UI before sending the RPC.
+`TargetMgr.UnlockTarget`, line 1611, uses `RemoveTarget` for an acquired target. EVE.js 261130.2 `targeting.js`
+(`f947b72b31e7`) likewise invokes its pending-only cancellation with local notification suppressed.
+
+**Automated validation.** The 10-test exact-method filter passed in 12 seconds, including
+`NativeCancellationOnlyRemovesPendingTargetScans` and `NativeStructureTargetingKeepsTheScanReplyPendingUntilTheResidentDeadline`.
+The [affected-class validation](information.md#probe-scan-requests-and-ship-changes) passed 154 tests in 115.74 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** None.

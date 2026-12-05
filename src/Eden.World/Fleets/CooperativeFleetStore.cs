@@ -102,7 +102,8 @@ internal sealed partial class CooperativeFleetStore(TimeProvider clock, IPilotSe
 
     public IReadOnlyList<FleetAdvert> AvailableAdverts(long actor, double security) => Read(() => _world.AvailableAdverts(actor, security));
 
-    public bool ApplyToFleet(long actor, long fleet, double security) => Read(() => _world.ApplyToFleet(actor, fleet, security, Now));
+    public bool ApplyToFleet(long actor, long fleet, double security, bool autoAccept = false) =>
+        Read(() => _world.ApplyToFleet(actor, fleet, security, Now, autoAccept));
 
     public IReadOnlyList<FleetPilot> JoinRequests(long actor, long fleet) => Read(() => _world.JoinRequests(actor, fleet));
 
@@ -291,7 +292,7 @@ internal sealed partial class CooperativeFleetStore(TimeProvider clock, IPilotSe
         Write(() => _world.Accept(actor, fleet, Now, status));
     }
 
-    public void Reject(long actor, long fleet) => Write(() => _world.Reject(actor, fleet));
+    public void Reject(long actor, long fleet, bool alreadyInFleet = false) => Write(() => _world.Reject(actor, fleet, alreadyInFleet));
 
     public void Leave(long actor, long fleet) => Write(() => _world.Leave(actor, fleet));
 

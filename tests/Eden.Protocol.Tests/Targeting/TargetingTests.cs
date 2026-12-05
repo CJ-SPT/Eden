@@ -314,6 +314,30 @@ public sealed class TargetingTests
     }
 
     [Fact]
+    public async Task NativeCancellationOnlyRemovesPendingTargetScans()
+    {
+        using Fixture fixture = new();
+        var (pilot, targeting) = fixture.Client(1000001);
+        const long completedId = 70000001;
+        const long pendingId = 70000002;
+        var completed = Assert.IsType<PilotCallResult.Success>(targeting.Call(pilot, "dogmaIM", "AddTarget", [completedId]));
+        fixture.Clock.Seconds = 10;
+        targeting.Advance(pilot);
+        Assert.IsType<PilotCallResult.Success>(await Assert.IsType<TargetLockReply>(completed.Reply).Completion!);
+        var pending = Assert.IsType<PilotCallResult.Success>(targeting.Call(pilot, "dogmaIM", "AddTarget", [pendingId]));
+        pilot.Notifications.Clear();
+
+        Assert.Same(PilotCallResult.None, targeting.Call(pilot, "dogmaIM", "CancelAddTarget", [completedId]));
+        Assert.Same(PilotCallResult.None, targeting.Call(pilot, "dogmaIM", "CancelAddTarget", [pendingId]));
+
+        Assert.True(targeting.IsLocked(completedId));
+        Assert.False(targeting.IsPending(pendingId));
+        var error = Assert.IsType<PilotCallResult.NamedFailure>(await Assert.IsType<TargetLockReply>(pending.Reply).Completion!);
+        Assert.Equal("TargetingAttemptCancelled", error.Name);
+        Assert.Empty(pilot.Notifications);
+    }
+
+    [Fact]
     public void CancellingAndLosingPendingTargetsNeverCompletesTheirLock()
     {
         using Fixture fixture = new();

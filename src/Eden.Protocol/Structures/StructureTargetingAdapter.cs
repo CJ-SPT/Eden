@@ -71,7 +71,10 @@ internal sealed class StructureTargetingAdapter(IPilotStructureTargeting targeti
                         _replies.Add(target, completion);
                     }
                     return new TargetLockReply(true, Locked()) { Completion = completion.Task };
-                case "RemoveTarget" or "CancelAddTarget" when args is [long target]:
+                case "CancelAddTarget" when args is [long target]:
+                    Apply(context, targeting.Cancel(token, target), locallyCancelled: target);
+                    return PilotCallResult.None;
+                case "RemoveTarget" when args is [long target]:
                     Apply(context, targeting.Remove(token, target));
                     return PilotCallResult.None;
                 case "RemoveTargets" when targets is not null:
@@ -96,13 +99,16 @@ internal sealed class StructureTargetingAdapter(IPilotStructureTargeting targeti
 
     private long[] Locked() => _state?.Targets.Where(target => target.Locked).Select(target => target.TargetId).ToArray() ?? [];
 
-    private void Apply(PilotCallContext context, StructureTargetingState current)
+    private void Apply(PilotCallContext context, StructureTargetingState current, long? locallyCancelled = null)
     {
         foreach (var previous in _state?.Targets ?? [])
         {
             if (!current.Targets.Any(target => target.TargetId == previous.TargetId))
             {
-                context.Notifications.Add(new TargetChanged(TargetChange.Lost, previous.TargetId));
+                if (previous.TargetId != locallyCancelled)
+                {
+                    context.Notifications.Add(new TargetChanged(TargetChange.Lost, previous.TargetId));
+                }
                 Cancel(previous.TargetId);
             }
         }

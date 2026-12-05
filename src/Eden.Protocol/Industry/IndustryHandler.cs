@@ -495,8 +495,13 @@ internal sealed class IndustryHandler(
                     return PilotCallResult.None;
                 case ("industryMonitor", "ConnectJob") when args is [var request]:
                     return Connect(context, request);
-                case ("industryMonitor", "DisconnectJob") when args is [null] || args is [long monitor] && monitor == _monitor:
-                    _station = null;
+                case ("industryMonitor", "DisconnectJob") when args is [null or long]:
+                    // Build 3662168 disconnects by the preview's monitor ID. An older
+                    // preview can finish closing after its replacement has connected.
+                    if (args[0] is null || Equals(args[0], _monitor))
+                    {
+                        _station = null;
+                    }
                     return PilotCallResult.None;
                 default:
                     return PilotCallResult.Unsupported;

@@ -508,7 +508,13 @@ internal sealed partial class PilotMarketStore(
         {
             throw new InvalidDataException("Choose between one and 1000 market transactions.");
         }
-        return Transactions(new SqlWorldAction(world), pilotId, new(query?.From ?? 0, query?.Before), query?.Limit);
+        return Transactions(
+            new SqlWorldAction(world),
+            pilotId,
+            new(query?.From ?? 0, query?.Before),
+            query?.Limit,
+            query?.IncludeCorporationExecutions == true
+        );
     }
 
     public IReadOnlyList<MarketHistoryDay> History(long pilotId, IReadOnlyList<int> typeIds)

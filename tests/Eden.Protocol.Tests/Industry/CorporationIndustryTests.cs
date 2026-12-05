@@ -4,6 +4,7 @@ using Eden.Data.World.Skills;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Economy;
 using Eden.Gameplay.Industry;
+using Eden.Gameplay.Inventory;
 using Eden.Protocol.Corporations;
 using Eden.Protocol.Industry;
 using Eden.Protocol.PilotSessions;
@@ -28,11 +29,15 @@ public sealed class CorporationIndustryTests
     private const int MaterialsDivision = BlueprintDivision + 1;
     private const int OutputDivision = BlueprintDivision + 2;
     private const long OtherBlueprint = Fixture.BlueprintId + 4;
+    private const long OutputContainer = Fixture.BlueprintId + 20;
+    private const int OutputContainerType = 17366;
     private const int Account = CorporationWalletRules.MasterKey + 1;
     private const long Budget = 10_000_000;
 
-    [Fact]
-    public async Task NativeCorporationJobsRequireCurrentRolesAndDeliverToTheSelectedDivisionAfterRestart()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task NativeCorporationJobsRequireCurrentRolesAndDeliverToTheSelectedDivisionAfterRestart(bool containerOutput)
     {
         using Fixture f = new();
         int corporation = CorporationAdministrationTests.CreateAndJoin(f.Db);
@@ -48,6 +53,16 @@ public sealed class CorporationIndustryTests
         {
             string security = "{\"securityStatus\":1.0}";
             catalog.Database.ExecuteSql($"INSERT OR REPLACE INTO SourceRecord VALUES ({"client/systems"},{system.ToString()},{security})");
+            if (containerOutput)
+            {
+                catalog.Database.ExecuteSqlRaw(
+                    """
+                    INSERT INTO ItemGroup(Id,Name,CategoryId) VALUES (448,'Audit Log Secure Container',2);
+                    INSERT INTO ItemType(Id,Name,GroupId,Capacity) VALUES (17366,'Station Container',448,1000000);
+                    INSERT INTO SourceRecord VALUES ('client/types','17366','{{"volume":2000000}}');
+                    """
+                );
+            }
         }
         using (CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath))
         using (WorldDbContext world = new(f.Db.Path))
@@ -61,6 +76,21 @@ public sealed class CorporationIndustryTests
                     Points = 250,
                 }
             );
+            if (containerOutput)
+            {
+                world.Add(
+                    new OwnedItem
+                    {
+                        Id = OutputContainer,
+                        OwnerId = corporation,
+                        LocationId = office.Id,
+                        FlagId = OutputDivision,
+                        TypeId = OutputContainerType,
+                        Quantity = 1,
+                        Singleton = true,
+                    }
+                );
+            }
             foreach (var item in world.Set<OwnedItem>().Where(item => item.Id >= Fixture.BlueprintId && item.Id <= Fixture.BlueprintId + 3))
             {
                 item.OwnerId = corporation;
@@ -126,7 +156,7 @@ public sealed class CorporationIndustryTests
             SetRoles(factory, CorporationRole.NoRole);
             wallet.SelectDivision(Installer, Account);
             Assert.Equal(2, industry.Blueprints(Installer, station, corporation).Count);
-            var request = Quote(office.Id, station, corporation, charge);
+            var request = Quote(office.Id, station, corporation, charge, outputId: containerOutput ? OutputContainer : null);
             Assert.IsType<PilotCallResult.Failure>(handler.Call(context, "industryManager", "InstallJob", [request]));
             SetRoles(factory | CorporationRole.CanRentFactorySlot, CorporationRole.NoRole);
             var locations = Assert.IsType<BlueList<IndustryInventoryLocationReply>>(
@@ -162,7 +192,7 @@ public sealed class CorporationIndustryTests
             Assert.Equal((long)corporation, job.OwnerId);
             Assert.Equal(Installer, job.PilotId);
             Assert.Equal(BlueprintDivision, job.BlueprintFlagId);
-            Assert.Equal(OutputDivision, job.OutputFlagId);
+            Assert.Equal(containerOutput ? (int)InventoryFlag.Unlocked : OutputDivision, job.OutputFlagId);
             var notification = Assert.Single(context.Notifications.OfType<IndustryJobChanged>());
             Assert.Equal(
                 new object?[] { jobId, (long)corporation, Fixture.BlueprintId, Installer, (int)IndustryJobStatus.Installed, null },
@@ -189,7 +219,12 @@ public sealed class CorporationIndustryTests
         var completed = corporateIndustry.Deliver(Ceo, jobId, system);
         var output = Assert.Single(completed.Changes, change => change.Item.TypeId == 215).Item;
         Assert.Equal(
-            ((long)corporation, office.Id, OutputDivision, 100),
+            (
+                (long)corporation,
+                containerOutput ? OutputContainer : office.Id,
+                containerOutput ? (int)InventoryFlag.Unlocked : OutputDivision,
+                100
+            ),
             (output.OwnerId, output.LocationId, output.FlagId, output.Quantity)
         );
         Assert.Equal(Ceo, completed.Job.CompletedBy);
@@ -199,6 +234,7 @@ public sealed class CorporationIndustryTests
         );
         Assert.Equal((long)corporation, row["ownerID"]);
         Assert.Equal(Ceo, row["completedCharacterID"]);
+        Assert.Equal(containerOutput ? OutputContainer : office.Id, row["outputLocationID"]);
         Assert.Equal(OutputDivision, row["outputFlagID"]);
         Assert.Empty(corporateIndustry.Deliver(Ceo, jobId, system).Changes);
         await reopened.GetRequiredService<LiveWorld>().FlushAsync();
@@ -227,15 +263,16 @@ public sealed class CorporationIndustryTests
         int corporation,
         ManufacturingCharge charge,
         int inputFlag = MaterialsDivision,
-        int outputFlag = OutputDivision
+        int outputFlag = OutputDivision,
+        long? outputId = null
     )
     {
-        BlueNewObject Location(int flag) =>
+        BlueNewObject Location(long id, int flag) =>
             new(
                 BlueNewObject.IndustryLocationClass,
                 new Dictionary<string, object?>
                 {
-                    ["itemID"] = office,
+                    ["itemID"] = id,
                     ["ownerID"] = (long)corporation,
                     ["flagID"] = (long)flag,
                 }
@@ -254,8 +291,8 @@ public sealed class CorporationIndustryTests
             ["time"] = 288d,
             ["runs"] = 1L,
             ["productTypeID"] = null,
-            ["inputLocation"] = Location(inputFlag),
-            ["outputLocation"] = Location(outputFlag),
+            ["inputLocation"] = Location(office, inputFlag),
+            ["outputLocation"] = Location(outputId ?? office, outputFlag),
             ["materials"] = new Dictionary<long, object?> { [34] = 27L, [35] = 21L },
         };
     }

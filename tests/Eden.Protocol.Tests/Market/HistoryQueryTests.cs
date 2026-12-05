@@ -168,6 +168,37 @@ public sealed class HistoryQueryTests
     }
 
     [Fact]
+    public void NativePersonalMarketTransactionsReturnTheWholeWindowWithoutInternalPaging()
+    {
+        TestClock clock = new(new DateTimeOffset(October));
+        using TestWorld world = new(clock: clock, liveWorld: true);
+        using CorporationTestClient client = new(world, 1000001);
+        var pilot = client.Context.Pilot;
+        using (var setup = world.Services.GetRequiredService<LiveWorld>().Economy.Begin())
+        {
+            for (int tick = 0; tick <= 1000; tick++)
+            {
+                setup.Add(
+                    new MarketExecution
+                    {
+                        PilotId = pilot.PilotId,
+                        StationId = pilot.NpcStationId,
+                        CounterpartyId = 1000035,
+                        TypeId = 34,
+                        Quantity = 1,
+                        PriceCents = 100,
+                        Time = clock.Now - tick,
+                    }
+                );
+            }
+            setup.Commit();
+        }
+        var result = Assert.IsType<PilotCallResult.Success>(client.CallService("marketProxy", "CharGetTransactions", [null]));
+        Assert.Equal(1001, Assert.IsType<BlueList<MarketTransactionReply>>(result.Reply).Items.Count);
+        Assert.Equal(1000, world.Services.GetRequiredService<IPilotMarket>().Transactions(pilot.PilotId, new()).Count);
+    }
+
+    [Fact]
     public void Version85HistoryIndexesAreUpgradedIdempotentlyAndRowsSurviveReopen()
     {
         using TestWorld world = new();

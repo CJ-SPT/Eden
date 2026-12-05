@@ -118,7 +118,7 @@ internal sealed class MailHandler(IPilotMail mail, TimeProvider clock) : ISelect
                 case ("GetMailHeaders", [List<object?> ids]):
                     return new BlueList<MailHeaderReply>(mail.Headers(pilot, Ids(ids)).Select(h => new MailHeaderReply(h)).ToArray());
                 case ("GetBody", [long id, bool read]) when id > 0:
-                    return new MailBodyReply(mail.Body(pilot, id, read, _origin));
+                    return mail.Body(pilot, id, read, _origin) is { } text ? new MailBodyReply(text) : PilotCallResult.None;
                 case ("SendMail", [List<object?> recipients, var list, var corporation, var subject, var body, var reply, var forward]):
                     return mail.Send(
                         pilot,

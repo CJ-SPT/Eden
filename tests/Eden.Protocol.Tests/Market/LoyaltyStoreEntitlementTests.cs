@@ -199,11 +199,11 @@ public sealed class LoyaltyStoreEntitlementTests
             Assert.Equal(-1L, loot[2]);
             Assert.Same(PilotCallResult.None, client.CallService("crateService", "ClaimLoot", [copy, .. location]));
             Assert.Same(PilotCallResult.None, client.CallService("crateService", "ClaimLoot", [copy, .. location]));
-            Assert.IsType<PilotCallResult.Failure>(client.CallService("crateService", "ClaimLootFromCrateStack", [crateId, 3L]));
             Assert.Equal(
-                [2L, 2L],
-                Assert.IsType<object?[]>(Reply(client.CallService("crateService", "ClaimLootFromCrateStack", [crateId, 2L])))
+                [2L, 3L],
+                Assert.IsType<object?[]>(Reply(client.CallService("crateService", "ClaimLootFromCrateStack", [crateId, 3L])))
             );
+            Assert.IsType<PilotCallResult.Failure>(client.CallService("crateService", "ClaimLootFromCrateStack", [crateId, 3L]));
             Assert.IsType<PilotCallResult.Failure>(client.CallService("crateService", "OpenCrate", [crateId]));
         }
         await live.FlushAsync();

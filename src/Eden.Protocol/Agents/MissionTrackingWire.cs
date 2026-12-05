@@ -24,7 +24,7 @@ internal sealed record MissionTrackerObjectiveReply(MissionTrackerObjective Obje
                 Objective.TypeId,
                 Objective.Quantity,
             ],
-            MissionObjectiveKind.ReturnMinedCargo =>
+            MissionObjectiveKind.ReturnCargo =>
             [
                 "FetchObjectAcquiredDungeonDone",
                 Objective.TypeId,

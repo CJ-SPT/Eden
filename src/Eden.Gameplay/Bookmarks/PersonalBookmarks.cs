@@ -64,6 +64,17 @@ public sealed record BookmarkFolderContents(
     IReadOnlyList<BookmarkSubfolder> Subfolders
 );
 
+public enum BookmarkFolderFailure
+{
+    Missing,
+    AccessDenied,
+}
+
+public sealed class BookmarkFolderUnavailable(BookmarkFolderFailure reason) : Exception
+{
+    public BookmarkFolderFailure Reason { get; } = reason;
+}
+
 public sealed record BookmarkEdit(long Id, long FolderId, long NewFolderId, long? SubfolderId, BookmarkText Text, bool CancelExpiry);
 
 public interface IPilotBookmarks
@@ -73,13 +84,16 @@ public interface IPilotBookmarks
     BookmarkFolder AddSharedFolder(long pilotId, string name, string description, BookmarkFolderAccess access);
     BookmarkAccess UpdateSharedFolder(long pilotId, long folderId, string name, string description, BookmarkFolderAccess access);
     BookmarkFolder Folder(long pilotId, long folderId);
+    BookmarkFolder InspectFolder(long pilotId, long folderId);
     BookmarkFolder AddFolder(long pilotId, string name, string description);
     void UpdateFolder(long pilotId, long folderId, string name, string description);
     void DeleteFolder(long pilotId, long folderId);
     BookmarkFolderContents SetFolderState(long pilotId, long folderId, bool active, bool known = true);
+    BookmarkFolderContents SetKnownFolderState(long pilotId, long folderId, bool active, bool allowInactive);
     IReadOnlyList<BookmarkFolder> SearchFolders(long pilotId);
     BookmarkSubfolder AddSubfolder(long pilotId, long folderId, string name);
     void UpdateSubfolder(long pilotId, long folderId, long subfolderId, string name);
+    bool TryUpdateSubfolder(long pilotId, long folderId, long subfolderId, string name);
     IReadOnlyList<long> DeleteSubfolder(long pilotId, long folderId, long subfolderId);
     PersonalBookmark CreateStatic(long pilotId, long itemId, long folderId, long? subfolderId, BookmarkText text, BookmarkExpiry expiry);
     PersonalBookmark Create(

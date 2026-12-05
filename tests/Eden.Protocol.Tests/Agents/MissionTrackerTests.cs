@@ -227,9 +227,16 @@ public sealed class MissionTrackerTests
         Assert.Equal(789, fetch.Current.TypeId);
         Assert.Equal(3, fetch.Current.Quantity);
         entry = entry with { Offer = entry.Offer with { ObjectiveComplete = true } };
+        var returning = MissionTrackingRules.Read(entry, accepted.SystemId, null, SpacePosition.Zero);
+        var delivery = Assert.IsType<object?[]>(MissionFixture.Reply(new MissionTrackerObjectiveReply(returning.Current)));
+        Assert.Equal("FetchObjectAcquiredDungeonDone", BlueMarshal.Text(delivery[0]));
+        Assert.Equal(789L, delivery[1]);
+        Assert.Equal(accepted.Agent.Id, delivery[2]);
+        Assert.Equal((long)accepted.Agent.StationId!.Value, delivery[3]);
+        Assert.Equal(3L, delivery[4]);
         Assert.Equal(
             MissionObjectiveKind.Complete,
-            MissionTrackingRules.Read(entry, accepted.SystemId, null, SpacePosition.Zero).Current.Kind
+            MissionTrackingRules.Read(entry, accepted.SystemId, accepted.Agent.StationId, null).Current.Kind
         );
         Assert.Throws<InvalidDataException>(() =>
             MissionTrackingRules.Read(

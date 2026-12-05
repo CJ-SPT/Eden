@@ -24,6 +24,14 @@ public enum ContractSecurityClass
     Safe,
 }
 
+// Build 3662168 contractscommon.SEARCHHINT_BPO and SEARCHHINT_BPC.
+public enum ContractBlueprintFilter
+{
+    Any = 0,
+    Original = 1,
+    Copy = 2,
+}
+
 public sealed record ContractSearch(
     IReadOnlyList<int>? ItemTypes = null,
     string? ItemTypeName = null,
@@ -47,7 +55,7 @@ public sealed record ContractSearch(
     bool ExcludeNoBuyout = false,
     int Availability = 0,
     string? Description = null,
-    int Hint = 0,
+    ContractBlueprintFilter Blueprint = ContractBlueprintFilter.Any,
     ContractSort Sort = ContractSort.Id,
     bool Descending = true,
     int Offset = 0
@@ -75,7 +83,7 @@ public static class ContractSearchRules
         if (
             search.Offset is < 0 or >= MaximumResults
             || search.Availability is < 0 or > 3
-            || search.Hint is < 0 or > 2
+            || !Enum.IsDefined(search.Blueprint)
             || !Enum.IsDefined(search.Sort)
             || !Enum.IsDefined((ContractType)search.Type)
             || search.SecurityClasses?.Any(s => s is < 0 or > 3) == true

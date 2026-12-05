@@ -30,8 +30,8 @@ internal sealed partial class CooperativeFleetHandler
                 var previous = fleets.MyAdvert(actor);
                 fleets.RemoveAdvert(actor);
                 return AdvertResult(previous);
-            case ("ApplyToJoinFleet", [long id, bool]):
-                return fleets.ApplyToFleet(actor, id, security.Read(actor).Value);
+            case ("ApplyToJoinFleet", [long id, bool autoAccept]):
+                return fleets.ApplyToFleet(actor, id, security.Read(actor).Value, autoAccept);
             case ("UpdateAdvertInfo", [long, var diff]):
                 return UpdateAdvert(actor, diff, AdvertUpdate.Delta);
             case ("UpdateAdvertAllowedEntities", [var standings]):

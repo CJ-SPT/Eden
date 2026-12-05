@@ -34,7 +34,7 @@ public sealed class MailTests
         Assert.Equal(1, Assert.Single(store.Sync(MailTestData.Recipient, null, 0).Status).Labels);
         Assert.Empty(store.Headers(other, [id]));
         Assert.Empty(store.Sync(other, null, 0).Status);
-        Assert.Throws<InvalidDataException>(() => store.Body(other, id, true, Guid.NewGuid()));
+        Assert.Null(store.Body(other, id, true, Guid.NewGuid()));
         Assert.Equal(MailTestData.Draft.Body, store.Body(MailTestData.Recipient, id, true, Guid.NewGuid()));
         Assert.Equal(MailStatus.Read, Assert.Single(store.Sync(MailTestData.Recipient, null, 0).Status).Status);
         long reply = store.Send(
@@ -109,7 +109,7 @@ public sealed class MailTests
         store.Change(MailTestData.Recipient, selected, MailOperation.Trash, 0, Guid.NewGuid());
         store.Change(MailTestData.Recipient, new MailSelection.Trash(), MailOperation.Delete, 0, Guid.NewGuid());
         Assert.Equal(second, Assert.Single(store.Sync(MailTestData.Recipient, null, 0).Status).Id);
-        Assert.Throws<InvalidDataException>(() => store.Body(MailTestData.Recipient, first, false, Guid.NewGuid()));
+        Assert.Null(store.Body(MailTestData.Recipient, first, false, Guid.NewGuid()));
         Assert.Equal(MailTestData.Draft.Body, store.Body(MailTestData.Sender, first, false, Guid.NewGuid()));
     }
 

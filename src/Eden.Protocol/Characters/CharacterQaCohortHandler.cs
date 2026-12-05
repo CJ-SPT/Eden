@@ -28,7 +28,7 @@ internal sealed class CharacterQaCohortHandler(IPilotQaCohorts cohorts) : ISelec
         {
             return cohorts.Read(context.AccountId, context.Pilot.PilotId) is { } assigned
                 ? new BlueList<int>(assigned.Select(cohort => (int)cohort).ToArray())
-                : PilotCallResult.Unsupported;
+                : BlueEmpty.List;
         }
         catch (InvalidDataException error)
         {

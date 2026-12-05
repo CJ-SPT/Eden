@@ -113,7 +113,7 @@ public sealed partial class MiningMissionTests
             Harvest();
         }
         Assert.True(Current().ObjectiveComplete);
-        Assert.Equal(MissionObjectiveKind.ReturnMinedCargo, Tracker());
+        Assert.Equal(MissionObjectiveKind.ReturnCargo, Tracker());
         Assert.Empty(DroneWave(live, mission.Id, 4));
         if (gasFirst)
         {

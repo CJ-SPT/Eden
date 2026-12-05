@@ -93,6 +93,21 @@ internal sealed class PilotStructureTargetStore(
 
     public StructureTargetingState Remove(StructureControlToken token, long targetId) => Remove(token, [targetId]);
 
+    public StructureTargetingState Cancel(StructureControlToken token, long targetId) =>
+        Execute(
+            token,
+            null,
+            (world, catalog, lease, source, now) =>
+            {
+                Advance(world, catalog, lease, source, now);
+                if (lease.Targets.GetValueOrDefault(targetId) is { Locked: false })
+                {
+                    Drop(world, lease, targetId);
+                }
+                return Snapshot(world, lease);
+            }
+        );
+
     public StructureTargetingState Remove(StructureControlToken token, IReadOnlyList<long> targetIds) =>
         Execute(
             token,

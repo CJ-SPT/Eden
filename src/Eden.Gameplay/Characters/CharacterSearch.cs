@@ -17,7 +17,7 @@ public static class CharacterSearchRules
 {
     // Pinned eve/common/script/search/const.pyj and searchUtil.IsMatch.
     public const int ResultType = 2;
-    public const int MaximumQuery = 100;
+    public const int MaximumQuery = 99;
     public const int MaximumResults = 500;
     internal const int MinimumWildcard = 3;
 
@@ -25,7 +25,7 @@ public static class CharacterSearchRules
     {
         if (string.IsNullOrWhiteSpace(query) || query.Length > MaximumQuery || query.Contains('\0') || !Enum.IsDefined(match))
         {
-            throw new InvalidDataException("Choose a character search of 1 to 100 characters and a valid matching mode.");
+            throw new InvalidDataException($"Choose a character search of 1 to {MaximumQuery} characters and a valid matching mode.");
         }
     }
 

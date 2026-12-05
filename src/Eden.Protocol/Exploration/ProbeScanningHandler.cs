@@ -16,6 +16,7 @@ internal sealed partial class ProbeScanningHandler(IPilotProbeScanning scanning,
 {
     private readonly Dictionary<long, DogmaActiveEffect> _launches = [];
     private long _pilot;
+    private long _ship;
     private int _system;
     private bool _inSpace;
     private ProbeScan? _scan;
@@ -95,19 +96,26 @@ internal sealed partial class ProbeScanningHandler(IPilotProbeScanning scanning,
     {
         var pilot = context.Pilot;
         bool inSpace = pilot.Position is not null;
-        if (_pilot == pilot.PilotId && _system == pilot.SystemId && _inSpace == inSpace)
+        if (_pilot == pilot.PilotId && _ship == pilot.ShipId && _system == pilot.SystemId && _inSpace == inSpace)
         {
             return;
         }
+        bool sameLocation = _pilot == pilot.PilotId && _system == pilot.SystemId && _inSpace == inSpace;
         _pilot = pilot.PilotId;
+        _ship = pilot.ShipId;
         _system = pilot.SystemId;
         _inSpace = inSpace;
         _analysisAnnounced = false;
+        _scan = null;
         if (!inSpace)
         {
             // Docking clears the client's probe tracker and cancels the pending scan.
             _probes = [];
-            _scan = null;
+            return;
+        }
+        if (sameLocation)
+        {
+            // A same-system hull change cancels the scan. The client can request a probe reconnect explicitly.
             return;
         }
         scanning.SettleDue(_pilot, _system, Now);
@@ -155,7 +163,7 @@ internal sealed partial class ProbeScanningHandler(IPilotProbeScanning scanning,
         }
         if (_scan is { } due && due.ReadyAt <= Now)
         {
-            var results = scanning.Complete(_pilot, due, Now);
+            var results = due.Probes.Count == 0 ? ProbeScanCompletion.Empty : scanning.Complete(_pilot, due, Now);
             if (due.SystemId == _system && due.ShipId == context.Pilot.ShipId)
             {
                 context.RecordCombatProbeContacts(due.SystemId, results.Contacts);
@@ -256,6 +264,10 @@ internal sealed partial class ProbeScanningHandler(IPilotProbeScanning scanning,
                 && probes.Count is > 0 and <= ProbeScanRules.MaximumProbes
             )
             {
+                if (_scan is { Probes.Count: 0 })
+                {
+                    throw new InvalidDataException("Wait for the current probe scan to finish.");
+                }
                 _scan = scanning.Begin(_pilot, probes.Select(p => ProbeScanningWire.Placement(p.Key, p.Value)).ToArray(), Now);
                 _probes = _probes.ExceptBy(_scan.Probes.Select(p => p.Id), p => p.Id).Concat(_scan.Probes).ToArray();
                 _analysisAnnounced = _scan.StartedAt <= Now;
@@ -274,7 +286,18 @@ internal sealed partial class ProbeScanningHandler(IPilotProbeScanning scanning,
             }
             if (method == "RequestScans" && args is [null])
             {
-                throw new InvalidDataException("Launch scanner probes before analyzing cosmic signatures.");
+                if (_scan is not null)
+                {
+                    throw new InvalidDataException("Wait for the current probe scan to finish.");
+                }
+                // When there are no idle probes, build 3662168 asks the ship's own scanner to analyze.
+                // EVE.js 261130.2 uses eight seconds without a launcher-derived duration.
+                const long onboardScanMilliseconds = 8_000;
+                long now = Now;
+                _scan = new(context.Pilot.ShipId, _system, now, now + onboardScanMilliseconds * TimeSpan.TicksPerMillisecond, [], []);
+                _analysisAnnounced = true;
+                context.Notifications.Add(new SystemScanStarted(_scan));
+                return PilotCallResult.None;
             }
             if (
                 method == "SetActivityState"

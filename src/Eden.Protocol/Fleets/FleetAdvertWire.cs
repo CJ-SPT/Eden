@@ -65,7 +65,28 @@ internal sealed record FleetRegistrationNotification(bool Before, bool After, bo
         [new FleetOptionsReply(new(FreeMove, Before, AutoJoinSquadId)), new FleetOptionsReply(new(FreeMove, After, AutoJoinSquadId))];
 }
 
+internal sealed record FleetAdvertInvalidatedNotification() : FleetNotification("OnMemberlessFleetUnregistered")
+{
+    public override object?[] Arguments => [];
+}
+
 internal sealed record FleetJoinRequestNotification(FleetPilot Pilot) : FleetNotification("OnFleetJoinRequest")
 {
     public override object?[] Arguments => [new FleetApplicantReply(Pilot)];
+}
+
+internal sealed record FleetJoinRequestsReply(IReadOnlyList<FleetPilot> Requests) : BlueModel
+{
+    public override object ToBlue() =>
+        new BlueMap<long, FleetApplicantReply>(Requests.ToDictionary(p => p.Id, p => new FleetApplicantReply(p)));
+}
+
+internal sealed record FleetJoinRequestsChangedNotification(IReadOnlyList<FleetPilot> Requests) : FleetNotification("OnJoinRequestUpdate")
+{
+    public override object?[] Arguments => [new FleetJoinRequestsReply(Requests)];
+}
+
+internal sealed record FleetJoinRequestRejectedNotification(long ReviewerId) : FleetNotification("OnFleetJoinRejected")
+{
+    public override object?[] Arguments => [ReviewerId];
 }

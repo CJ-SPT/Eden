@@ -85,5 +85,9 @@ public sealed partial class CooperativeFleetTests
         using FleetClient late = new(world, 1000002);
         Assert.Empty(late.Context.Notifications.OfType<FleetInviteNotification>());
         Assert.IsType<PilotCallResult.Failure>(late.CallService("fleetObjectHandler", "MachoBindObject", [fleet, null]));
+        boss.Advance();
+        var expired = Assert.Single(boss.Context.Notifications.OfType<FleetInvitationRejectedNotification>());
+        Assert.Equal(recipient, expired.PilotId);
+        Assert.Equal(FleetInvitationRejection.Timeout, expired.Reason);
     }
 }

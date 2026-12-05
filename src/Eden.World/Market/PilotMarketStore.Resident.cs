@@ -290,13 +290,16 @@ internal sealed partial class PilotMarketStore
         WorldAction world,
         long pilotId,
         HistoryPeriod? period = null,
-        int? limit = null
+        int? limit = null,
+        bool includeCorporationExecutions = false
     )
     {
         long from = period?.From ?? 0;
         long until = period?.Until ?? long.MaxValue;
         return world
-            .Filter<MarketExecution>(t => t.PilotId == pilotId && !t.CorporationId.HasValue && t.Time >= from && t.Time < until)
+            .Filter<MarketExecution>(t =>
+                t.PilotId == pilotId && (includeCorporationExecutions || !t.CorporationId.HasValue) && t.Time >= from && t.Time < until
+            )
             .OrderByDescending(t => t.Id)
             .Take(limit ?? int.MaxValue)
             .AsEnumerable()

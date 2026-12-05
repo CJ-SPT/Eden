@@ -79,6 +79,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Agent missions and research
 
+- [Returning recovered combat mission cargo](protocol/agents.md#returning-recovered-combat-mission-cargo)
 - [Approaching mission bookmarks](protocol/agents.md#approaching-mission-bookmarks)
 - [QA mission picker](protocol/agents.md#qa-mission-picker)
 - [Cargo drops on NPC destruction](protocol/agents.md#cargo-drops-on-npc-destruction--november-29-2026)
@@ -387,6 +388,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Characters and skills
 
+- [Pinned character search, cohort, clone and Ship Tree fixes](protocol/characters.md#pinned-character-search-cohort-clone-and-ship-tree-fixes)
 - [Character QA cohorts](protocol/characters.md#character-qa-cohorts)
 - [QA redemption tokens](protocol/characters.md#qa-redemption-tokens)
 - [Daily login campaign](protocol/characters.md#daily-login-campaign)
@@ -467,6 +469,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Chat, mail and contacts
 
+- [Mail body recovery and label selection](protocol/social.md#mail-body-recovery-and-label-selection)
 - [Descriptor-backed buddy presence](protocol/social.md#descriptor-backed-buddy-presence)
 
 - [Staff chat mutes](protocol/social.md#staff-chat-mutes)
@@ -515,6 +518,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Combat and NPC populations
 
+- [Target scan cancellation after completion](protocol/combat.md#target-scan-cancellation-after-completion)
 - [Cluster Visualizer spawn pool evidence](protocol/combat.md#cluster-visualizer-spawn-pool-evidence)
 - [Resident mining fleet clusters](protocol/combat.md#resident-mining-fleet-clusters)
 - [CONCORD Rogue Analysis Beacon](protocol/combat.md#concord-rogue-analysis-beacon)
@@ -598,6 +602,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Compatibility and route audits
 
+- [December 5 pinned-client REA audit](protocol/compatibility.md#december-5-pinned-client-rea-audit)
 - [Standalone connection address policy](protocol/compatibility.md#standalone-connection-address-policy)
 - [Standalone load benchmark](protocol/compatibility.md#standalone-load-benchmark)
 - [Hosted tournaments](protocol/tournaments.md)
@@ -657,6 +662,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Cooperative fleets
 
+- [Fleet Finder invitations and application feedback](protocol/fleets.md#fleet-finder-invitations-and-application-feedback)
 - [Fleet persistence and reconnect](protocol/fleets.md#fleet-persistence-and-reconnect)
 - [Saved fleet setups](protocol/fleets.md#saved-fleet-setups)
 - [Squad deletion notification](protocol/fleets.md#squad-deletion-notification)
@@ -894,6 +900,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Information modules and salvage
 
+- [Probe scan requests and ship changes](protocol/information.md#probe-scan-requests-and-ship-changes)
 - [Scanner quality assurance controls](protocol/information.md#scanner-quality-assurance-controls)
 - [Probe travel, hacking boards, and rare exploration](protocol/information.md#probe-travel-hacking-boards-and-rare-exploration)
 - [Pending moon survey probes](protocol/information.md#pending-moon-survey-probes)
@@ -986,6 +993,9 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Mining, industry and markets
 
+- [Industry job monitor and location recovery](protocol/industry.md#industry-job-monitor-and-location-recovery)
+- [Market transaction completeness and delivery badging](protocol/industry.md#market-transaction-completeness-and-delivery-badging)
+- [Partial crate stack opening](protocol/industry.md#partial-crate-stack-opening)
 - [Corporation jobs, facility pricing and production inputs](protocol/industry.md#corporation-jobs-facility-pricing-and-production-inputs)
 - [Retired Mining Foreman production](protocol/industry.md#retired-mining-foreman-production)
 - [Resting corporation market orders](protocol/corporation-market.md#resting-corporation-orders)
@@ -1098,6 +1108,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Navigation and travel
 
+- [Locations window and scanner bookmark parity](protocol/navigation.md#locations-window-and-scanner-bookmark-parity)
 - [Probe Scanner anomaly bookmarks and autopilot gate retry](protocol/navigation.md#probe-scanner-anomaly-bookmarks-and-autopilot-gate-retry)
 
 - [Hosted solar-system security changes](protocol/navigation.md#hosted-solar-system-security-changes)
@@ -1204,6 +1215,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 
 ### Personal contracts
 
+- [Blueprint searches](protocol/contracts.md#blueprint-searches)
 - [Corporation contracts and private assignments](protocol/contracts.md#corporation-contracts-and-private-assignments)
 - [Upwell contract locations and structure departures](protocol/contracts.md#upwell-contract-locations-and-structure-departures)
 - [Courier package subcontracting](protocol/contracts.md#courier-package-subcontracting)

@@ -4582,3 +4582,23 @@ No full .NET suite was requested or run.
 
 **Optional maintainer checks.** Inspect Habitat targeting and the destroy-objective tracker in one
 new pocket; complete a Habitat blitz with guards remaining.
+
+## Returning recovered combat mission cargo
+
+REA 6.10.1 extracted the build **3662168** mission tracker and objective modules from the original client archive
+(SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`) as
+`ev_9f5c27cf78c99d01ca785a6253d11d0211635800ea276b40458dc311045375c8`.
+The pinned `missionObjectiveData.pyj` `CreateFetchObjectAcquiredDungeonDone` (line 954, offsets 0–117)
+reads the recovered item type, issuing agent, return location and quantity.
+EVE.js 261130.2 `agentMissionRuntime.js` (`58b9e63274c9`) also uses this return objective for dungeon fetches.
+
+Eden had reported `AllObjectivesComplete` as soon as the pilot recovered the mission cargo, even away from the
+turn-in location. Once the objective is satisfied, the tracker now sends `FetchObjectAcquiredDungeonDone` until the
+pilot reaches the agent. It includes the same payload in the objective list and reports completion at the issuer.
+See [EVE University mission objectives](https://wiki.eveuniversity.org/Mission).
+
+**Automated validation.** Exact filter
+`FullyQualifiedName=Eden.Protocol.Tests.Agents.MissionTrackerTests.TargetAndRetrievalRulesPreserveCurrentGoalAndNumericHistory`
+passed in the five-case character and mission filter, with a 27.70-second build and 13.85-second test run.
+
+**Live acceptance.** Not performed; agent client testing is disabled.

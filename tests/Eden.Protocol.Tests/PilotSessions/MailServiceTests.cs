@@ -170,6 +170,49 @@ public sealed class MailServiceTests
         Assert.Equal(0L, Assert.Single(store.Sync(MailTestData.Recipient, null, 0).Status).Labels);
     }
 
+    [Fact]
+    public void NativeMailBodyLookupReturnsNoneAfterTheHeaderWasDeletedElsewhere()
+    {
+        var clock = CalendarTestData.Clock();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        var store = MailTestData.Store(db);
+        long message = store.Send(MailTestData.Sender, MailTestData.Draft, Guid.NewGuid());
+        using CourierServiceTests.Client recipient = new(db, clock, 1000002);
+        recipient.Refresh();
+        var mailbox = Fields(Reply(recipient.Call("SyncMail", [null, 0L], "mailMgr")));
+        Assert.Single(Assert.IsType<List<object?>>(mailbox["newMail"]));
+
+        var ids = new MailSelection.Ids([message]);
+        store.Change(MailTestData.Recipient, ids, MailOperation.Trash, 0, Guid.NewGuid());
+        store.Change(MailTestData.Recipient, ids, MailOperation.Delete, 0, Guid.NewGuid());
+
+        Assert.Null(Reply(recipient.Call("GetBody", [message, true], "mailMgr")));
+        Assert.Null(Reply(recipient.Call("GetBody", [long.MaxValue, true], "mailMgr")));
+        Assert.IsType<PilotCallResult.Failure>(recipient.Call("GetBody", [message, 1L], "mailMgr"));
+        Assert.Equal(MailTestData.Draft.Body, store.Body(MailTestData.Sender, message, false, Guid.NewGuid()));
+    }
+
+    [Fact]
+    public void NativeMailboxLabelSelectionRequiresEveryBitInTheMask()
+    {
+        var clock = CalendarTestData.Clock();
+        using TestWorld db = new(clock: clock, liveWorld: true);
+        var store = MailTestData.Store(db);
+        long both = store.Send(MailTestData.Sender, MailTestData.Draft, Guid.NewGuid());
+        long one = store.Send(MailTestData.Sender, MailTestData.Draft, Guid.NewGuid());
+        using CourierServiceTests.Client recipient = new(db, clock, 1000002);
+        recipient.Refresh();
+        long label = Assert.IsType<long>(Reply(recipient.Call("CreateLabel", ["Mining", null], "mailMgr")));
+        Assert.Null(Reply(recipient.Call("AssignLabels", [new List<object?> { both }, label], "mailMgr")));
+
+        long mask = label | (long)SystemMailLabel.Inbox;
+        Assert.Null(Reply(recipient.Call("MarkAsReadByLabel", [mask], "mailMgr")));
+        Assert.Null(Reply(recipient.Call("MoveToTrashByLabel", [mask], "mailMgr")));
+        var states = store.Sync(MailTestData.Recipient, null, 0).Status.ToDictionary(state => state.Id);
+        Assert.Equal(MailStatus.Read | MailStatus.Trashed, states[both].Status);
+        Assert.Equal(MailStatus.None, states[one].Status);
+    }
+
     [Theory]
     [InlineData("MarkAsRead")]
     [InlineData("MarkAllAsRead")]

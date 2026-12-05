@@ -84,9 +84,20 @@ internal sealed partial class CooperativeFleetHandler(
                 identity is null
                 && (
                     value is FleetEvent.Left { PilotId: var leaving } && leaving == pilot.PilotId
+                    || value is FleetEvent.Disbanded closed && closed.PilotIds.Contains(pilot.PilotId)
                     || value is FleetEvent.Resync { Member: null } && pilot.Identity.Fleet is not null
                 );
-            if (value is not (FleetEvent.Invitation or FleetEvent.StandingChanged) && delivery.FleetId != identity?.FleetId && !departed)
+            if (
+                value
+                    is not (
+                        FleetEvent.Invitation
+                        or FleetEvent.StandingChanged
+                        or FleetEvent.JoinRequestRejected
+                        or FleetEvent.AdvertInvalidated
+                    )
+                && delivery.FleetId != identity?.FleetId
+                && !departed
+            )
             {
                 continue;
             }
@@ -95,8 +106,11 @@ internal sealed partial class CooperativeFleetHandler(
                 case FleetEvent.Invitation invite:
                     if (identity is null && fleets.CanBind(pilot.PilotId, invite.FleetId))
                     {
-                        context.Notifications.Add(new FleetInviteNotification(invite.FleetId, invite.InviterId));
+                        context.Notifications.Add(new FleetInviteNotification(invite.FleetId, invite.InviterId, invite.AutoAccept));
                     }
+                    break;
+                case FleetEvent.InvitationRejected rejected:
+                    context.Notifications.Add(new FleetInvitationRejectedNotification(rejected.PilotId, rejected.Reason));
                     break;
                 case FleetEvent.Joined joined:
                     context.Notifications.Add(new FleetJoinNotification(joined.Member));
@@ -107,6 +121,9 @@ internal sealed partial class CooperativeFleetHandler(
                     break;
                 case FleetEvent.Left left:
                     context.Notifications.Add(new FleetLeaveNotification(left.PilotId));
+                    break;
+                case FleetEvent.Disbanded disbanded:
+                    context.Notifications.Add(new FleetDisbandedNotification(disbanded.PilotIds));
                     break;
                 case FleetEvent.Changed changed when identity is not null:
                     context.Notifications.Add(
@@ -140,8 +157,17 @@ internal sealed partial class CooperativeFleetHandler(
                         )
                     );
                     break;
+                case FleetEvent.AdvertInvalidated:
+                    context.Notifications.Add(new FleetAdvertInvalidatedNotification());
+                    break;
                 case FleetEvent.JoinRequest request:
                     context.Notifications.Add(new FleetJoinRequestNotification(request.Pilot));
+                    break;
+                case FleetEvent.JoinRequestRejected rejected:
+                    context.Notifications.Add(new FleetJoinRequestRejectedNotification(rejected.ReviewerId));
+                    break;
+                case FleetEvent.JoinRequestsChanged changed:
+                    context.Notifications.Add(new FleetJoinRequestsChangedNotification(changed.Requests));
                     break;
                 case FleetEvent.Motd motd when identity is not null:
                     context.Notifications.Add(new FleetMotdNotification(motd.Text));
@@ -530,7 +556,7 @@ internal sealed partial class CooperativeFleetHandler(
             }
             if (bound && method == "RejectInvite" && (args.Length == 0 || args is [bool]) && keywords is not { Count: > 0 })
             {
-                fleets.Reject(actor, id);
+                fleets.Reject(actor, id, args is [true]);
                 return PilotCallResult.None;
             }
             var fleet = fleets.Read(actor, id);
@@ -598,9 +624,7 @@ internal sealed partial class CooperativeFleetHandler(
                     fleets.SetAutoJoinSquad(actor, id, args[0] as long?);
                     return true;
                 case ("GetJoinRequests", []):
-                    return new BlueMap<long, FleetApplicantReply>(
-                        fleets.JoinRequests(actor, id).ToDictionary(p => p.Id, p => new FleetApplicantReply(p))
-                    );
+                    return new FleetJoinRequestsReply(fleets.JoinRequests(actor, id));
                 case ("RejectJoinRequest", [long applicant]):
                     fleets.RejectApplication(actor, id, applicant);
                     return PilotCallResult.None;

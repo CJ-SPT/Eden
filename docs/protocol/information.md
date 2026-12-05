@@ -1303,3 +1303,31 @@ before the passing final run.
 
 **Optional maintainer checks.** After enabling and restarting, open the scanner without probes,
 verify 100% signatures and warp/bookmark actions, then check a newly entered system.
+
+## Probe scan requests and ship changes
+
+Three defects affected the Probe Scanner. Analyze with no idle probes now accepts `RequestScans(None)` and runs a timed
+onboard scan with empty probe and result collections. Signature resolution stays unchanged. Ejecting or boarding in the
+same system cancels the outgoing hull's active scan in the same resident transaction as the hull change. Deployed probes
+remain in the system. A completed combat scan's coordinates are scoped to the hull that performed the scan and are cleared
+on a ship change. The new hull requires a fresh combat scan to warp or bookmark a scanned contact.
+
+REA 6.10.1 selected `scanSvc.pyj` (`f49e1f7d1cd3`) and `probeTracker.pyj` (`45084480c225`) from the build 3662168 archive
+with SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`
+in `ev_d75582391f9a8b8ca8514fb26cff5ffaa3d937ac72134307590b6d1dd5941421`, and `scanHandler.pyj` (`2d9010911023`)
+in `ev_f33b37b43ac77a6eb96910ca4ed5411da630e42b55ace9a4fe3b8bce485fb069`. `ScanSvc.RequestScans`, line 245,
+uses the active ship ID when `GetProbesForScanning` returns None. `ScanSvc.OnSessionChanged`, line 193, resets scan state
+on `shipid` changes and clears combat results while still in space. `ScanHandler.OnSystemScanStarted` and
+`OnSystemScanStopped`, lines 29 and 48, consume the two lifecycle notifications. EVE.js 261130.2 `probeScanRuntime.js`
+(`4f9ea792d145`) supplies the eight-second default. [EVE University probe scanning](https://wiki.eveuniversity.org/Probe_scanning)
+
+**Automated validation.** The 10-test exact-method filter passed in 12 seconds. The scanner cases verified one timed
+onboard completion, cancellation of a durable active scan while keeping probes deployed, and loss of combat coordinates on ejection.
+The affected-class filter passed 154 tests in 115.74 seconds. It included `ProbeScanningTests`, `TargetingTests`,
+`StructureTargetingTests`, `BookmarkServiceTests`, `SharedBookmarkServiceTests`, `SharedBookmarksTests`,
+`CareerExplorerTests`, and both session and persistence `SpaceBoardingTests`. The reports are under
+`artifacts/feature-tests/navigation-rea-20261205/results/`.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Analyze without deployed probes, then eject during a deployed-probe scan in a cleared system.

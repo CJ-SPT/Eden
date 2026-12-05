@@ -9,13 +9,33 @@ using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Serialization;
 using Eden.Protocol.Skills;
 using Eden.Protocol.Tests.Persistence;
+using Eden.World.Catalog;
 using Eden.World.Runtime;
+using Eden.World.Storage;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed class JumpCloneServiceTests
 {
+    [Fact]
+    public void PreflightReturnsLocalizedFacilityErrorWhenTheStationHasNoCloneBay()
+    {
+        using Fixture f = new();
+        HomeStationTestData.Travel(f.Db, HomeStationTestData.Other);
+        using (CatalogDbContext catalog = new(new WorldDatabase(f.Db.Path).CatalogPath, writable: true))
+        {
+            catalog.Set<Eden.Data.Catalog.Station>().AsTracking().Single(s => s.Id == HomeStationTestData.Other).OperationId = 999;
+            catalog.SaveChanges();
+        }
+        f.Select();
+        var labels = Assert.IsType<List<object?>>(Reply(f.Call("jumpCloneSvc", "ValidateInstallJumpClone", [])));
+        Assert.Equal("UI/Medical/Errors/JumpCloneValidationNoCloneBay", BlueMarshal.Text(Assert.Single(labels)));
+        Assert.IsType<PilotCallResult.Failure>(f.Call("jumpCloneSvc", "InstallCloneInStation", []));
+        Assert.Empty(f.Context.Notifications);
+    }
+
     [Theory]
     [InlineData(InfomorphSkill.Psychology, 3, 22)]
     [InlineData(InfomorphSkill.Synchronizing, 2, 21)]

@@ -408,11 +408,25 @@ internal sealed partial class PilotProbeScanningStore(
         return probes;
     }
 
-    private static void Idle(WorldAction world, long pilotId, long now)
+    private static void Idle(WorldAction world, Pilot pilot, int systemId, long now)
     {
-        if (world.Set<SavedProbeScan>().Find(pilotId) is { } scan && scan.ReadyAt > now)
+        if (
+            world.Set<SavedProbeScan>().Find(pilot.Id) is { } scan
+            && scan.ReadyAt > now
+            && JsonSerializer.Deserialize<ProbeScan>(scan.ScanJson, s_scanJson) is { } active
+            && active.ShipId == pilot.ActiveShipId
+            && active.SystemId == systemId
+        )
         {
             throw new InvalidDataException("Wait for the current probe scan to finish.");
+        }
+    }
+
+    internal static void CancelPendingScan(WorldAction world, long pilotId)
+    {
+        if (world.Set<SavedProbeScan>().Find(pilotId) is { } scan)
+        {
+            world.Remove(scan);
         }
     }
 
@@ -422,11 +436,10 @@ internal sealed partial class PilotProbeScanningStore(
             (world, catalog) =>
             {
                 var pilot = Pilot(world, catalog, pilotId, now);
-                Idle(world, pilotId, now);
+                int system = SystemId(pilot, catalog);
+                Idle(world, pilot, system, now);
                 bool inactive = !active;
-                var changed = Owned(world, pilotId, SystemId(pilot, catalog), ids, now)
-                    .Where(probe => probe.Inactive != inactive)
-                    .ToArray();
+                var changed = Owned(world, pilotId, system, ids, now).Where(probe => probe.Inactive != inactive).ToArray();
                 foreach (var probe in changed)
                 {
                     probe.Inactive = inactive;
@@ -448,8 +461,9 @@ internal sealed partial class PilotProbeScanningStore(
     )
     {
         var pilot = Pilot(world, catalog, pilotId, now);
-        Idle(world, pilotId, now);
-        var probes = Owned(world, pilotId, SystemId(pilot, catalog), ids, now);
+        int system = SystemId(pilot, catalog);
+        Idle(world, pilot, system, now);
+        var probes = Owned(world, pilotId, system, ids, now);
         double required = probes.Sum(p => PilotInventoryStore.Volume(catalog, p.TypeId));
         double used = InventoryPersistence.UsedVolume(world, catalog, pilotId, pilot.ActiveShipId, (int)InventoryFlag.Cargo);
         double capacity = PilotInventoryStore.HoldCapacity(world, catalog, pilotId, pilot.ActiveShipId, (int)InventoryFlag.Cargo);
@@ -489,10 +503,7 @@ internal sealed partial class PilotProbeScanningStore(
         }
         SettleReturns(resident, catalog, pilotId, systemId, now);
         SettleExpired(resident, catalog, pilotId, systemId, now);
-        if (world.Set<SavedProbeScan>().Find(pilotId) is { } scan)
-        {
-            world.Remove(scan);
-        }
+        CancelPendingScan(world, pilotId);
         var probes = world
             .Filter<SavedScanProbe>(p => p.PilotId == pilotId && p.SystemId == systemId && p.ExpiresAt > now && !p.Inactive)
             .OrderBy(p => p.Id)
@@ -556,8 +567,9 @@ internal sealed partial class PilotProbeScanningStore(
             (world, catalog) =>
             {
                 var pilot = Pilot(world, catalog, pilotId, now);
-                Idle(world, pilotId, now);
-                world.RemoveRange(Owned(world, pilotId, SystemId(pilot, catalog), [id], now));
+                int system = SystemId(pilot, catalog);
+                Idle(world, pilot, system, now);
+                world.RemoveRange(Owned(world, pilotId, system, [id], now));
                 return true;
             }
         );
@@ -602,7 +614,7 @@ internal sealed partial class PilotProbeScanningStore(
     {
         var pilot = Pilot(world, catalog, pilotId, now);
         int system = SystemId(pilot, catalog);
-        Idle(world, pilotId, now);
+        Idle(world, pilot, system, now);
         var probes = Owned(world, pilotId, system, placements.Select(p => p.Id).ToArray(), now);
         if (probes.Any(probe => probe.Inactive))
         {

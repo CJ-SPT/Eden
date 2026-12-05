@@ -139,6 +139,7 @@ public sealed record IndustryJobDetails(
 )
 {
     public long OwnerId => CorporationId ?? PilotId;
+    public int? OutputLocationFlagId { get; init; }
 }
 
 public sealed record IndustryDelivery(long JobId, int SystemId);

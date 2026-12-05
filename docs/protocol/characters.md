@@ -108,8 +108,8 @@ the assignments. Each entry identifies an account, its character, and the config
 ```
 
 `charMgr.GetCohortsForCharacter()` takes no arguments. The resident world checks that the selected pilot belongs to the
-authenticated account, and the reply carries that character's configured IDs as a Python list of integers. On an opted-in host an
-unassigned character receives an empty list. Without any configured assignments the service is disabled by default.
+authenticated account, and the reply carries that character's configured IDs as a Python list of integers. Unassigned
+characters and hosts without QA cohort configuration return an empty list. See the [December follow-up](#pinned-character-search-cohort-clone-and-ship-tree-fixes).
 
 Build 3662168 declares `testCohortComicSans` (1) and `testCohortPinkTest` (2) in `gatekeeper/const.pyj` (SHA-256 prefix
 `17c1aa4a406f`). `gatekeeper/client/service.pyj` (`b926934e1ee7`) attaches the call to the selected character and
@@ -2191,10 +2191,8 @@ This is a prepared archive, not the untouched archive used by the historical rou
 The [EVE University Ship Tree guide](https://wiki.eveuniversity.org/ISIS) describes current-skill hull unlocks
 and mastery; those continue to use Eden's existing skill data.
 
-The reply intentionally contains no highlight pairs: Eden does not retain the previous Ship Tree skill-point
-snapshot needed to report those deltas. Absolute skill totals and unrestricted history cannot be substituted
-for deltas without inventing newly trained levels. This correction removes the unsupported-call failure;
-recent-training highlights remain unavailable. It adds no saved state or persistence path.
+The November correction returned an empty list to remove the unsupported-call failure. The
+[December follow-up](#pinned-character-search-cohort-clone-and-ship-tree-fixes) adds saved point deltas for highlights.
 
 The local EVE.js reference was inspected for the response contract only, without copying implementation.
 Its `skillMgrService.js` snapshot SHA-256 is
@@ -2315,3 +2313,33 @@ exercise account and redemption behavior independently of those assertions.
 **Live acceptance.** Not performed; agent client testing is disabled.
 
 **Optional maintainer checks.** None.
+
+## Pinned character search, cohort, clone and Ship Tree fixes
+
+The December 5, 2026 audit compared Eden at `965f9313` with the original build **3662168** script archive
+(SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`).
+REA 6.10.1 extracted the selected members under evidence
+`ev_fa90d1a933b2edd180a81fe21a9b50f30f8a78bae73d8169d388d6b77e01f716` and
+`ev_ba5581acbd182c8aecf2217a8d1478f02be950b8ec0d6ee648adcdd06b61d4e8`.
+The findings come from static Python 2.7 bytecode inspection of those members.
+
+| Bug | Pinned evidence and correction |
+| --- | --- |
+| Search accepted 100 characters | `searchUtil.pyj` `_ValidateSearchInput` (line 336, offsets 43–89) rejects lengths of 100 or greater. Eden caps the search at 99. |
+| Character cohort initialization failed on default hosts | `gatekeeper/client/service.pyj` `_InitCharacter` (line 38) registers `charMgr.GetCohortsForCharacter` for selected-character initialization. Hosts without QA assignments return an empty Python list. Explicit assignments retain the account and selected-pilot checks. |
+| Clone installation preflight threw when the facility was unavailable | `clonejumpsvc.pyj` `ValidateInstallJumpClone` (line 432) iterates the returned localization labels and opens a generic validation path on exceptions. Eden returns the missing NPC bay label or the Upwell validation label alongside any capacity denial. |
+| A clone vat arrival rejected the Upwell source quote | `clonejumpsvc.pyj` `CloneJump` (line 237, offsets 42–66) fetches the departure facility's quote before the client passes it to the jump. Eden accepts an eligible Upwell source and settles the quoted fee there in the same transaction as the body swap. |
+| Ship Tree had no recent training highlights | `skillsvc.pyj` `GetRecentlyTrainedSkills` (line 419, offsets 6–125) subtracts each returned point delta from the current skill. Eden records the baseline for completed training and applied points, persists it until the first Ship Tree request, and emits positive `(typeID, pointChange)` pairs. Existing saves start recording gains after the update. |
+
+EVE.js 261130.2 corroborates the empty cohort result (`charMgrService.js`, `91e413dd9e7f`), localized clone
+preflight and origin fee (`jumpCloneRuntime.js`, `0ab44f796a7c`), and pending point deltas
+(`skillChangeTracker.js`, `44497d0bdc31`).
+See [EVE University jump clones](https://wiki.eveuniversity.org/Clones) and
+[skills and learning](https://wiki.eveuniversity.org/Skill_training).
+
+**Automated validation.** The five exact character and mission cases passed with a 27.70-second build and a
+13.85-second test run. `CapitalTravelTests.CloneVatArrivalUsesTheUpwellSourceQuoteAndPaysItsOperator` passed separately
+with an 8.36-second build and a 9.90-second test run. The clone test covers a stale quote, the resident origin
+station and wallet settlement.
+
+**Live acceptance.** Not performed; agent client testing is disabled.

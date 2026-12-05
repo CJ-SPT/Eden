@@ -177,11 +177,14 @@ internal sealed class PilotMailStore(WorldDatabase database, TimeProvider clock)
         );
     }
 
-    public string Body(long pilotId, long messageId, bool markRead, Guid origin)
+    public string? Body(long pilotId, long messageId, bool markRead, Guid origin)
     {
         using var transaction = new WorldActionScope(database, TransactionParticipants.None);
         var world = transaction.World;
-        var entry = Entry(world, pilotId, messageId);
+        if (world.Set<SavedMailEntry>().Find(pilotId, messageId) is not { Deleted: false } entry)
+        {
+            return null;
+        }
         if (markRead && !entry.Status.HasFlag(MailStatus.Read))
         {
             entry.Status |= MailStatus.Read;
@@ -372,7 +375,7 @@ internal sealed class PilotMailStore(WorldDatabase database, TimeProvider clock)
                     .ToArray();
             case MailSelection.Label label:
                 CheckMask(world, pilot, label.Mask);
-                return query.Where(e => (e.Labels & label.Mask) != 0 && (e.Status & MailStatus.Trashed) == 0).ToArray();
+                return query.Where(e => (e.Labels & label.Mask) == label.Mask && (e.Status & MailStatus.Trashed) == 0).ToArray();
             default:
                 throw new InvalidDataException("Invalid mailbox selection.");
         }

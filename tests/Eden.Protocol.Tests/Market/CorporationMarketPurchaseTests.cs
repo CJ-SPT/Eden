@@ -77,6 +77,19 @@ public sealed class CorporationMarketPurchaseTests
             Assert.IsType<PilotCallResult.Failure>(member.CallService("marketProxy", "CorpGetTransactions", [null, null]));
             Assert.Equal(4, Transactions(ceo, null, null).Count);
             Assert.Single(Transactions(ceo, null, Master));
+            var personalResult = Assert.IsType<PilotCallResult.Success>(member.CallService("marketProxy", "CharGetTransactions", [null]));
+            var personal = Assert.IsType<List<object?>>(BlueMarshal.Decode(BlueMarshal.Encode(personalResult.Reply)));
+            Assert.Equal(3, personal.Count);
+            Assert.All(
+                personal,
+                entry =>
+                {
+                    var row = BlueRead.Fields(entry);
+                    Assert.Equal(Member, row["buyerID"]);
+                    Assert.Equal(Member, row["accountID"]);
+                    Assert.Equal((long)corporation, row["buyerAccountID"]);
+                }
+            );
         }
 
         Assert.Empty(market.Transactions(Member));

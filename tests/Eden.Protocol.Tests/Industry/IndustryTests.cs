@@ -683,6 +683,10 @@ public sealed class IndustryTests
         );
         var connected = Assert.IsType<object?[]>(handler.CallWire(context, "industryMonitor", "ConnectJob", [request]));
         Assert.Equal(81L, Assert.IsType<Dictionary<long, object?>>(connected[1])[34]);
+        var replacement = Assert.IsType<object?[]>(handler.CallWire(context, "industryMonitor", "ConnectJob", [request]));
+        Assert.NotEqual(connected[0], replacement[0]);
+        Assert.Null(handler.CallWire(context, "industryMonitor", "DisconnectJob", [connected[0]]));
+        Assert.True(handler.IsMonitoring);
         request["outputLocation"] = new BlueInstance(
             "utillib.KeyVal",
             new Dictionary<string, object?>
@@ -700,10 +704,11 @@ public sealed class IndustryTests
         Assert.Contains(context.Notifications, n => n.Name == "OnIndustryJob");
         handler.Advance(context);
         var materials = Assert.Single(context.Notifications, n => n.Name == "OnIndustryMaterials");
+        Assert.Equal(replacement[0], materials.Arguments[0]);
         Assert.Equal(54L, Assert.IsType<Dictionary<long, object?>>(materials.Arguments[1])[34]);
         Assert.NotEmpty(BlueMarshal.Encode(handler.CallWire(context, "industryManager", "GetJobsByOwner", [pilot.PilotId, false])));
         Assert.IsType<PilotCallResult.Failure>(handler.CallWire(context, "industryManager", "GetJob", [jobId + 1]));
-        Assert.Null(handler.CallWire(context, "industryMonitor", "DisconnectJob", [connected[0]]));
+        Assert.Null(handler.CallWire(context, "industryMonitor", "DisconnectJob", [replacement[0]]));
         Assert.False(handler.IsMonitoring);
     }
 

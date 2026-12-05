@@ -7,6 +7,77 @@ Asteroids, mining, reprocessing, manufacturing, markets, loyalty balances and LP
 [Planetary industry](planetary.md) now covers surface colonies, extraction, all 68 processing schematics,
 command launches and NPC customs import/export. Earlier milestone scope statements below remain historical.
 
+## Industry job monitor and location recovery
+
+Build 3662168 `IndustryService.ConnectJob` assigns the returned monitor ID to each preview.
+`DisconnectJob` at offsets 30–63 forwards that ID during cleanup. An older preview now tears down
+successfully after a replacement connects. The replacement keeps receiving material updates on its own ID.
+EVE.js 261130.2 `industryRuntimeState.js` similarly consumes a disconnect by ID and permits an absent monitor.
+
+`IndustryService.RecreateJob` at offsets 130–163 restores the prior output through
+`industryCommon.MatchLocation`, which compares both the location ID and its listed hangar flag.
+A corporation job's output now identifies the container and the container's division. Delivery
+continues to use the configured item flag inside that container. A personal job now snapshots the
+blueprint's installation location so the job history retains that location after the blueprint moves.
+Existing saves with an available corporation container derive its division from the saved container.
+Existing personal jobs with no location snapshot retain the previous item lookup.
+
+REA extracted the original `industrySvc.pyj` in record
+`ev_31342fcbd1193bf4ac153c4c408e3058712e517bb9560eed31d2a537ad98bf34`
+and `industryCommon.pyj` in
+`ev_263e738298c800b4b43d47e82f26323cdb884670da4c05ab95f5b11910dad9a3`.
+The archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+Static comparison base `965f9313`. [EVE University industry overview](https://wiki.eveuniversity.org/Industry_Overview)
+
+`NativeJobRequestsValidateLocationsAndRefreshMonitoredMaterials`,
+`NativeCorporationJobsRequireCurrentRolesAndDeliverToTheSelectedDivisionAfterRestart`
+and `IndustryDiscoversContainerBlueprintsMonitorsInputsAndDeliversToSavedContainerAfterRestart`
+cover these behaviors through native reply objects and saved resident state.
+
+## Market transaction completeness and delivery badging
+
+Build 3662168 `Market.GetPersonalMarketTransactions` sends one `CharGetTransactions(fromDate)` call
+and iterates every returned row at offsets 44–87. The Wallet receives the complete requested date
+window, including its own character's executions on behalf of a corporation. The Wallet derives
+the corporation badge from the difference between the personal account and the executing side's account
+at offsets 33–84 in `Market._GetPersonalTransactionKeyVal`. Replies therefore carry the pilot's
+account ID and the actual buyer or seller account owner separately. Corporate division queries keep
+their own authorization and personal journal queries retain their personal settlement scope.
+EVE.js 261130.2 likewise returns the entire requested date window. Its recorded actor history currently
+filters corporate-wallet executions in the transaction writer.
+
+`MarketQuote.OnMarketItemReceived` forwards the item and delivery location at offsets 0–21.
+`NeocomInventoryBadging.OnClientEvent_MarketItemReceived` uses the delivered item ID to mark a remote
+hangar entry unseen. A purchase that grows an existing stack now sends the delivery notification
+for that stack. Purchase badges apply to buyer deliveries. EVE.js 261130.2 sends the delivery event
+for each visible buyer inventory change in `notifyBuyerDelivery`.
+
+REA extraction records
+`ev_31342fcbd1193bf4ac153c4c408e3058712e517bb9560eed31d2a537ad98bf34` and
+`ev_f528875ddda72696ec10422a1b7ad7655b1c45281f612e047c09533c5263769b`
+identify the original `marketSvc.pyj`, `marketsvc.pyj` and `neocomInventoryBadging.pyj` members.
+The archive SHA-256 is `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+Static comparison base `965f9313`. [EVE University trading](https://wiki.eveuniversity.org/Trading)
+
+`NativePersonalMarketTransactionsReturnTheWholeWindowWithoutInternalPaging`,
+`NativeCorporationPurchasesUseTheSelectedDivisionAndMarketDeliveriesAcrossCheckpoint`
+and `ImmediatePurchaseRefreshesTheVisibleBookBeforeBuyingAgain` cover the selected-pilot routes.
+
+## Partial crate stack opening
+
+Build 3662168 `FixedCrateStackController.OpenMultipleCrates` separately records the number opened
+and the requested count at bytecode offsets 91–109, then subtracts only the quantity opened.
+A batch against a stack that has shrunk opens its remaining crates. Consumption and reward delivery
+commit together. The response reports both counts, and a repeat after exhaustion leaves the
+delivered loot intact. EVE.js 261130.2 clamps the opened count to the current stack
+in `crateService.js`.
+
+REA record `ev_a610f181910f78c80d22f6ed820cf97579173b80a2c6276d754e716b17d8ac14` identifies
+`eve/client/script/ui/crate/controller.pyj` in the original build 3662168 archive,
+SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+Static comparison base `965f9313`. `NavyCratesConsumeLogsAndDeliverDistinctCopiesAcrossCheckpoint`
+checks a request to open three after one of a three-crate stack was already opened, plus a repeat and a save reopen.
+
 ## Mixed reprocessing selections
 
 The build 3662168 reprocessing window enables the action when it has output to show and submits the selected input rows

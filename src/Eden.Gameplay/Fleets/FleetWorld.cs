@@ -281,7 +281,7 @@ public sealed partial class FleetWorld(long seed)
         RemoveInvitation(member.Pilot.Id);
         foreach (var other in _fleets.Values)
         {
-            other.JoinRequests.Remove(member.Pilot.Id);
+            RemoveJoinRequest(other, member.Pilot.Id);
         }
         fleet.Members.Add(member.Pilot.Id, member);
         MarkPersistentChange();
@@ -375,8 +375,7 @@ public sealed partial class FleetWorld(long seed)
         FleetPlacement requested,
         long now,
         Action? commitCommunication = null,
-        Func<long, bool>? recipientExists = null,
-        bool fromAdvert = false
+        Func<long, bool>? recipientExists = null
     )
     {
         var fleet = MemberFleet(actor, fleetId);
@@ -398,7 +397,7 @@ public sealed partial class FleetWorld(long seed)
         }
         long expires = checked(now + FleetRules.InvitationLifetime.Ticks);
         commitCommunication?.Invoke();
-        SetInvitation(fleet, actor, target, placement, expires, fromAdvert);
+        SetInvitation(fleet, actor, target, placement, expires, fromAdvert: false);
     }
 
     public FleetInviteBatchResult InviteMany(
@@ -506,21 +505,24 @@ public sealed partial class FleetWorld(long seed)
         Add(fleet, new(pilot, placement, 0), now);
     }
 
-    public void Reject(long actor, long fleetId)
+    public void Reject(long actor, long fleetId, bool alreadyInFleet = false)
     {
-        if (_invitations.GetValueOrDefault(actor)?.FleetId != fleetId)
+        if (!_invitations.TryGetValue(actor, out var invitation) || invitation.FleetId != fleetId)
         {
             throw new InvalidDataException("No invitation to this fleet exists.");
         }
-        RemoveInvitation(actor);
+        CompleteRejectedInvitation(invitation, alreadyInFleet ? FleetInvitationRejection.AlreadyInFleet : null);
     }
 
     public void Leave(long actor, long fleetId) => RemoveMember(MemberFleet(actor, fleetId), actor);
 
-    private void RemoveMember(Fleet fleet, long actor)
+    private void RemoveMember(Fleet fleet, long actor, bool disbanding = false)
     {
-        Publish(fleet, new FleetEvent.Left(actor));
-        bool boss = Boss(fleet, actor);
+        if (!disbanding)
+        {
+            Publish(fleet, new FleetEvent.Left(actor));
+        }
+        bool boss = !disbanding && Boss(fleet, actor);
         fleet.Members.Remove(actor);
         if (_online.ContainsKey(actor))
         {
@@ -536,6 +538,13 @@ public sealed partial class FleetWorld(long seed)
         if (fleet.Members.Count == 0)
         {
             _fleets.Remove(fleet.Id);
+            if (fleet.Advert is not null)
+            {
+                foreach (long observer in _online.Keys)
+                {
+                    Queue(observer, Identity(observer)?.FleetId ?? 0, new FleetEvent.AdvertInvalidated());
+                }
+            }
         }
         else if (boss)
         {
@@ -556,9 +565,11 @@ public sealed partial class FleetWorld(long seed)
     public void Disband(long actor, long fleetId)
     {
         var fleet = BossFleet(actor, fleetId);
-        foreach (long member in fleet.Members.Keys.ToArray())
+        var members = fleet.Members.Keys.ToArray();
+        Publish(fleet, new FleetEvent.Disbanded(members));
+        foreach (long member in members)
         {
-            RemoveMember(fleet, member);
+            RemoveMember(fleet, member, disbanding: true);
         }
     }
 

@@ -138,8 +138,9 @@ internal sealed record MarketTransactionReply(MarketTrade Trade, long AccountId)
             ["accountID"] = AccountId,
             ["buyerID"] = Trade.IsBuy ? Trade.PilotId : Trade.CounterpartyId,
             ["sellerID"] = Trade.IsBuy ? Trade.CounterpartyId : Trade.PilotId,
-            ["buyerAccountID"] = Trade.IsBuy ? Trade.PilotId : Trade.CounterpartyId,
-            ["sellerAccountID"] = Trade.IsBuy ? Trade.CounterpartyId : Trade.PilotId,
+            // Build 3662168 compares the pilot's account with the executing side's account for the isForCorp marker.
+            ["buyerAccountID"] = Trade.IsBuy ? Trade.CorporationId ?? Trade.PilotId : Trade.CounterpartyId,
+            ["sellerAccountID"] = Trade.IsBuy ? Trade.CounterpartyId : Trade.CorporationId ?? Trade.PilotId,
         };
 }
 
@@ -257,5 +258,8 @@ internal sealed record OwnOrdersChanged(IReadOnlyList<MarketOrderRow> Orders, st
 
 internal sealed record MarketItemReceived(InventoryItem Item) : PilotNotification("OnMarketItemReceived")
 {
+    // The remote Item Hangar badge tracks the delivered item ID even when the purchase grows an existing stack.
+    internal static bool Delivered(InventoryChange change) => change.Item.Quantity > (change.Previous?.Quantity ?? 0);
+
     public override object?[] Arguments => [Item.Id, Item.TypeId, Item.FlagId, Item.LocationId];
 }

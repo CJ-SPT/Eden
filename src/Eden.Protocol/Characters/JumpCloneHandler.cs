@@ -79,8 +79,8 @@ internal sealed class JumpCloneHandler(
                     return (double)cents / MarketDefinitions.CentsPerIsk;
                 case ("ValidateInstallJumpClone", []):
                     return context.Pilot.Position is not null || context.ControlledStructureId is not null
-                        ? new JumpCloneInstallValidation(null, 0, Undocked: true)
-                        : new JumpCloneInstallValidation(clones.InstallLimit(pilot), clones.Read(pilot).Clones.Count);
+                        ? new JumpCloneInstallValidation(null)
+                        : new JumpCloneInstallValidation(clones.CheckInstallation(pilot));
                 case ("InstallCloneInStation" or "InstallCloneInStructure", []):
                     bool inStructure = method == "InstallCloneInStructure";
                     if (
@@ -291,23 +291,39 @@ internal sealed record StructureCloneConfirmation(long StructureId) : BlueModel
     public override object ToBlue() => new Dictionary<string, object?> { ["structureID"] = StructureId };
 }
 
-internal sealed record JumpCloneInstallValidation(int? Limit, int Count, bool Undocked = false) : BlueModel
+internal sealed record JumpCloneInstallValidation(JumpCloneInstallCheck? Check) : BlueModel
 {
-    public override object ToBlue() =>
-        (Undocked, Limit) switch
+    public override object ToBlue()
+    {
+        if (Check is null)
         {
-            (true, _) => new List<object?> { "UI/CharacterSheet/CharacterSheetWindow/JumpCloneScroll/JumpNotDockedError" },
-            (_, null) => new List<object?>(),
-            (_, 0) => new List<object?> { "UI/Messages/2182/JumpCharStoringMaxClonesNoneBody" },
-            _ => new List<object?>
-            {
+            return new List<object?> { "UI/CharacterSheet/CharacterSheetWindow/JumpCloneScroll/JumpNotDockedError" };
+        }
+        List<object?> labels = [];
+        if (Check.Facility == JumpCloneFacilityStatus.NoCloneBay)
+        {
+            labels.Add("UI/Medical/Errors/JumpCloneValidationNoCloneBay");
+        }
+        else if (Check.Facility == JumpCloneFacilityStatus.Unavailable)
+        {
+            labels.Add("UI/Medical/Errors/UnknownValidationError");
+        }
+        if (Check.Capacity == 0)
+        {
+            labels.Add("UI/Messages/2182/JumpCharStoringMaxClonesNoneBody");
+        }
+        else if (Check.Count >= Check.Capacity)
+        {
+            labels.Add(
                 new object?[]
                 {
                     "UI/Messages/1016/JumpCharStoringMaxClonesBody",
-                    new Dictionary<string, object?> { ["have"] = Count, ["max"] = Limit.Value },
-                },
-            },
-        };
+                    new Dictionary<string, object?> { ["have"] = Check.Count, ["max"] = Check.Capacity },
+                }
+            );
+        }
+        return labels;
+    }
 }
 
 internal sealed record JumpCloneCacheInvalidated() : PilotNotification("OnJumpCloneCacheInvalidated")

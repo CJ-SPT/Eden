@@ -177,6 +177,8 @@ public sealed class StructureTargetingTests
         adapter.Advance(context);
         Assert.IsType<PilotCallResult.Success>(await reply.Completion);
         Assert.Equal(TargetId, Assert.Single(Assert.IsType<BlueList<long>>(Success("dogmaIM", "GetTargets", []).Reply).Items));
+        Success("dogmaIM", "CancelAddTarget", [TargetId]);
+        Assert.Equal(TargetId, Assert.Single(Assert.IsType<BlueList<long>>(Success("dogmaIM", "GetTargets", []).Reply).Items));
         Assert.Contains(context.Notifications.OfType<TargetChanged>(), change => change.Change == TargetChange.Added);
         PilotSessionTick tick = new(
             f.Clock,

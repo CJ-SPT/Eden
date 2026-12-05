@@ -66,6 +66,8 @@ public sealed class SharedBookmarksTests
         Assert.Empty(bookmarks.Read(Wing).Folders);
         Assert.Throws<InvalidDataException>(() => bookmarks.Find(Wing, bookmark.Id));
         Assert.Throws<InvalidDataException>(() => bookmarks.SetFolderState(Wing, folder.Id, true));
+        var denied = Assert.Throws<BookmarkFolderUnavailable>(() => bookmarks.SetKnownFolderState(Wing, folder.Id, true, false));
+        Assert.Equal(BookmarkFolderFailure.AccessDenied, denied.Reason);
         Assert.Equal(bookmark, bookmarks.Find(Pilot, bookmark.Id));
     }
 

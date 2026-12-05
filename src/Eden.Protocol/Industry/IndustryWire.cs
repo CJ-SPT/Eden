@@ -155,7 +155,8 @@ internal static class IndustryWire
                     && CorporationStorageRules.IsDivision(job.OutputFlagId)
                         ? job.Facility.Id
                         : job.OutputLocationId ?? job.Facility.Id,
-                ["outputFlagID"] = job.CorporationId.HasValue ? job.OutputFlagId : (int)InventoryFlag.Hangar,
+                // RecreateJob matches the output's location ID and its parent hangar flag.
+                ["outputFlagID"] = job.CorporationId.HasValue ? job.OutputLocationFlagId ?? job.OutputFlagId : (int)InventoryFlag.Hangar,
             }
         );
 

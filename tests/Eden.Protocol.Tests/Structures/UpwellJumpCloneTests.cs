@@ -73,6 +73,8 @@ public sealed class UpwellJumpCloneTests
         Assert.False(native.Bound(bound, "InstallCloneInStation", []) is PilotCallResult.Success);
 
         f.Structures.SetAccess(f.PilotId, structure.Id, false, [new(f.PilotId, false)]);
+        var unavailable = Assert.IsType<List<object?>>(Reply(native.Bound(bound, "ValidateInstallJumpClone", [])));
+        Assert.Equal("UI/Medical/Errors/UnknownValidationError", BlueMarshal.Text(Assert.Single(unavailable)));
         Assert.False(native.Bound(bound, "InstallCloneInStructure", []) is PilotCallResult.Success);
         Assert.Empty(clones.Read(f.PilotId).Clones);
         Assert.Equal(start, wallet.Balance(f.PilotId));

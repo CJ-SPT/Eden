@@ -49,6 +49,8 @@ internal sealed class PilotSessionOutput(
     {
         if (previous.ShipId != context.Pilot.ShipId)
         {
+            // ScanSvc.OnSessionChanged drops the combat contact list when the active hull changes.
+            context.ClearCombatProbeContacts();
             // HangarView needs new inventory rows before its ship delta. In
             // space, load the capsule ball before the client adopts its ego.
             await FlushNotificationsAsync();

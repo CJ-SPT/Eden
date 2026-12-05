@@ -45,7 +45,7 @@ internal sealed class PersonalMarketMonitor(IPersonalMarket market, IPilotWallet
             foreach (var item in change.Inventory)
             {
                 InventoryChangesWire.NotifyItemChange(context, item);
-                if (item.Previous is null)
+                if (change.Order.Bid && MarketItemReceived.Delivered(item))
                 {
                     context.Notifications.Add(new MarketItemReceived(item.Item));
                 }

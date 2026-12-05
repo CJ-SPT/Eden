@@ -1895,7 +1895,7 @@ rigid children for all 660 profiles. The exact rotated-capsule and player arriva
 
 Replaced the fixed empty `PersonalBookmarkState` reply with saved personal folders, subfolders and locations. Inert inspection of build **3662168** `eve/client/script/ui/shared/bookmarks/bookmarkSvc.pyj` confirms `GetMyActiveBookmarks()` returns **(folders, bookmarks, subfolders)**. It caches each entry by its named ID. When no folders exist, the client calls `AddFolder(True, localizedName, '', None, None, None, None)` to create its default personal folder. Eden now saves that folder rather than fabricating a constant ID on every login. Folder replies include personal access level **1**, ownership, active state and empty ACL group references.
 
-Implemented `AddFolder`, `UpdateFolder`, `DeleteFolder`, `GetFolderInfo`, `AddToKnownFolders`, `RemoveFromKnownFolders`, `UpdateKnownFolderState`, `SearchFoldersWithAdminAccess`, `CreateSubfolder`, `UpdateSubfolder`, `DeleteSubfolder`, `BookmarkStaticLocation`, `UpdateBookmark`, `DeleteBookmarks`, `MoveBookmarksToFolderAndSubfolder` and `CopyBookmarksToFolderAndSubfolder` on `accessGroupBookmarkMgr`, plus `BookmarkLocation` on the bound `beyonce` park. Known inactive folders remain listed without loading their contents; forgotten folders can be rediscovered and re-added by their owner. Subfolder/folder deletion removes its contained locations in one transaction. Moves and copies validate the entire input before committing. Move replies contain a list and message-None; copy replies contain an **ID-keyed dictionary** and message-None, matching the native `itervalues()`/cache-update path. Creation returns the native eight-field tuple `(bookmarkID, itemID, typeID, x, y, z, locationID, expiryDate)`. Named bookmark rows retain memo, note, creator, folder, subfolder, coordinates, creation time, expiry and None flag.
+Implemented `AddFolder`, `UpdateFolder`, `DeleteFolder`, `GetFolderInfo`, `AddToKnownFolders`, `RemoveFromKnownFolders`, `UpdateKnownFolderState`, `SearchFoldersWithAdminAccess`, `CreateSubfolder`, `UpdateSubfolder`, `DeleteSubfolder`, `BookmarkStaticLocation`, `UpdateBookmark`, `DeleteBookmarks`, `MoveBookmarksToFolderAndSubfolder` and `CopyBookmarksToFolderAndSubfolder` on `accessGroupBookmarkMgr`, plus `BookmarkLocation` on the bound `beyonce` park. Known inactive folders remain listed without loading their contents. Administrators can rediscover shared folders in the Locations window. Subfolder/folder deletion removes its contained locations in one transaction. Moves and copies validate the entire input before committing. Move replies contain a list and message-None; copy replies contain an **ID-keyed dictionary** and message-None, matching the native `itervalues()`/cache-update path. Creation returns the native eight-field tuple `(bookmarkID, itemID, typeID, x, y, z, locationID, expiryDate)`. Named bookmark rows retain memo, note, creator, folder, subfolder, coordinates, creation time, expiry and None flag.
 
 Static bookmarks resolve stations, catalog celestials (including gates), solar systems, constellations and regions from the pinned catalog. In-flight bookmarks require an active ballpark. Saving the selected ship uses its authoritative checkpointed position; other mobile visible targets become saved coordinate points. Client-supplied coordinates are never accepted. Static locations retain their item/type identity and use existing celestial warp points. Coordinate bookmarks use native `CmdWarpToStuff('bookmark', id, minRange=...)`, which resolves the selected pilot's saved target and enters the existing alignment, tackle, warp, motion-sync and persistence path. Point warp orders use a separate negative order ID to distinguish repeated requests from item warps. The player must already be in the bookmarked solar system; region/constellation/system destinations are map destinations, not warp targets. Deleted, expired, inactive and foreign bookmarks cannot initiate warp. Existing distance/range restrictions and landing clearance remain in force.
 
@@ -2603,3 +2603,30 @@ FullyQualifiedName~.FlightSessionTests.|FullyQualifiedName~.GateActivityProtocol
 
 **Optional maintainer checks** — While flying away from a gate, use Align To, then repeat with Warp To.
 Observe hull rotation in both cases and from a second pilot's view during the warp approach.
+
+## Locations window and scanner bookmark parity
+
+Five cases in build **3662168** exposed mismatches in the bookmark service.
+
+| Native path | Corrected behavior | Pinned consumer |
+| --- | --- | --- |
+| `AddToKnownFolders(folderID, True)` | Connects the linked folder inactive when all active slots are occupied. An explicit activation still requires a free slot. | `bookmarkSvc.pyj` `AddToKnownFolders`, line 328, handles the inactive folder reply and displays `FolderAddedAsInactiveFolder`. |
+| `SearchFoldersWithAdminAccess()` | Returns shared folders the pilot administers, including unconnected folders. | `bookmarksPanel.pyj` `GetAdminFolders`, line 704, creates a shared admin entry for every returned row. |
+| `GetFolderInfo` and `UpdateKnownFolderState` | Use `FolderAccessDenied` for revoked access and `BookmarkFolderNoLongerThere` for a deleted folder. | `bookmarkSvc.pyj` `ShowBookmarkFolderInfo`, line 507, displays the access dialog. `UpdateFolderActiveState`, line 445, evicts stale folders for either error. |
+| `UpdateSubfolder` | Returns Python `False` for a missing subfolder or a subfolder in a different parent. | `bookmarkSvc.pyj` `UpdateSubfolder`, line 530, shows `BookmarkSubfolderNoLongerThere` on a false reply. |
+| `BookmarkScanResult` | Looks up results in the same pilot-scoped directory presented by the scanner. Resolved career signatures can be saved. | `bookmarkSvc.pyj` `ACLBookmarkScanResult`, line 581, forwards the result ID without branching on its source. |
+
+REA 6.10.1 extracted the pinned archive with SHA-256
+`37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`. `bookmarkSvc.pyj` (`9d7c6e3a93be`)
+was extracted in `ev_d75582391f9a8b8ca8514fb26cff5ffaa3d937ac72134307590b6d1dd5941421`, and `bookmarksPanel.pyj`
+(`ba8032f0cfded`) in `ev_eec027df85a9365b5665fc842a1b45b007d44c92c9720a9ad151011a6b17df75`. Python 2.7 bytecode
+establishes the branches above. EVE.js 261130.2 `bookmarkRuntimeState.js` (`c20ad43dbda0`) corroborates the inactive
+connection, folder errors and stale rename reply. [EVE University bookmark access and limits](https://wiki.eveuniversity.org/Bookmark)
+
+**Automated validation.** The 10-test exact-method filter passed in 12 seconds. The bookmark cases covered the
+full-slot link, shared-only admin search, missing subfolder rename, stale and denied folder requests, and a resolved career signature.
+The [affected-class validation](information.md#probe-scan-requests-and-ship-changes) passed 154 tests in 115.74 seconds.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Open a fourth shared folder link, then reopen a link after its administrator revokes access.

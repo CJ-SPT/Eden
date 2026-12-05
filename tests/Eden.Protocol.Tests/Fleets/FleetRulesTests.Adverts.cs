@@ -75,6 +75,24 @@ public sealed partial class FleetRulesTests
         Assert.Null(world.Identity(3));
     }
 
+    [Fact]
+    public void OpenAdvertCanInviteWhileItsBossIsDisconnected()
+    {
+        var (world, fleet) = Create(2);
+        world.SetAdvert(1, AdvertSettings(), 0);
+        var bossSession = Guid.NewGuid();
+        world.Update(bossSession, Pilot(1));
+        world.Update(bossSession, null);
+        world.Update(Guid.NewGuid(), Pilot(3));
+
+        Assert.False(world.ApplyToFleet(3, fleet.Id, 0, 0, autoAccept: true));
+        var invitation = Assert.IsType<FleetEvent.Invitation>(Assert.Single(world.Drain(3, 0)).Event);
+        Assert.True(invitation.AutoAccept);
+        Assert.Equal(1, invitation.InviterId);
+        world.Accept(3, fleet.Id, 0);
+        Assert.Equal(fleet.Id, world.Identity(3)?.FleetId);
+    }
+
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, true)]

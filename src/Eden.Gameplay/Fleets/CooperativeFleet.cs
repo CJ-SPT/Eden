@@ -150,11 +150,15 @@ public sealed record FleetRegroupOrder(
 
 public abstract record FleetEvent
 {
-    public sealed record Invitation(long FleetId, long InviterId) : FleetEvent;
+    public sealed record Invitation(long FleetId, long InviterId, bool AutoAccept) : FleetEvent;
+
+    public sealed record InvitationRejected(long PilotId, FleetInvitationRejection? Reason) : FleetEvent;
 
     public sealed record Joined(FleetMember Member) : FleetEvent;
 
     public sealed record Left(long PilotId) : FleetEvent;
+
+    public sealed record Disbanded(IReadOnlyList<long> PilotIds) : FleetEvent;
 
     public sealed record Changed(FleetMember Before, FleetMember After, bool OnlyMember) : FleetEvent;
 
@@ -168,7 +172,13 @@ public abstract record FleetEvent
 
     public sealed record Registration(bool Before, bool After, bool FreeMove, long? AutoJoinSquadId) : FleetEvent;
 
+    public sealed record AdvertInvalidated : FleetEvent;
+
     public sealed record JoinRequest(FleetPilot Pilot) : FleetEvent;
+
+    public sealed record JoinRequestRejected(long ReviewerId) : FleetEvent;
+
+    public sealed record JoinRequestsChanged(IReadOnlyList<FleetPilot> Requests) : FleetEvent;
 
     public sealed record Motd(string Text) : FleetEvent;
 
@@ -184,6 +194,13 @@ public abstract record FleetEvent
 }
 
 public sealed record FleetDelivery(long FleetId, FleetEvent Event);
+
+public enum FleetInvitationRejection
+{
+    // Build 3662168 evefleet.const fleetRejectionReasons keys.
+    Timeout = 1,
+    AlreadyInFleet = 2,
+}
 
 public enum FleetInviteRejection
 {
@@ -201,7 +218,7 @@ public interface ICooperativeFleets
     FleetAdvert SetAdvert(long actor, FleetAdvertSettings settings);
     void RemoveAdvert(long actor);
     IReadOnlyList<FleetAdvert> AvailableAdverts(long actor, double security);
-    bool ApplyToFleet(long actor, long fleet, double security);
+    bool ApplyToFleet(long actor, long fleet, double security, bool autoAccept = false);
     IReadOnlyList<FleetPilot> JoinRequests(long actor, long fleet);
     void RejectApplication(long actor, long fleet, long target);
     void Update(Guid session, FleetPilot? pilot);
@@ -222,7 +239,7 @@ public interface ICooperativeFleets
     void InviteWithContactPolicy(long actor, long fleet, long target, FleetPlacement placement, long approvedCostIsk);
     FleetInviteBatchResult InviteMany(long actor, long fleet, IReadOnlyList<long> targets, FleetPlacement placement, long approvedCostIsk);
     void Accept(long actor, long fleet);
-    void Reject(long actor, long fleet);
+    void Reject(long actor, long fleet, bool alreadyInFleet = false);
     void Leave(long actor, long fleet);
     void Kick(long actor, long fleet, long target);
     void Disband(long actor, long fleet);

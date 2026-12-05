@@ -74,7 +74,7 @@ public sealed class CharacterSearchTests
             var args in new object?[][]
             {
                 ["", new List<object?> { 2L }],
-                [new string('a', 101), new List<object?> { 2L }],
+                [new string('a', 100), new List<object?> { 2L }],
                 ["Eden", new List<object?> { 14L }],
                 ["Eden", new List<object?> { 2L, 2L }],
                 ["Eden"],
@@ -83,6 +83,9 @@ public sealed class CharacterSearchTests
         {
             Assert.IsType<PilotCallResult.Failure>(client.Call("QuickQuery", args, "search"));
         }
+        Assert.Empty(
+            Assert.IsType<List<object?>>(Reply(client.Call("QuickQuery", [new string('a', 99), new List<object?> { 2L }], "search")))
+        );
         Assert.IsType<PilotCallResult.Failure>(
             client.Call("Query", ["Eden", new List<object?> { 2L }], "search", new() { ["exact"] = 4L })
         );

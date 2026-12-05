@@ -752,7 +752,10 @@ internal sealed partial class PilotIndustryStore(
             job.BlueprintLocationFlagId ?? (int)InventoryFlag.Hangar,
             job.CorporationId,
             job.CompletedBy
-        );
+        )
+        {
+            OutputLocationFlagId = OutputContainerFlag(world, job),
+        };
 
     public IReadOnlyList<IndustryJobDetails> Jobs(long pilotId, bool includeCompleted, long? ownerId = null)
     {

@@ -214,6 +214,7 @@ internal sealed partial class PilotTrainingStore(WorldDatabase database, TimePro
             };
             if (entry.EndTime is long end && end <= now)
             {
+                RememberSkillPointGain(world, pilotId, row.TypeId, row.StartPoints, row.EndPoints);
                 world.Set<PilotSkill>().Find(pilotId, row.TypeId)!.Points = row.EndPoints;
                 changed.Add(row.TypeId);
                 using CatalogDbContext catalog = new(database.CatalogPath);

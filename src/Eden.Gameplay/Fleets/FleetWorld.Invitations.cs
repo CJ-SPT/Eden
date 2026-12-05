@@ -1,13 +1,9 @@
 namespace Eden.Gameplay.Fleets;
 
-public sealed record FleetInvitation(
-    long TargetId,
-    long FleetId,
-    long InviterId,
-    FleetPlacement Placement,
-    long ExpiresAt,
-    bool FromAdvert
-);
+public sealed record FleetInvitation(long TargetId, long FleetId, long InviterId, FleetPlacement Placement, long ExpiresAt, bool FromAdvert)
+{
+    public bool AutoAccept { get; init; }
+}
 
 public sealed partial class FleetWorld
 {
@@ -29,10 +25,21 @@ public sealed partial class FleetWorld
         && pending.InviterId == actor
         && pending.Placement == placement;
 
-    private void SetInvitation(Fleet fleet, long actor, long target, FleetPlacement placement, long expires, bool fromAdvert)
+    private void SetInvitation(
+        Fleet fleet,
+        long actor,
+        long target,
+        FleetPlacement placement,
+        long expires,
+        bool fromAdvert,
+        bool autoAccept = false
+    )
     {
-        bool militiaApplication = fleet.JoinRequests.Remove(target) && fleet.Advert?.Scope.HasFlag(FleetInviteScope.Militia) == true;
-        _invitations[target] = new(target, fleet.Id, actor, placement, expires, fromAdvert || militiaApplication);
+        bool militiaApplication = RemoveJoinRequest(fleet, target) && fleet.Advert?.Scope.HasFlag(FleetInviteScope.Militia) == true;
+        _invitations[target] = new(target, fleet.Id, actor, placement, expires, fromAdvert || militiaApplication)
+        {
+            AutoAccept = autoAccept,
+        };
         _nextInvitationExpiry = Math.Min(_nextInvitationExpiry, expires);
         ResetInvitationDelivery(target);
         MarkPersistentChange();
@@ -57,11 +64,17 @@ public sealed partial class FleetWorld
 
     private void ResetInvitationDelivery(long target) => _promptedInvitations.Remove(target);
 
+    private void CompleteRejectedInvitation(FleetInvitation invitation, FleetInvitationRejection? reason)
+    {
+        RemoveInvitation(invitation.TargetId);
+        Queue(invitation.InviterId, invitation.FleetId, new FleetEvent.InvitationRejected(invitation.TargetId, reason));
+    }
+
     private FleetDelivery? TakeInvitationDelivery(long target, long now)
     {
         if (Identity(target) is null && CurrentInvitation(target, now) is { } invitation && _promptedInvitations.Add(target))
         {
-            return new(invitation.FleetId, new FleetEvent.Invitation(invitation.FleetId, invitation.InviterId));
+            return new(invitation.FleetId, new FleetEvent.Invitation(invitation.FleetId, invitation.InviterId, invitation.AutoAccept));
         }
         return null;
     }
@@ -83,9 +96,9 @@ public sealed partial class FleetWorld
         {
             return;
         }
-        foreach (long target in _invitations.Values.Where(invitation => invitation.ExpiresAt <= now).Select(i => i.TargetId).ToArray())
+        foreach (var invitation in _invitations.Values.Where(invitation => invitation.ExpiresAt <= now).ToArray())
         {
-            RemoveInvitation(target);
+            CompleteRejectedInvitation(invitation, FleetInvitationRejection.Timeout);
         }
         _nextInvitationExpiry = _invitations.Count == 0 ? long.MaxValue : _invitations.Values.Min(invitation => invitation.ExpiresAt);
     }

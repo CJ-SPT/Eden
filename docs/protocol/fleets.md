@@ -67,6 +67,50 @@ member with SHA-256 `2a6923c0ae6aa7872e03b15eee3c8010954440f088ee7ff6f5b9b97b9f1
 Inert disassembly establishes the client arity. EVE.js **261130.2** `fleetRuntime.js` (SHA-256 prefix `ba51d3e75134`)
 sends the same deletion and creation payloads.
 
+## Fleet Finder invitations and application feedback
+
+Pinned build **3662168** `fleetSvc.pyj` passes the Finder's `autoAccept` argument to the proxy at lines 2139–2151.
+`OnFleetInvite` reads that flag at lines 1326–1353 to decide whether to show a confirmation. Eden now preserves the
+flag on open Finder invitations, including across a checkpoint. Direct invitations and applications that require
+approval keep their confirmation dialog. An open advert can issue the invitation under its boss's identity during
+the boss's reconnect grace. EVE.js **261130.2** `fleetRuntime.js` (`ba51d3e75134`) corroborates both the flag and
+offline boss behavior.
+
+The same client code sends `RejectInvite()` when the pilot declines and `RejectInvite(True)` when already in a
+fleet. `OnFleetJoinReject(memberID, reasonCode)` at line 1375 selects the message, using timeout and already-in-fleet
+values 1 and 2 from `evefleet/const.pyj` lines 21–25. Eden now notifies the inviter on explicit rejection, and sends
+the timeout code when a pending invitation reaches its existing deadline. A plain decline uses Python None, which
+selects the client's generic refusal message. EVE.js corroborates the explicit-decline payload.
+
+The applicant can receive `OnFleetJoinRejected(charID)` at line 1539 without a fleet session. Recruiters receive
+`OnJoinRequestUpdate(joinRequests)` at line 1543 to replace the client cache that `GetJoinRequests` reuses at line 524.
+Eden now sends both callbacks on rejection and refreshes the recruiting cache when inviting a pending applicant,
+when the applicant joins a fleet, or when the advert is removed. EVE.js corroborates the character identifier and
+the replacement dictionary.
+
+`OnFleetDisbanded(charIDs)` at line 1417 runs the client's leave cleanup for each former member. Eden sends one
+roster notification to each former member when the boss disbands the fleet. When destruction removes a published advert,
+including on the last member's departure, Eden also sends `OnMemberlessFleetUnregistered()` to connected pilots.
+The Finder service uses that callback at line 1515 to clear its memoized advert list. EVE.js `destroyFleet`
+corroborates both notifications.
+
+REA extracted the members from original archive SHA-256 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`.
+Evidence `ev_8c016587219c4e7c44a27143fd53726a313680c38359714d27828e1af3eea3f3` covers `fleetSvc.pyj`
+(`2a6923c0ae6a`), and `ev_df27857b7c4ccc27950fbff230db95e8ab1616b00b37ee797c1f9b428e18af5a` covers
+`evefleet/const.pyj` (`0117bd4545b2`). The observations come from inert disassembly. [Fleet interface](https://wiki.eveuniversity.org/Fleet_interface)
+
+**Automated validation**
+
+The exact-method filter covered Finder application handling, invite refusal and expiry, an offline boss, and two
+mail cases. All 9 cases passed. The feature build took 18.11 seconds and testing took 10.42 seconds.
+The exact-method filter for `NativeFleetDisbandSendsTheRosterOnceToEveryFormerMember` and
+`DestroyedAdvertisedFleetInvalidatesAnUnrelatedFinderCache` passed all 3 cases.
+The feature build took 27.56 seconds and testing took 9.29 seconds.
+The immediate-dependency filter for `CooperativeFleetTests`, `FleetRulesTests`, the mail service and persistence
+classes, `ResidentSocialTests` and `StaffChatMailTests` passed all 193 tests in 1 minute 10 seconds before the
+disband and advert invalidation changes. `CooperativeFleetTests` and `FleetRulesTests` then passed all 84 cases
+in 33 seconds on the final fleet build.
+
 ## Fleet departure and bridge notifications
 
 When an observer's departure is followed by enough pending events to overflow its queue, the fleet owner

@@ -74,7 +74,7 @@ public sealed class CharacterQaCohortTests
         var disabledRouter = disabledScope.ServiceProvider.GetRequiredService<PilotCallRouter>();
         using var reopened = Connection(disabled, Account);
         Select(disabledRouter, reopened, pilot);
-        Assert.Same(PilotCallResult.Unsupported, Call(disabledRouter, reopened));
+        Assert.Empty(Read(Call(disabledRouter, reopened)));
     }
 
     private static PilotCallContext Connection(IServiceProvider host, long account)

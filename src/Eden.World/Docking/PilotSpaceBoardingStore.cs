@@ -123,6 +123,7 @@ internal sealed class PilotSpaceBoardingStore(
             throw new InvalidDataException("You cannot eject from a capsule.");
         }
         PilotProbeScanningStore.SettleDue(world, catalog, pilotId, departure.SystemId, now);
+        PilotProbeScanningStore.CancelPendingScan(world, pilotId);
         SqliteWorld.SetPosition(world, catalog, shipId, departure.Position, departure.SystemId, now);
         SetCooldown(world, pilotId, now);
         if (LosesStructure(world, catalog, pilot, now))
@@ -173,6 +174,7 @@ internal sealed class PilotSpaceBoardingStore(
             PilotSkillReader.CheckRequirements(world, catalog, pilotId, frigate.TypeId);
         }
         PilotProbeScanningStore.SettleDue(world, catalog, pilotId, departure.SystemId, now);
+        PilotProbeScanningStore.CancelPendingScan(world, pilotId);
         var before = PilotFleetStore.Read(catalog, target);
         RetireEffects(world, catalog, pilot, now);
         if (target.OwnerId != pilotId)

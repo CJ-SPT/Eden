@@ -189,6 +189,39 @@ internal sealed partial class PilotJumpCloneStore(
         );
     }
 
+    public JumpCloneInstallCheck CheckInstallation(long pilotId)
+    {
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        return WorldActionScope.Inspect(
+            database,
+            world =>
+            {
+                var pilot = Pilot(world, pilotId);
+                var ship = pilot.ActiveShip;
+                int capacity = Skills(world, catalog, pilot, clock.GetUtcNow().UtcDateTime.ToFileTimeUtc()).Capacity;
+                int count = world.Filter<SavedJumpClone>(c => c.PilotId == pilotId && !c.Active).Count();
+                if (
+                    ship.StructureId is null
+                    && ship.Position is null
+                    && catalog.FindStation(ship.StationId) is { } station
+                    && !StationCapabilities.Has(catalog, station.OperationId, StationService.JumpCloneFacility)
+                )
+                {
+                    return new JumpCloneInstallCheck(JumpCloneFacilityStatus.NoCloneBay, count, capacity);
+                }
+                try
+                {
+                    _ = CurrentFacility(world, catalog, pilot, install: true);
+                    return new JumpCloneInstallCheck(JumpCloneFacilityStatus.Available, count, capacity);
+                }
+                catch (InvalidDataException)
+                {
+                    return new JumpCloneInstallCheck(JumpCloneFacilityStatus.Unavailable, count, capacity);
+                }
+            }
+        );
+    }
+
     private SavedJumpClonePayment Pay(
         WorldAction world,
         Pilot pilot,

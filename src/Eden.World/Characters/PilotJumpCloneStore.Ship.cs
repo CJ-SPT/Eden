@@ -78,7 +78,7 @@ internal sealed partial class PilotJumpCloneStore
                 using var world = Resident.Economy.Begin(new(pilots: [pilotId, offer.HostId], ships: [shipId, offer.ShipId]));
                 using CatalogDbContext catalog = new(database.CatalogPath);
                 _ = RequireInstallation(world, catalog, offer, shipId, now);
-                long balance = SettleVatFee(world, pilotId, offer.HostId, offer.ShipId, JumpCloneRules.FeeCents, now, installation: true);
+                long balance = SettleVatInstallationFee(world, pilotId, offer.HostId, offer.ShipId, now);
                 world.Add(
                     new SavedJumpClone
                     {
@@ -102,8 +102,6 @@ internal sealed partial class PilotJumpCloneStore
         long now = Now;
         var pilot = Pilot(world, pilotId);
         var old = pilot.ActiveShip;
-        var source = CurrentStation(world, catalog, pilot, facility: false);
-        JumpCloneRules.CheckLocation(source.SolarSystemId, source.RegionId);
         if (old.Id != expectedShipId || catalog.FittingType(old.TypeId)?.GroupId != FleetDefinitions.CapsuleGroup)
         {
             throw new InvalidDataException("Leave your ship and jump from your current capsule.");
@@ -113,13 +111,15 @@ internal sealed partial class PilotJumpCloneStore
         {
             throw new InvalidDataException("The jump clone is not at that ship.");
         }
+        var source = CurrentFacility(world, catalog, pilot, install: false, settleAt: now);
+        JumpCloneRules.CheckLocation(source.SystemId, source.RegionId);
         var host = Pilot(world, hull.OwnerId);
         var (system, position) = RequireVat(world, catalog, host, shipId, now);
         JumpCloneRules.CheckLocation(system, catalog.RequireSystem(system).RegionId);
         CrimewatchPersistence.CheckTravel(world, catalog, pilot, CrimewatchTravel.ChangeShip, now);
         var timer = world.Set<SavedJumpCloneTimer>().Find(pilotId);
         JumpCloneRules.CheckTimer(false, timer?.Time, Skills(world, catalog, pilot, now), now);
-        long balance = SettleVatFee(world, pilotId, host.Id, shipId, quotedCents, now, installation: false);
+        var payment = Pay(world, pilot, source, JumpClonePaymentKind.Activation, quotedCents, now);
         var type = CapsuleCatalog.Preferred(world, catalog, pilotId);
         var arrival =
             position
@@ -132,7 +132,7 @@ internal sealed partial class PilotJumpCloneStore
                     Id = world.NextItemId(),
                     OwnerId = pilotId,
                     TypeId = type.Id,
-                    StationId = source.Id,
+                    StationId = source.NpcStationId,
                     Name = type.Name,
                     Position = new FlightPosition
                     {
@@ -149,13 +149,20 @@ internal sealed partial class PilotJumpCloneStore
         timer.Time = now;
         pilot.ActiveShip = capsule;
         pilot.ActiveShipId = capsule.Id;
+        payment.CloneId = cloneId;
+        payment.DestinationStationId = shipId;
+        payment.OldShipId = old.Id;
+        payment.NewShipId = capsule.Id;
         world.SaveChanges();
         ShipStoragePersistence.Destroy(world, old);
         world.SaveChanges();
         var item = PilotFleetStore.Read(catalog, capsule);
         var changed = lookup.FindPilot(world, pilot.AccountId, pilotId)!;
         world.Commit();
-        return new(new(changed, [new(previous with { Quantity = 0 }, previous), new(item, null)], balance, source.Id), host.Id);
+        return new(
+            new(changed, [new(previous with { Quantity = 0 }, previous), new(item, null)], payment.BalanceCents, source.Id),
+            host.Id
+        );
     }
 
     private static IQueryable<SavedJumpClone> BodiesInShip(WorldAction world, long shipId) =>
@@ -239,41 +246,38 @@ internal sealed partial class PilotJumpCloneStore
     private static double VatRange(CatalogDbContext catalog, Ship hull) =>
         catalog.FittingAttributes(hull.TypeId).GetValueOrDefault(DogmaAttributeId.MaxOperationalDistance);
 
-    private static long SettleVatFee(WorldAction world, long pilotId, long hostId, long shipId, long quoted, long now, bool installation)
+    private static long SettleVatInstallationFee(WorldAction world, long pilotId, long hostId, long shipId, long now)
     {
         var payer = world.Set<PilotWallet>().Find(pilotId);
-        long balance = JumpCloneRules.Pay(payer?.Cents ?? 0, quoted);
+        long fee = JumpCloneRules.FeeCents;
+        long balance = JumpCloneRules.Pay(payer?.Cents ?? 0, fee);
         payer!.Cents = balance;
-        var kind = installation ? WalletEntryType.JumpCloneInstallation : WalletEntryType.JumpCloneActivation;
         world.Add(
             new SavedServicePayment
             {
                 PilotId = pilotId,
                 CounterpartyId = hostId,
                 ContextId = shipId,
-                Kind = kind,
-                AmountCents = -quoted,
+                Kind = WalletEntryType.JumpCloneInstallation,
+                AmountCents = -fee,
                 BalanceCents = balance,
                 Time = now,
             }
         );
-        if (installation)
-        {
-            var receiver = world.Set<PilotWallet>().Find(hostId) ?? world.Add(new PilotWallet { PilotId = hostId }).Entity;
-            receiver.Cents = checked(receiver.Cents + quoted);
-            world.Add(
-                new SavedServicePayment
-                {
-                    PilotId = hostId,
-                    CounterpartyId = pilotId,
-                    ContextId = shipId,
-                    Kind = kind,
-                    AmountCents = quoted,
-                    BalanceCents = receiver.Cents,
-                    Time = now,
-                }
-            );
-        }
+        var receiver = world.Set<PilotWallet>().Find(hostId) ?? world.Add(new PilotWallet { PilotId = hostId }).Entity;
+        receiver.Cents = checked(receiver.Cents + fee);
+        world.Add(
+            new SavedServicePayment
+            {
+                PilotId = hostId,
+                CounterpartyId = pilotId,
+                ContextId = shipId,
+                Kind = WalletEntryType.JumpCloneInstallation,
+                AmountCents = fee,
+                BalanceCents = receiver.Cents,
+                Time = now,
+            }
+        );
         return balance;
     }
 }

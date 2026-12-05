@@ -74,6 +74,9 @@ internal sealed class PilotBookmarksStore(WorldDatabase database, TimeProvider c
         );
     }
 
+    public BookmarkFolder InspectFolder(long pilotId, long folderId) =>
+        WorldActionScope.Inspect(database, world => FolderSnapshot(world, pilotId, RequireAccessibleFolder(world, pilotId, folderId)));
+
     public BookmarkFolder AddFolder(long pilotId, string name, string description)
     {
         CheckSharedName(name);
@@ -228,15 +231,38 @@ internal sealed class PilotBookmarksStore(WorldDatabase database, TimeProvider c
         );
 
     public BookmarkFolderContents SetFolderState(long pilotId, long folderId, bool active, bool known = true) =>
+        SetFolderState(pilotId, folderId, active, known, allowInactive: false, reportFolderReason: false);
+
+    public BookmarkFolderContents SetKnownFolderState(long pilotId, long folderId, bool active, bool allowInactive) =>
+        SetFolderState(pilotId, folderId, active, known: true, allowInactive, reportFolderReason: true);
+
+    private BookmarkFolderContents SetFolderState(
+        long pilotId,
+        long folderId,
+        bool active,
+        bool known,
+        bool allowInactive,
+        bool reportFolderReason
+    ) =>
         Write(
             pilotId,
             world =>
             {
-                var folder = RequireFolder(world, pilotId, folderId);
+                var folder = reportFolderReason
+                    ? RequireAccessibleFolder(world, pilotId, folderId)
+                    : RequireFolder(world, pilotId, folderId);
                 var before = FolderSnapshot(world, pilotId, folder);
                 if (active && known && !(before.IsActive && before.IsKnown))
                 {
-                    CheckActiveLimit(world, pilotId, folderId, folder.IsPersonal);
+                    if (allowInactive && !before.IsKnown)
+                    {
+                        // Build 3662168 reads an inactive folder reply and displays FolderAddedAsInactiveFolder.
+                        active = HasActiveSlot(world, pilotId, folderId, folder.IsPersonal);
+                    }
+                    else
+                    {
+                        CheckActiveLimit(world, pilotId, folderId, folder.IsPersonal);
+                    }
                 }
                 if (known && !before.IsKnown)
                 {
@@ -340,14 +366,28 @@ internal sealed class PilotBookmarksStore(WorldDatabase database, TimeProvider c
         );
     }
 
-    public void UpdateSubfolder(long pilotId, long folderId, long subfolderId, string name)
+    public void UpdateSubfolder(long pilotId, long folderId, long subfolderId, string name) =>
+        UpdateSubfolder(pilotId, folderId, subfolderId, name, allowMissing: false);
+
+    public bool TryUpdateSubfolder(long pilotId, long folderId, long subfolderId, string name) =>
+        UpdateSubfolder(pilotId, folderId, subfolderId, name, allowMissing: true);
+
+    private bool UpdateSubfolder(long pilotId, long folderId, long subfolderId, string name, bool allowMissing)
     {
         CheckSharedName(name);
-        Write(
+        return Write(
             pilotId,
             world =>
             {
-                var subfolder = RequireSubfolder(world, folderId, subfolderId);
+                if (world.Set<SavedBookmarkSubfolder>().Find(subfolderId) is not { } subfolder || subfolder.FolderId != folderId)
+                {
+                    if (!allowMissing)
+                    {
+                        throw new InvalidDataException("Unknown location subfolder.");
+                    }
+                    RequireFolder(world, pilotId, folderId, BookmarkAccess.Use);
+                    return false;
+                }
                 RequireOwnOrManage(world, pilotId, folderId, subfolder.CreatorId);
                 subfolder.Name = name;
                 return true;
@@ -626,6 +666,17 @@ internal sealed class PilotBookmarksStore(WorldDatabase database, TimeProvider c
     private static void RequireOwnOrManage(WorldAction world, long pilotId, long folderId, long creatorId) =>
         RequireFolder(world, pilotId, folderId, creatorId == pilotId ? BookmarkAccess.Use : BookmarkAccess.Manage);
 
+    private static SavedBookmarkFolder RequireAccessibleFolder(WorldAction world, long pilotId, long folderId)
+    {
+        CheckPilot(world, pilotId);
+        var folder = world.Set<SavedBookmarkFolder>().Find(folderId) ?? throw new BookmarkFolderUnavailable(BookmarkFolderFailure.Missing);
+        if (Access(world, pilotId, folder) == BookmarkAccess.None)
+        {
+            throw new BookmarkFolderUnavailable(BookmarkFolderFailure.AccessDenied);
+        }
+        return folder;
+    }
+
     private static BookmarkAccess Access(WorldAction world, long pilotId, SavedBookmarkFolder folder)
     {
         if (folder.IsPersonal)
@@ -706,13 +757,18 @@ internal sealed class PilotBookmarksStore(WorldDatabase database, TimeProvider c
 
     private static void CheckActiveLimit(WorldAction world, long pilotId, long? except, bool personal = true)
     {
-        int count = personal
-            ? world.Set<SavedBookmarkFolder>().Count(f => f.PilotId == pilotId && f.IsPersonal && f.IsActive && f.IsKnown && f.Id != except)
-            : world.Set<SavedBookmarkConnection>().Count(c => c.PilotId == pilotId && c.IsActive && c.FolderId != except);
-        if (count >= (personal ? BookmarkRules.MaximumActiveFolders : BookmarkRules.MaximumActiveSharedFolders))
+        if (!HasActiveSlot(world, pilotId, except, personal))
         {
             throw new InvalidDataException("At most five personal and three shared location folders can be active.");
         }
+    }
+
+    private static bool HasActiveSlot(WorldAction world, long pilotId, long? except, bool personal)
+    {
+        int count = personal
+            ? world.Set<SavedBookmarkFolder>().Count(f => f.PilotId == pilotId && f.IsPersonal && f.IsActive && f.IsKnown && f.Id != except)
+            : world.Set<SavedBookmarkConnection>().Count(c => c.PilotId == pilotId && c.IsActive && c.FolderId != except);
+        return count < (personal ? BookmarkRules.MaximumActiveFolders : BookmarkRules.MaximumActiveSharedFolders);
     }
 
     internal static void PruneUnavailableConnections(WorldDbContext world, long? pilotId = null, long? folderId = null) =>

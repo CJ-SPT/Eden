@@ -3,9 +3,12 @@ using Eden.Data.World.Exploration;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Skills;
 using Eden.Gameplay.Agents;
+using Eden.Gameplay.Bookmarks;
 using Eden.Gameplay.Exploration;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Inventory;
+using Eden.Protocol.Bookmarks;
+using Eden.Protocol.PilotSessions;
 using Eden.Protocol.Tests.Exploration;
 using Eden.Protocol.Tests.Fixtures;
 using Eden.World.Agents;
@@ -78,6 +81,17 @@ public sealed class CareerExplorerTests
         var gasSignature = Assert.Single(missions.TrainingSites(Pilot, gas.SystemId));
         Assert.True(gasSignature.IsSignature);
         Resolve(f, gasSignature);
+        f.Relocate(gas.SystemId, gasSignature.Position);
+        var bookmarks = f.Services.GetRequiredService<IPilotBookmarks>();
+        var folder = bookmarks.AddFolder(Pilot, "Training locations", "");
+        var bookmarkReply = f.Call(
+            "beyonce",
+            "BookmarkScanResult",
+            [(long)gas.SystemId, "Resolved gas signature", "", gasSignature.TargetId, folder.Id, (long)BookmarkExpiry.Never]
+        );
+        var bookmarked = Assert.IsType<BookmarkCreationReply>(Assert.IsType<PilotCallResult.Success>(bookmarkReply).Reply).Bookmark;
+        Assert.Equal(gasSignature.Position, bookmarked.Target.Position);
+        Assert.Equal(bookmarked, bookmarks.Find(Pilot, bookmarked.Id));
         var gasRooms = missions.Sites(gas.SystemId).Where(site => site.Id == gas.Id).ToArray();
         var gate = Assert.Single(gasRooms.SelectMany(room => room.Gates));
         Assert.Equal(new MissionGateKey(32375, 1, false), gate.Access.Key);

@@ -96,7 +96,11 @@ public sealed partial class FleetWorld
             return;
         }
         fleet.Advert = null;
-        fleet.JoinRequests.Clear();
+        if (fleet.JoinRequests.Count != 0)
+        {
+            fleet.JoinRequests.Clear();
+            PublishJoinRequests(fleet);
+        }
         MarkPersistentChange();
         Publish(fleet, new FleetEvent.Registration(true, false, fleet.FreeMove, fleet.AutoJoinPlacement?.SquadId));
     }
@@ -137,7 +141,7 @@ public sealed partial class FleetWorld
             || ((ad.Scope & (FleetInviteScope.Public | FleetInviteScope.PublicOpen)) != 0 && Access(ad.Public, pilot, security));
     }
 
-    public bool ApplyToFleet(long actor, long fleetId, double security, long now)
+    public bool ApplyToFleet(long actor, long fleetId, double security, long now, bool autoAccept = false)
     {
         if (
             Identity(actor) is not null
@@ -159,34 +163,52 @@ public sealed partial class FleetWorld
                 }
                 fleet.JoinRequests.Add(actor, pilot);
                 MarkPersistentChange();
-                foreach (
-                    var member in fleet.Members.Values.Where(m =>
-                        (m.Job & FleetRules.BossJob) != 0 || m.Placement.Role == FleetRole.Commander
-                    )
-                )
-                {
-                    Queue(member.Pilot.Id, fleetId, new FleetEvent.JoinRequest(pilot));
-                }
+                PublishToRecruiters(fleet, new FleetEvent.JoinRequest(pilot));
             }
             return true;
         }
         long boss = fleet.Members.Values.Single(m => (m.Job & FleetRules.BossJob) != 0).Pilot.Id;
-        var placement = fleet.AutoJoinPlacement ?? new(FleetRules.NoGroup, FleetRules.NoGroup, FleetRole.Member);
-        Invite(boss, fleetId, actor, placement, now, fromAdvert: true);
+        var placement = Placement(fleet, fleet.AutoJoinPlacement ?? new(FleetRules.NoGroup, FleetRules.NoGroup, FleetRole.Member));
+        CheckSlot(fleet, actor, placement);
+        // The advert already authorizes the invite. Its boss can be disconnected.
+        SetInvitation(fleet, boss, actor, placement, checked(now + FleetRules.InvitationLifetime.Ticks), fromAdvert: true, autoAccept);
         return false;
     }
 
-    public IReadOnlyList<FleetPilot> JoinRequests(long actor, long fleetId)
-    {
-        var fleet = ApplicationFleet(actor, fleetId);
-        return fleet.JoinRequests.Keys.Where(id => _online.ContainsKey(id) && Identity(id) is null).Select(id => _online[id]).ToArray();
-    }
+    public IReadOnlyList<FleetPilot> JoinRequests(long actor, long fleetId) => VisibleJoinRequests(ApplicationFleet(actor, fleetId));
 
     public void RejectApplication(long actor, long fleetId, long target)
     {
-        if (ApplicationFleet(actor, fleetId).JoinRequests.Remove(target))
+        if (RemoveJoinRequest(ApplicationFleet(actor, fleetId), target))
         {
-            MarkPersistentChange();
+            Queue(target, fleetId, new FleetEvent.JoinRequestRejected(actor));
+        }
+    }
+
+    private IReadOnlyList<FleetPilot> VisibleJoinRequests(Fleet fleet) =>
+        fleet.JoinRequests.Keys.Where(id => _online.ContainsKey(id) && Identity(id) is null).Select(id => _online[id]).ToArray();
+
+    private bool RemoveJoinRequest(Fleet fleet, long pilot)
+    {
+        if (!fleet.JoinRequests.Remove(pilot))
+        {
+            return false;
+        }
+        MarkPersistentChange();
+        PublishJoinRequests(fleet);
+        return true;
+    }
+
+    private void PublishJoinRequests(Fleet fleet) =>
+        PublishToRecruiters(fleet, new FleetEvent.JoinRequestsChanged(VisibleJoinRequests(fleet)));
+
+    private void PublishToRecruiters(Fleet fleet, FleetEvent value)
+    {
+        foreach (
+            var member in fleet.Members.Values.Where(m => (m.Job & FleetRules.BossJob) != 0 || m.Placement.Role == FleetRole.Commander)
+        )
+        {
+            Queue(member.Pilot.Id, fleet.Id, value);
         }
     }
 

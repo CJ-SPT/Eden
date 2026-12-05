@@ -10,6 +10,31 @@ namespace Eden.Protocol.Tests.PilotSessions;
 public sealed class ShipTreeSkillServiceTests
 {
     [Fact]
+    public void ShipTreeConsumesCompletedTrainingDeltasOnceWithoutChangingTheSkillHistory()
+    {
+        var clock = CalendarTestData.Clock();
+        using var db = FreePointTestData.Create(clock);
+        using LiveWorld live = new(new(db.Path), clock, _ => { });
+        using CourierServiceTests.Client client = new(db, clock, RedemptionTests.Account);
+        client.Refresh();
+        var training = FreePointTestData.Training(db);
+        const int skill = 3327;
+        var completed = Assert.Single(training.Save(FreePointTestData.Pilot, [new(skill, 1)], true).Queue);
+        clock.UtcNow = DateTimeOffset.FromFileTime(completed.EndTime!.Value);
+        training.Advance(FreePointTestData.Pilot);
+        var history = training.History(FreePointTestData.Pilot, int.MaxValue);
+        Assert.Equal(new object?[] { (long)skill, completed.EndPoints - completed.StartPoints }, Assert.Single(Read()));
+        Assert.Empty(Read());
+        Assert.Equal(history, training.History(FreePointTestData.Pilot, int.MaxValue));
+
+        List<object?> Read()
+        {
+            var reply = Assert.IsType<PilotCallResult.Success>(client.Call("GetSkillChangesForISIS", [], "@skills"));
+            return Assert.IsType<List<object?>>(BlueMarshal.Decode(BlueMarshal.Encode(reply.Reply)));
+        }
+    }
+
+    [Fact]
     public void ShipTreeRecentSkillCallReturnsAnEmptyListWithoutChangingCurrentSkillsOrHistory()
     {
         var clock = CalendarTestData.Clock();

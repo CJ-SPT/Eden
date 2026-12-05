@@ -18,7 +18,7 @@ public enum MissionObjectiveKind
     Destroy,
     Fetch,
     Mine,
-    ReturnMinedCargo,
+    ReturnCargo,
     Complete,
     TalkToAgent,
 }
@@ -110,7 +110,7 @@ public static class MissionTrackingRules
         if (offer.Kind == MissionKind.Mining && offer.Retrieval is { } ore)
         {
             var mine = new MissionTrackerObjective(MissionObjectiveKind.Mine, offer.Agent.Id, TypeId: ore.TypeId, Quantity: ore.Quantity);
-            var returnToAgent = mine with { Kind = MissionObjectiveKind.ReturnMinedCargo, LocationId = offer.Agent.StationId!.Value };
+            var returnToAgent = mine with { Kind = MissionObjectiveKind.ReturnCargo, LocationId = offer.Agent.StationId!.Value };
             var clearEnemies = new MissionTrackerObjective(MissionObjectiveKind.DestroyAll, offer.Agent.Id);
             return new(
                 offer.ObjectiveComplete ? (stationId == offer.Agent.StationId ? complete : returnToAgent)
@@ -138,11 +138,26 @@ public static class MissionTrackingRules
                 Quantity: retrieval.Quantity
             )
             : null;
-        MissionTrackerObjective active =
-            offer.ObjectiveComplete ? complete
-            : offer.CombatComplete && fetch is not null ? fetch
-            : !inDungeon ? travel
-            : combat;
+        var returnLoot =
+            fetch is not null && offer.Agent.MissionLocationId is int destinationLocation
+                ? fetch with
+                {
+                    Kind = MissionObjectiveKind.ReturnCargo,
+                    LocationId = destinationLocation,
+                }
+                : null;
+        bool atIssuer = offer.Agent.Space is { } issuer
+            ? FixedAgentRules.InRange(issuer, systemId, position)
+            : position is null && stationId == offer.Agent.StationId;
+        MissionTrackerObjective active = offer.ObjectiveComplete
+            ? returnLoot is not null && !atIssuer
+                ? returnLoot
+                : complete
+            : offer.CombatComplete && fetch is not null
+                ? fetch
+                : !inDungeon
+                    ? travel
+                    : combat;
         var goals = entry
             .Targets.Select(target => new MissionTrackerObjective(
                 MissionObjectiveKind.Destroy,
@@ -156,6 +171,10 @@ public static class MissionTrackingRules
         if (fetch is not null)
         {
             objectives.Add(fetch);
+        }
+        if (returnLoot is not null)
+        {
+            objectives.Add(returnLoot);
         }
         objectives.Add(complete);
         return new(active, objectives.AsReadOnly(), inDungeon);

@@ -87,7 +87,7 @@ internal sealed class MarketHandler(
         {
             context.Notifications.Add(new OwnOrdersChanged(orders, "Expiry", funding.HasValue));
         }
-        foreach (var change in result.Changes.Where(c => c.Previous is null))
+        foreach (var change in result.Changes.Where(MarketItemReceived.Delivered))
         {
             context.Notifications.Add(new MarketItemReceived(change.Item));
         }
@@ -365,7 +365,7 @@ internal sealed class MarketHandler(
                     long fromDate = (long?)args[0] ?? clock.GetUtcNow().AddDays(-DefaultPersonalTransactionDays).ToFileTime();
                     return new BlueList<MarketTransactionReply>(
                         market
-                            .Transactions(context.Pilot.PilotId, new() { From = fromDate })
+                            .Transactions(context.Pilot.PilotId, new(Limit: null) { From = fromDate, IncludeCorporationExecutions = true })
                             .Select(trade => new MarketTransactionReply(trade, context.Pilot.PilotId))
                             .ToArray()
                     );
