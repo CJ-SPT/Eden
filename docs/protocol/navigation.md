@@ -1444,6 +1444,28 @@ in 19.96 s. The solution build and formatting checks passed.
 
 **Optional maintainer checks:** Exercise the Type Browser's Fit and Unload actions, then select a Skyhook operating state.
 
+### GM fit menu single execution
+
+Build 3662168 `menusvc.pyj` (`GetGMTypeMenu._wrapMulti`, line 1016) defaults the GM fit action to one
+`/loop` iteration. The local `svc_slash.pyj` `cmd_fit` forwards the request to `slash.SlashCmd` and returns its reply
+(bytecode offsets 220–257). `_SlashCmd` returns a truthy hook reply at offsets 909–921 and sends the original command remotely
+at offsets 1030–1051 when the hook reply is falsey and fallthrough is enabled. Eden's Python None reply therefore triggered
+a second fit. A successful `/fit` now returns `Ok`, so each iteration fits its requested quantity once.
+
+The bytecode was inspected from stock `code.ccp` SHA-256 `37FB2AF4FA0EC5C8FA320F34CD28C8B7DBF4917418336B38CBA20A7860DB0368`.
+The local EVE.js `fitModule.js` snapshot (`1D9AF3583A6F`) returns a fitting confirmation that `slashService.js`
+(`DE68B40D7E5B`) forwards as a nonempty reply.
+
+**Automated validation.** `NativeFitAcknowledgesTheLocalHookAndFitsOneModule` reproduced the falsey reply before the change
+and passed in 11.57 s afterward. The five-case GM fitting, ammunition restart, and Type Browser inventory filter passed in
+15.77 s. The solution built with zero warnings and errors. Both Python policy suites and CSharpier on the changed C# files
+passed. The repository-wide formatting and line-width checks flagged pre-existing issues in other files.
+
+**Live acceptance.** Not performed; agent client testing is disabled.
+
+**Optional maintainer checks.** Choose **GM: /fit me this type** on a ship with a free compatible slot and verify one new
+module. Repeat with Shift and a quantity of two on a ship with two free compatible slots.
+
 ## Native GM skill and desync commands
 
 High GMs can use `/giveskill <pilot> <skill|all|super> <level>`, `/removeskill <pilot> <skill|all>`,

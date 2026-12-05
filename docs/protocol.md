@@ -1151,6 +1151,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Native slash implementation status](protocol/navigation.md#native-slash-implementation-status)
 - [Native GM extraction and travel commands](protocol/navigation.md#native-gm-extraction-and-travel-commands)
 - [Native GM fitting and Skyhook commands](protocol/navigation.md#native-gm-fitting-and-skyhook-commands)
+- [GM fit menu single execution](protocol/navigation.md#gm-fit-menu-single-execution)
 - [Native GM skill and desync commands](protocol/navigation.md#native-gm-skill-and-desync-commands)
 - [Native GM repair commands](protocol/navigation.md#native-gm-repair-commands)
 - [Native GM Copycat ship cloning](protocol/navigation.md#native-gm-copycat-ship-cloning)

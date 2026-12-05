@@ -46,7 +46,8 @@ internal sealed class DeveloperFittingCommands(IPilotDeveloperFittings fittings,
         }
         long pilot = context.Pilot.PilotId;
         var beforeBanks = updates.ReadBanks(context);
-        var result = command[0].ToLowerInvariant() switch
+        string verb = command[0].ToLowerInvariant();
+        var result = verb switch
         {
             "/fit" when command.Length is >= 3 and <= 5 && Self(command[1]) => fittings.Fit(pilot, ship, Request(command)),
             "/unload" when command is [_, var subject, var item] && Self(subject) => fittings.Unload(pilot, ship, item),
@@ -61,7 +62,8 @@ internal sealed class DeveloperFittingCommands(IPilotDeveloperFittings fittings,
         updates.NotifyOnlineChanges(context, result.Items);
         magazines.NotifyChanges(context, result.Magazines.Where(change => change.Current is not null).ToArray(), result.Reload);
         updates.NotifyShipAttributes(context, beforeBanks);
-        return PilotCallResult.None;
+        // Build 3662168 cmd_fit forwards the reply to _SlashCmd, which resends the command if the reply is falsey.
+        return verb == "/fit" ? (PilotCallResult)"Ok" : PilotCallResult.None;
     }
 
     private static DeveloperFitRequest Request(string[] command)

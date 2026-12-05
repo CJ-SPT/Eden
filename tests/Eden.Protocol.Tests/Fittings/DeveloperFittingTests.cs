@@ -54,6 +54,21 @@ public sealed class DeveloperFittingTests
     }
 
     [Fact]
+    public void NativeFitAcknowledgesTheLocalHookAndFitsOneModule()
+    {
+        using AmmunitionTests.Fixture f = new(liveWorld: true);
+        using Client gm = new(f.Db, f.Clock, 1000001, PilotRole.GameMasterLow);
+        gm.Refresh();
+        Assert.Equal(PilotCallResult.None, Call(gm, "/unload me all"));
+
+        // Build 3662168 sends this from cmd_fit and falls through on a falsey reply.
+        var result = Assert.IsType<PilotCallResult.Success>(Call(gm, "/fit \"me\" 561 "));
+        Assert.Equal("Ok", result.Reply.ToBlue());
+        var gun = Assert.Single(f.Inventory.List(f.Pilot.PilotId, f.Pilot.ShipId), item => item.TypeId == 561);
+        Assert.Equal((int)InventoryFlag.HighSlot0, gun.FlagId);
+    }
+
+    [Fact]
     public void NativeFitChargeOnlineSetupAndUnloadUseTheResidentFittingAndCargoOwners()
     {
         using AmmunitionTests.Fixture f = new(liveWorld: true);
@@ -63,7 +78,7 @@ public sealed class DeveloperFittingTests
         player.Refresh();
         Assert.IsType<PilotCallResult.Failure>(Call(player, "/unload me all"));
         Assert.Equal(PilotCallResult.None, Call(gm, "/unload me all"));
-        Assert.Equal(PilotCallResult.None, Call(gm, "/fit \"me\" 561 2"));
+        Assert.Equal("Ok", Assert.IsType<PilotCallResult.Success>(Call(gm, "/fit \"me\" 561 2")).Reply.ToBlue());
         var guns = f
             .Inventory.List(f.Pilot.PilotId, f.Pilot.ShipId)
             .Where(item => item.TypeId == 561)
@@ -73,7 +88,7 @@ public sealed class DeveloperFittingTests
         f.Fitting.SetOnline(f.Pilot.PilotId, f.Pilot.ShipId, guns[0].Id, false);
         Assert.Equal(PilotCallResult.None, Call(gm, "/online me"));
         Assert.All(f.Inventory.List(f.Pilot.PilotId, f.Pilot.ShipId).Where(item => item.TypeId == 561), item => Assert.True(item.Online));
-        Assert.Equal(PilotCallResult.None, Call(gm, "/fit me 222 15 flag=27"));
+        Assert.Equal("Ok", Assert.IsType<PilotCallResult.Success>(Call(gm, "/fit me 222 15 flag=27")).Reply.ToBlue());
         Assert.Equal(15, Assert.Single(f.Ammo.Read(f.Pilot.PilotId, f.Pilot.ShipId)).Quantity);
         var setup = Assert.IsType<PilotCallResult.Success>(Call(gm, "/getshipsetup me"));
         Assert.Equal("DNA:601:561:561", setup.Reply.ToBlue());
