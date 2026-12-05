@@ -1,0 +1,18 @@
+syntax = "proto3";
+package eve_public.cosmetic.ship.skin.thirdparty.license.api;
+option csharp_namespace = "Eden.Protocol.Gateway.ShipSkinLicenses.Api";
+
+import "google/protobuf/timestamp.proto";
+
+// Build 3662168 eve_public/cosmetic/ship/skin/thirdparty/license/api/requests.proto.
+message GetOwnedRequest {}
+
+message SkinLicense {
+  int32 skin_id = 1;
+  google.protobuf.Timestamp expires = 2;
+  bool is_single_use = 3;
+}
+
+message GetOwnedResponse {
+  repeated SkinLicense licenses = 1;
+}
