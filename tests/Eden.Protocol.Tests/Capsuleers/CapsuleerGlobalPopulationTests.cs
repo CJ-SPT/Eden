@@ -375,8 +375,12 @@ public sealed class CapsuleerGlobalPopulationTests
         Assert.Equal(afterEntry, scheduler.Jobs().ToDictionary(job => job.PilotId));
     }
 
-    [Fact]
-    public void EstablishedOffscreenStartsContinueWhileRecentlyDueJobsAdvance()
+    [Theory]
+    [InlineData(49, 2)]
+    [InlineData(50, 1)]
+    [InlineData(99, 1)]
+    [InlineData(100, 0)]
+    public void EstablishedOffscreenStartsContinueWhileRecentlyDueJobsAdvance(int dueAgeMilliseconds, int expectedStarts)
     {
         using CapsuleerHaulerTests.Fixture f = new(legacyFounders: false, isolateRoute: true);
         CapsuleerProvisioningTests.AddSystem(f.Database, Third);
@@ -396,17 +400,17 @@ public sealed class CapsuleerGlobalPopulationTests
         int waiting = scheduler.Read().WaitingBackgroundStarts;
         Assert.True(waiting > 2);
 
-        f.Clock.Milliseconds += 25;
+        f.Clock.Milliseconds += dueAgeMilliseconds;
         var first = scheduler.Run(0, maximumActions: 1).Turn;
         Assert.Equal(1, first.Completed);
-        Assert.NotNull(first.OldestDueTicks);
-        Assert.Equal(waiting - 1, scheduler.Read().WaitingBackgroundStarts);
+        Assert.Equal(0L, first.OldestDueTicks);
+        Assert.Equal(waiting - expectedStarts, scheduler.Read().WaitingBackgroundStarts);
         Assert.NotNull(scheduler.Run(0, maximumActions: 1).Turn.OldestDueTicks);
-        Assert.Equal(waiting - 1, scheduler.Read().WaitingBackgroundStarts);
+        Assert.Equal(waiting - expectedStarts, scheduler.Read().WaitingBackgroundStarts);
 
         f.Clock.Milliseconds += 100;
         Assert.Equal(0L, scheduler.Run(0, maximumActions: 1).Turn.OldestDueTicks);
-        Assert.Equal(waiting - 1, scheduler.Read().WaitingBackgroundStarts);
+        Assert.Equal(waiting - expectedStarts, scheduler.Read().WaitingBackgroundStarts);
         Assert.Equal(0, scheduler.Read().Failures);
     }
 

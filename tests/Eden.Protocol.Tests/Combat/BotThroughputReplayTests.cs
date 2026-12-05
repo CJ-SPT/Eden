@@ -128,6 +128,7 @@ public sealed partial class ServerPerformanceReplayTests
         bool verifyGameplaySql = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_VERIFY_ZERO_SQL") == "1";
         bool measurePvpPacing = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_PVP_PACING") == "1";
         bool admissionOnly = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_ADMISSION_ONLY") == "1";
+        bool requireCapacity = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_REQUIRE_CAPACITY") == "1";
         bool nativeCheckpoints = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_NATIVE_CHECKPOINTS") == "1";
         bool prepare = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_PREPARATION") == "1";
         bool resumeOccupied = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_RESUME_OCCUPIED") == "1";
@@ -136,6 +137,7 @@ public sealed partial class ServerPerformanceReplayTests
         systems = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_SYSTEMS") ?? systems.ToString());
         int observers = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_OBSERVERS") ?? "1");
         int seconds = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_SECONDS") ?? "600");
+        bool sustainedAcceptance = seconds >= 600 && Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_BASELINE") != "1";
         int? requiredPilots = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_MINIMUM_PILOTS") is { } minimum
             ? int.Parse(minimum)
             : null;
@@ -252,6 +254,8 @@ public sealed partial class ServerPerformanceReplayTests
                 backlog,
                 seconds,
                 AdmissionOnly = admissionOnly,
+                RequireCapacity = requireCapacity,
+                CheckSustainedPerformance = !admissionOnly && sustainedAcceptance,
                 AdmissionTimeoutSeconds = admissionTimeout,
                 MinimumPilots = requiredPilots,
                 database.Settings.Capsuleers.ActivePilotCap,
@@ -400,7 +404,17 @@ public sealed partial class ServerPerformanceReplayTests
                 );
                 File.WriteAllText(
                     Path.Combine(destination, name + ".admission.json"),
-                    JsonSerializer.Serialize(new { configuration, admission })
+                    JsonSerializer.Serialize(
+                        new
+                        {
+                            configuration,
+                            SetupMilliseconds = setup.Elapsed.TotalMilliseconds,
+                            ExplorationMilliseconds = exploration.Elapsed.TotalMilliseconds,
+                            ColdFramesCompleted = players.Length,
+                            ColdMarketRequestsCompleted = players.Length,
+                            admission,
+                        }
+                    )
                 );
             }
             if (admissionOnly)
@@ -409,6 +423,12 @@ public sealed partial class ServerPerformanceReplayTests
                 output.WriteLine(
                     $"Admission scheduled {admission!.Final.Scheduled}/{admission.Target} after {admission.Final.Seconds:F1}s."
                 );
+                var stopped = diagnostics.Read();
+                Assert.True(admission.Final.Failures == 0 && stopped.Failures == 0, admission.LastFailure ?? stopped.LastFailure);
+                if (requireCapacity)
+                {
+                    Assert.True(admission.Reached, $"Admitted {admission.Final.Scheduled}/{admission.Target} pilots before the timeout.");
+                }
                 return;
             }
             if (admission is not null)
@@ -580,6 +600,12 @@ public sealed partial class ServerPerformanceReplayTests
             long completedDuringReplay = previousCompleted - completedAtStart;
             long paidDuringReplay = scheduler.PaidCollections - paidAtStart;
             var workAtEnd = live.CapsuleerReplayWork;
+            var productiveWork = new
+            {
+                Deliveries = workAtEnd.Deliveries - workAtStart.Deliveries,
+                ReturnedSorties = workAtEnd.ReturnedSorties - workAtStart.ReturnedSorties,
+                BotHullLosses = workAtEnd.BotHullLosses - workAtStart.BotHullLosses,
+            };
             var encountersAtEnd = live.CapsuleerReplayEncounters;
             await arrivals;
             foreach (var session in sessions)
@@ -621,12 +647,7 @@ public sealed partial class ServerPerformanceReplayTests
                         Admission = admission,
                         CompletedDuringReplay = completedDuringReplay,
                         PaidCollectionsDuringReplay = paidDuringReplay,
-                        ProductiveWork = new
-                        {
-                            Deliveries = workAtEnd.Deliveries - workAtStart.Deliveries,
-                            ReturnedSorties = workAtEnd.ReturnedSorties - workAtStart.ReturnedSorties,
-                            BotHullLosses = workAtEnd.BotHullLosses - workAtStart.BotHullLosses,
-                        },
+                        ProductiveWork = productiveWork,
                         BotEncounters = new
                         {
                             GridScansWithRivals = encountersAtEnd.GridScansWithRivals - encountersAtStart.GridScansWithRivals,
@@ -724,9 +745,23 @@ public sealed partial class ServerPerformanceReplayTests
                 }
             }
             output.WriteLine($"Systems={systems} backlog={backlog} recovered={recovered} scheduled={diagnostics.Read().ScheduledAgents}");
+            if (verifyGameplaySql || requireCapacity)
+            {
+                Assert.Equal(checked(seconds * observers), requests.Count);
+            }
+            if (requireCapacity)
+            {
+                Assert.True(
+                    paidDuringReplay > 0 || productiveWork.Deliveries > 0 || productiveWork.ReturnedSorties > 0,
+                    "No settled mining collection, freight delivery or returned sortie was recorded during the replay."
+                );
+                if (sustainedAcceptance && nativeCheckpoints && seconds >= database.Settings.Simulation.CheckpointSeconds)
+                {
+                    Assert.NotEmpty(timedCheckpoints);
+                }
+            }
             if (verifyGameplaySql)
             {
-                Assert.Equal(seconds * observers, requests.Count);
                 Assert.True(completedDuringReplay > 0);
                 Assert.All(
                     cold.Concat(requests.Select(request => request.Result)),
@@ -735,7 +770,7 @@ public sealed partial class ServerPerformanceReplayTests
                 Assert.Empty(gameplaySqlRejections);
                 Assert.Equal((0, 0), (metrics?.Commands ?? 0, metrics?.Connections ?? 0));
             }
-            if (seconds >= 600 && Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_BASELINE") != "1")
+            if (sustainedAcceptance)
             {
                 if (requiredPilots is { } required)
                 {

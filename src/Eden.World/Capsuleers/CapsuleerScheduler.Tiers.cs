@@ -47,12 +47,14 @@ internal sealed partial class CapsuleerScheduler
         int limit = BackgroundStartsPerInterval;
         if (_queue.NextDueTicks is long oldest && oldest <= elapsedTicks)
         {
-            // A healthy busy queue may never become empty. Admit one pilot after existing work advances.
-            if (!allowDueWork || elapsedTicks - oldest >= CapsuleerJobQueue.WakeInterval.Ticks * 2)
+            // Use spare time after a work turn, with fewer starts as due jobs fall behind.
+            long age = elapsedTicks - oldest;
+            long interval = CapsuleerJobQueue.WakeInterval.Ticks;
+            if (!allowDueWork || age >= interval * 2)
             {
                 return 0;
             }
-            limit = 1;
+            limit = age < interval ? 2 : 1;
         }
         _nextBackgroundStartTicks = checked(elapsedTicks + CapsuleerJobQueue.WakeInterval.Ticks);
         int count = 0;

@@ -108,6 +108,96 @@ Not performed; agent client testing is disabled.
 
 Repeat the matched workload on the dedicated server with its deployment checkpoint interval and resource limits.
 
+## Dedicated bot admission and paid work replay
+
+Each 50 ms scheduler interval can still admit four saved offscreen pilots when no job is due. After a turn advances existing
+work, two saved pilots can enter if the oldest remaining job is under 50 ms late. From 50 ms through 99 ms the limit is one.
+At 100 ms the scheduler waits for due work to recover. The same saved deadlines, queue order and resume path apply.
+
+The exact throughput replay has a capacity gate through `EDEN_BOT_REPLAY_REQUIRE_CAPACITY=1`. Admission writes the
+configuration, setup time, cold request counts and queue samples before reporting a missed required target. The standalone
+admission probe also reports scheduler failures as failures. In sustained mode the capacity gate requires every scheduled
+request and at least one settled mining collection, freight delivery or returned sortie. A full acceptance window spanning a
+native checkpoint interval also requires a completed timed checkpoint. Request latency and the final flush stay separate.
+
+On December 4 Eastern time, HostCram ran isolated Release replays on four vCPUs with its 7 GiB container limit,
+65% managed heap limit and native 300-second checkpoint interval. The November 22 Standard-market save started with
+10,000 saved pilots across 955 communities and already enabled roaming gangs, regional conflicts and trade freight.
+Each copy enabled earned PvP, World-funded refits, routine population preparation and market maintenance. The frozen input
+and the public world's configured cap were preserved.
+
+### Cold admission
+
+The cold A/B used one observed system, one observer and a 6,000 scheduled-pilot target within the copied world's 10,000 cap.
+Both windows started with 11 scheduled pilots and 6,406 waiting. The control used the `6914ca06` World assembly. The same
+test package ran the candidate with the additional guarded start. Normal population preparation continued during both windows.
+
+| Cold measurement | Control | Candidate |
+| --- | ---: | ---: |
+| Timed admission | 240.28 s | 240.17 s |
+| Scheduled at the end | 4,149 | 5,240 |
+| Waiting at the end | 4,777 | 3,577 |
+| Completed scheduler actions | 176,907 | 233,238 |
+| Oldest due job age p95, final half | 76.42 ms | 87.83 ms |
+| Peak sampled container memory | 5.67 GiB | 6.01 GiB |
+| Scheduler failures / kernel OOM kills | 0 / 0 | 0 / 0 |
+
+The guarded additional start increased scheduled pilots by 26.3% in the fixed window. Both runs ended below the 6,000 target
+from one observed community. Timed warm requests and completed native checkpoints belong to the sustained replay.
+
+### Sustained paid work
+
+The 600-second HostCram replay visited 955 communities, resumed occupied systems and held 6,000 scheduled pilots with three
+observers. It completed 1,007,346 scheduler actions and 1,800 request arrivals, with zero scheduler failures and kernel OOM kills.
+
+| Sustained measurement | HostCram |
+| --- | ---: |
+| Paid mining collections / returned sorties | 55,540 / 64 |
+| Delivered freight / bot hull losses | 0 / 1 |
+| First World-funded fits / first World-funded sorties | 56 / 12 |
+| Time for the starting backlog to recover below one second | 57.18 s |
+| Oldest due job age p95, final half | 85.04 ms |
+| Warm session frame p95 / p99 | 11.68 / 33.87 ms |
+| Warm regional best-ask p95 / p99 | 10.87 / 45.07 ms |
+| Peak sampled container memory / process working set | 6.58 / 4.43 GiB |
+| Native checkpoints completed during measurement | 2 |
+| Median checkpoint wait / capture | 626.43 / 86.06 ms |
+| Median checkpoint projection / copy / write | 2,888.75 / 1,098.01 / 12,400.66 ms |
+| Final flush wall time | 3.94 s |
+
+The run failed the one-second tail queue limit. Samples at 593.96 and 594.96 seconds reported oldest due job ages of
+1,171.02 and 1,267.21 ms. Both coincided with native checkpoint page batches, the longest holding the owner for
+170.24 ms. The trace also showed traffic owner holds of 1,040.56 and 637.27 ms, above the separate 250 ms limit.
+Request percentiles met their thresholds, and all 1,710 warm requests used zero SQL commands, connections and fitting
+builds. The encounter counters recorded zero rival contacts and kills. The pacing report contained zero completed paid
+recoveries. The replay establishes useful work at 6,000 and leaves the tail delay requirement unmet.
+
+An independent workstation attempt requested 10,000 scheduled pilots with 955 visited communities and the same earned
+PvP and market switches. It reached 7,742 in the 155.62-second admission window with zero scheduler failures. The test
+reported the unmet admission target and ended before a timed sustained run. The public container restarted 23 minutes
+25 seconds after the shutdown request, and both game ports were verified listening afterward. Sustained capacity at 10,000
+remains unverified.
+
+### Automated validation
+
+The exact `CapsuleerGlobalPopulationTests.EstablishedOffscreenStartsContinueWhileRecentlyDueJobsAdvance` and
+`ServerPerformanceReplayTests.SustainedPercentilesSortArrivalOrder` filters passed five cases in 13.09 seconds after
+a 16.10-second feature build. The adjacent population, queue, throughput, freight settlement and offscreen ratting filter
+passed 27 cases in 32.08 seconds. The Release solution built with zero warnings and errors in 15.46 seconds.
+The Linux test package passed the exact percentile smoke test. Changed-file style, CSharpier and documentation anchors passed.
+
+To reproduce, use the exact Release `Eden.Protocol.Tests.Combat.ServerPerformanceReplayTests.ReplaySustainedBotThroughput`
+filter and the frozen source and observer IDs above. Keep the native 300-second cadence. Set `EDEN_BOT_REPLAY_PREPARATION=1`,
+`EDEN_BOT_REPLAY_EARNED_PVP=1`, `EDEN_BOT_REPLAY_FUND_REFITS=1` and `EDEN_BOT_REPLAY_PVP_PACING=1`. For the matched cold
+probe set `EDEN_BOT_REPLAY_ADMISSION_ONLY=1`, one system and observer, a 240-second admission timer, an active cap of 10,000
+and a minimum of 6,000. For sustained replay set `EDEN_BOT_REPLAY_REQUIRE_CAPACITY=1`, resume occupied systems, visit 955
+communities and use three observers, 600 timed seconds and a cap and minimum of 6,000. Raw reports are under ignored
+`artifacts/bot-milestone-validation/dedicated-capacity/`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
 ## Concurrent subwarp sampling across systems
 
 The maintenance scheduler can calculate one-second miner subwarp samples for up to four distinct offscreen systems

@@ -1126,6 +1126,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Disk backing for the live SQLite image](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
 - [Concurrent subwarp sampling across systems](protocol/performance.md#concurrent-subwarp-sampling-across-systems)
 - [Bot admission and sustained useful work](protocol/performance.md#bot-admission-and-sustained-useful-work)
+- [Dedicated bot admission and paid work replay](protocol/performance.md#dedicated-bot-admission-and-paid-work-replay)
 - [Fitting reuse during miner preparation](protocol/performance.md#fitting-reuse-during-miner-preparation)
 - [Packed resident inventory, market, and asteroid rows](protocol/performance.md#packed-resident-inventory-market-and-asteroid-rows)
 - [Offscreen miner travel deadlines](protocol/performance.md#offscreen-miner-travel-deadlines)
