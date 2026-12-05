@@ -38,6 +38,19 @@ public static class CapsuleerPopulationRules
         policy.Patrol.Validate();
         policy.CombatRoutine.Validate();
         policy.RegionalRoutine.Validate();
+        if (
+            policy.PreparationRoutine is null
+            || policy.IndustryRoutine is null
+            || policy.CareerRoutine is null
+            || policy.OrganizationRoutine is null
+        )
+        {
+            throw new InvalidDataException("Preparation, industry, career and organization bot settings are required.");
+        }
+        policy.PreparationRoutine.Validate();
+        policy.IndustryRoutine.Validate();
+        policy.CareerRoutine.Validate();
+        policy.OrganizationRoutine.Validate();
         if (policy.RatDamageReductionPercent is < 0 or > 100)
         {
             throw new InvalidDataException("Bot rat damage reduction must be between 0 and 100 percent.");

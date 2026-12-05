@@ -19,8 +19,6 @@ internal sealed partial class CapsuleerIndustry
 {
     internal sealed record PlanetaryVisitResult(FactoryPlanetaryProduction? Pending, FreightStack? Cargo);
 
-    private static readonly TimeSpan PlanetaryExportRetry = TimeSpan.FromMinutes(5);
-
     internal static StaticSpaceObject? PlanetaryOffice(WorldAction world, CatalogDbContext catalog, int planetId, long now)
     {
         if (PlanetaryOrbitStore.SkyhookAtPlanet(world, planetId) is { } skyhook)
@@ -174,7 +172,14 @@ internal sealed partial class CapsuleerIndustry
         long ready = machine.Program?.ExpiresAt ?? checked(now + layout.Duration);
         return new(job with { ReadyAt = ready }, null);
 
-        PlanetaryVisitResult RetryExport() => new(job with { ReadyAt = checked(now + PlanetaryExportRetry.Ticks) }, null);
+        PlanetaryVisitResult RetryExport() =>
+            new(
+                job with
+                {
+                    ReadyAt = checked(now + world.Settings.Capsuleers.IndustryRoutine.PlanetaryRetrySeconds * TimeSpan.TicksPerSecond),
+                },
+                null
+            );
     }
 
     private static bool QualifyPlanetary(

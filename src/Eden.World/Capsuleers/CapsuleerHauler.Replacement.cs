@@ -49,7 +49,10 @@ internal sealed partial class CapsuleerHauler
                         return;
                     }
                 }
-                Wait("Waiting for an affordable replacement in stock.", CapsuleerReplacementRules.StockRetrySeconds);
+                Wait(
+                    "Waiting for an affordable replacement in stock.",
+                    database.Settings.Capsuleers.CareerRoutine.ReplacementStockRetrySeconds
+                );
                 return;
             }
         }

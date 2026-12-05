@@ -38,9 +38,10 @@ internal sealed partial class CapsuleerIndustry
             return null;
         }
         var active = requests.Select(entry => entry.Request!).ToArray();
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
         var warehouses = active.Select(request => request.StationId).Distinct().Order().ToArray();
         var planetary =
-            work is { PlanetaryProduction: null } && work.PlanetaryRetryAt <= now
+            routine.PlanetaryProduction && work is { PlanetaryProduction: null } && work.PlanetaryRetryAt <= now
                 ? active
                     .Where(request => request.Materials.Any(need => PlanetaryMaterial(catalog, need.TypeId)))
                     .Select(request => request.StationId)
@@ -48,7 +49,7 @@ internal sealed partial class CapsuleerIndustry
                     .Order()
                     .ToArray()
                 : [];
-        return new(warehouses, planetary, active.Any(request => request.ResearchDatacores));
+        return new(warehouses, planetary, routine.ResearchAgents && active.Any(request => request.ResearchDatacores));
     }
 
     internal static void PrepareFactorySupplies(

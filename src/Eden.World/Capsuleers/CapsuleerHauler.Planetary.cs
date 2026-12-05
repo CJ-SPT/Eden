@@ -15,7 +15,8 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerHauler
 {
-    private static readonly TimeSpan PlanetaryRetry = TimeSpan.FromMinutes(5);
+    private long PlanetaryRetryAt =>
+        checked(Now + database.Settings.Capsuleers.IndustryRoutine.PlanetaryRetrySeconds * TimeSpan.TicksPerSecond);
 
     private bool HandlePlanetarySupply(
         EconomyTransaction world,
@@ -141,7 +142,7 @@ internal sealed partial class CapsuleerHauler
         {
             CorporationSupply = run with { FactorySupply = shipment with { Planetary = returning } },
             PlanetaryProduction = pending,
-            PlanetaryRetryAt = success ? 0 : Now + PlanetaryRetry.Ticks,
+            PlanetaryRetryAt = success ? 0 : PlanetaryRetryAt,
             Freight = stacks.Length > 0 ? new(0, job.FactoryStationId, stacks) : null,
         };
         if (Pilot.Position is null && Pilot.StationId == job.FactoryStationId)
@@ -156,7 +157,7 @@ internal sealed partial class CapsuleerHauler
     }
 
     private bool ContinuePlanetaryFreight(int destination) =>
-        ContinueFactoryFreight(destination, CapsuleerIndustryRules.MaximumPlanetarySupplyJumps);
+        ContinueFactoryFreight(destination, Work.CorporationSupply!.FactorySupply!.MaximumJumps);
 
     private bool ContinueFactoryFreight(int destination, int maximumJumps)
     {
@@ -213,7 +214,7 @@ internal sealed partial class CapsuleerHauler
 
     private bool DeferPlanetarySupply()
     {
-        _work = Work with { PlanetaryRetryAt = Now + PlanetaryRetry.Ticks };
+        _work = Work with { PlanetaryRetryAt = PlanetaryRetryAt };
         return CompleteFactorySupply();
     }
 }

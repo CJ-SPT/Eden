@@ -20,6 +20,24 @@ using Eden.World.Storage;
 
 namespace Eden.World.Capsuleers;
 
+internal sealed record CapsuleerApplicationTerms(
+    int SearchJumps,
+    int DesiredMembers,
+    int OfferMinutes,
+    int TenureHours,
+    int MinimumImprovement
+)
+{
+    internal static CapsuleerApplicationTerms From(CapsuleerOrganizationPolicy policy, CapsuleerProfession profession) =>
+        new(
+            policy.RecruitmentJumps,
+            CapsuleerRecruitmentRules.DesiredMembers(profession, policy),
+            policy.RecruitmentOfferMinutes,
+            policy.MinimumTenureHours,
+            policy.MinimumSwitchImprovement
+        );
+}
+
 internal sealed record CapsuleerOrganization(long DueTicks = 0, long? ApplicationId = null, CapsuleerProfession? Profession = null)
 {
     public CapsuleerCareer? ActiveWorker { get; init; }
@@ -56,6 +74,9 @@ internal sealed record CapsuleerOrganization(long DueTicks = 0, long? Applicatio
     public CapsuleerEmployment? Employment { get; init; }
     public CapsuleerProspect? Prospect { get; init; }
     public long? ApplicationExpiresAt { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public CapsuleerApplicationTerms? ApplicationTerms { get; init; }
     public CapsuleerWorkContact[] Contacts { get; init; } = [];
     public int RelocationsCompleted { get; init; }
 }
@@ -64,7 +85,13 @@ internal static partial class CapsuleerCorporations
 {
     private sealed record Employer(SavedCorporation Corporation, int Score, bool Referred);
 
-    private static readonly CatalogDefinition<int[]> s_recruitmentSystems = new("capsuleer-recruitment-systems", RecruitmentSystems);
+    private static readonly CatalogDefinition<int[]>[] s_recruitmentSystems = Enumerable
+        .Range(0, CapsuleerOrganizationPolicy.MaximumRecruitmentJumps + 1)
+        .Select(jumps => new CatalogDefinition<int[]>(
+            $"capsuleer-recruitment-systems-{jumps}",
+            (catalog, origin) => RecruitmentSystems(catalog, origin, jumps)
+        ))
+        .ToArray();
 
     internal static CapsuleerOrganization Organization(WorldAction world, long pilot) =>
         ReadOrganization(world.Set<SavedCapsuleerOrganization>().Find(pilot));
@@ -113,7 +140,8 @@ internal static partial class CapsuleerCorporations
                     ? CapsuleerProfession.Mining
                     : CapsuleerProfession.Hauling
             );
-        long nextReview = checked(activeTicks + CapsuleerRecruitmentRules.ReviewDelay(pilotId).Ticks);
+        var policy = world.Settings.Capsuleers.OrganizationRoutine;
+        long nextReview = checked(activeTicks + CapsuleerRecruitmentRules.ReviewDelay(pilotId, policy).Ticks);
         organization = organization with { Profession = profession, DueTicks = nextReview };
         var former = world.Set<SavedCorporation>().Find(pilot.CorporationId);
         organization = ObserveEmployer(organization, former, activeTicks);
@@ -142,7 +170,7 @@ internal static partial class CapsuleerCorporations
         {
             return ReviewApplication(world, catalog, database, pilot, hull, profession, organization, application, free, now, activeTicks);
         }
-        organization = organization with { ApplicationId = null, ApplicationExpiresAt = null };
+        organization = organization with { ApplicationId = null, ApplicationExpiresAt = null, ApplicationTerms = null };
         if (former is not null && organization.Employment is { } employment && former.StationId != employment.HeadquartersId)
         {
             SaveOrganization(
@@ -167,10 +195,19 @@ internal static partial class CapsuleerCorporations
         var employer = FindEmployer(world, catalog, pilot, hull, profession, station.SolarSystemId, now, organization, activeTicks);
         if (canSwitch && former is not null)
         {
-            organization = ReviewProspect(catalog, pilot, organization, former, profession, employer, activeTicks);
+            organization = ReviewProspect(
+                catalog,
+                pilot,
+                organization,
+                former,
+                profession,
+                employer,
+                activeTicks,
+                policy.MinimumSwitchImprovement
+            );
             if (
                 organization.Prospect is not { } prospect
-                || activeTicks - prospect.FirstConsideredTicks < CapsuleerRecruitmentRules.SustainedInterest.Ticks
+                || activeTicks - prospect.FirstConsideredTicks < TimeSpan.FromMinutes(policy.SustainedInterestMinutes).Ticks
             )
             {
                 SaveOrganization(world, pilotId, organization);
@@ -179,6 +216,7 @@ internal static partial class CapsuleerCorporations
         }
         if (employer is not null)
         {
+            var terms = CapsuleerApplicationTerms.From(policy, profession);
             var submitted = employer.Referred
                 ? CorporationMembershipStore.SubmitInvitation(world, pilot, employer.Corporation, employer.Corporation.CeoId, now)
                 : CorporationMembershipStore.SubmitApplication(
@@ -194,8 +232,10 @@ internal static partial class CapsuleerCorporations
                 organization with
                 {
                     ApplicationId = submitted.Id,
-                    ApplicationExpiresAt = checked(activeTicks + CapsuleerRecruitmentRules.ApplicationLifetime.Ticks),
-                    DueTicks = checked(activeTicks + CapsuleerRecruitmentRules.OfferDelay(pilotId).Ticks),
+                    ApplicationExpiresAt = checked(activeTicks + TimeSpan.FromMinutes(policy.RecruitmentApplicationMinutes).Ticks),
+                    ApplicationTerms =
+                        terms == CapsuleerApplicationTerms.From(CapsuleerOrganizationPolicy.Default, profession) ? null : terms,
+                    DueTicks = checked(activeTicks + CapsuleerRecruitmentRules.OfferDelay(pilotId, policy).Ticks),
                 }
             );
             return false;
@@ -220,14 +260,26 @@ internal static partial class CapsuleerCorporations
     )
     {
         bool autonomous = organization.ApplicationId == application.Id;
-        var retry = autonomous ? organization with { ApplicationId = null, ApplicationExpiresAt = null, Prospect = null } : organization;
+        var retry = autonomous
+            ? organization with
+            {
+                ApplicationId = null,
+                ApplicationExpiresAt = null,
+                ApplicationTerms = null,
+                Prospect = null,
+            }
+            : organization;
         if (world.Set<SavedCorporation>().Find(application.CorporationId) is not { ClosedAt: null } corporation)
         {
             SaveOrganization(world, pilot.Id, retry);
             return false;
         }
         bool referred = HasContact(organization, corporation.Id, activeTicks);
-        var employer = Evaluate(world, catalog, pilot, hull, profession, corporation, autonomous, referred);
+        var policy = world.Settings.Capsuleers.OrganizationRoutine;
+        var terms = autonomous
+            ? organization.ApplicationTerms ?? CapsuleerApplicationTerms.From(CapsuleerOrganizationPolicy.Default, profession)
+            : CapsuleerApplicationTerms.From(policy, profession);
+        var employer = Evaluate(world, catalog, pilot, hull, profession, corporation, autonomous, referred, terms);
         bool unexpired = organization.ApplicationExpiresAt.GetValueOrDefault(long.MaxValue) > activeTicks;
         bool offered = application.Status is CorporationApplicationStatus.Invited or CorporationApplicationStatus.Offered;
         bool suitable =
@@ -246,8 +298,8 @@ internal static partial class CapsuleerCorporations
         )
         {
             suitable =
-                CanSwitch(world, pilot.Id, incumbent, profession, organization, activeTicks)
-                && BetterOffer(catalog, pilot, organization, incumbent, profession, employer!);
+                CanSwitch(world, pilot.Id, incumbent, profession, organization, activeTicks, terms.TenureHours)
+                && BetterOffer(catalog, pilot, organization, incumbent, profession, employer!, terms.MinimumImprovement);
         }
         if (!suitable)
         {
@@ -282,7 +334,7 @@ internal static partial class CapsuleerCorporations
                 pilot.Id,
                 organization with
                 {
-                    DueTicks = checked(activeTicks + CapsuleerRecruitmentRules.OfferDelay(pilot.Id).Ticks),
+                    DueTicks = checked(activeTicks + CapsuleerRecruitmentRules.OfferDelay(pilot.Id, terms.OfferMinutes).Ticks),
                 }
             );
             return false;
@@ -301,6 +353,7 @@ internal static partial class CapsuleerCorporations
         {
             ApplicationId = null,
             ApplicationExpiresAt = null,
+            ApplicationTerms = null,
             Prospect = null,
             Employment = new(corporation.Id, activeTicks, corporation.StationId),
         };
@@ -326,9 +379,11 @@ internal static partial class CapsuleerCorporations
     )
     {
         Employer? best = null;
+        var policy = world.Settings.Capsuleers.OrganizationRoutine;
+        var terms = CapsuleerApplicationTerms.From(policy, profession);
         int region = catalog.RequireSystem(system).RegionId;
         var neighbours = CapsuleerTrafficRoutes.Neighbours(catalog, system);
-        var homes = catalog.Definition(s_recruitmentSystems, system).ToHashSet();
+        var homes = catalog.Definition(s_recruitmentSystems[policy.RecruitmentJumps], system).ToHashSet();
         foreach (var contact in organization.Contacts)
         {
             if (contact.ExpiresAt > activeTicks && world.Set<SavedCorporation>().Find(contact.CorporationId) is { } employer)
@@ -351,7 +406,7 @@ internal static partial class CapsuleerCorporations
                 && world.Filter<SavedCorporationRecruitmentAd>(ad => ad.CorporationId == corporation.Id).Any(ad => ad.ExpiresAt > now);
             if (
                 (local || advertised || referred)
-                && Evaluate(world, catalog, pilot, hull, profession, corporation, true, referred) is { } option
+                && Evaluate(world, catalog, pilot, hull, profession, corporation, true, referred, terms) is { } option
                 && (best is null || option.Score > best.Score || option.Score == best.Score && corporation.Id < best.Corporation.Id)
             )
             {
@@ -369,14 +424,15 @@ internal static partial class CapsuleerCorporations
         CapsuleerProfession profession,
         SavedCorporation corporation,
         bool autonomous,
-        bool referred
+        bool referred,
+        CapsuleerApplicationTerms terms
     )
     {
         if (!CorporationMembershipStore.CanJoin(world, pilot, corporation) || catalog.FindStation(corporation.StationId) is not { } station)
         {
             return null;
         }
-        int vacancies = CapsuleerRecruitmentRules.DesiredMembers(profession);
+        int vacancies = terms.DesiredMembers;
         if (autonomous)
         {
             vacancies -= world.CorporationMembers(corporation.Id).Count(member => MemberProfession(world, member.PilotId) == profession);
@@ -390,7 +446,7 @@ internal static partial class CapsuleerCorporations
             pilot.ActiveShip.StationId,
             station.Id,
             hull,
-            maximumJumps: CapsuleerRecruitmentRules.MaximumJumps,
+            maximumJumps: terms.SearchJumps,
             policy: world.Settings.Capsuleers
         );
         if (route is null)
@@ -416,7 +472,7 @@ internal static partial class CapsuleerCorporations
         return !autonomous || score >= CapsuleerRecruitmentRules.MinimumOfferScore ? new(corporation, score, referred) : null;
     }
 
-    private static int[] RecruitmentSystems(CatalogDbContext catalog, int origin)
+    private static int[] RecruitmentSystems(CatalogDbContext catalog, int origin, int maximumJumps)
     {
         Queue<(int System, int Distance)> pending = new();
         pending.Enqueue((origin, 0));
@@ -425,7 +481,7 @@ internal static partial class CapsuleerCorporations
         while (result.Count < CapsuleerRecruitmentRules.MaximumSearchSystems && pending.TryDequeue(out var next))
         {
             result.Add(next.System);
-            if (next.Distance < CapsuleerRecruitmentRules.MaximumJumps)
+            if (next.Distance < maximumJumps)
             {
                 foreach (int neighbor in CapsuleerTrafficRoutes.Neighbours(catalog, next.System))
                 {
@@ -458,12 +514,13 @@ internal static partial class CapsuleerCorporations
 
     private static void Advertise(EconomyTransaction world, SavedCorporation corporation, long now)
     {
-        const int days = CapsuleerRecruitmentRules.AdDays;
+        var policy = world.Settings.Capsuleers.OrganizationRoutine;
+        int days = policy.RecruitmentAdvertDays;
         long fee = CorporationRecruitmentRules.Fee(days, true);
         if (
             corporation.BalanceCents < fee
             || world.Filter<Pilot>(pilot => pilot.CorporationId == corporation.Id).Count()
-                >= Math.Min(corporation.MemberLimit, CapsuleerCorporationRules.TargetMembers)
+                >= Math.Min(corporation.MemberLimit, policy.CorporationAdvertisementTarget)
             || world.Filter<SavedCorporationRecruitmentAd>(ad => ad.CorporationId == corporation.Id).Any(ad => ad.ExpiresAt > now)
         )
         {

@@ -157,21 +157,25 @@ public static class CapsuleerCareerTrainingRules
 
     private static TrainingTarget[] Management(bool active) => active ? [new(CorporationRules.ManagementSkill, 1)] : [];
 
-    public static IReadOnlyList<TrainingTarget> Foundation { get; } =
-        Array.AsReadOnly<TrainingTarget>([
-            new((int)FittingSkill.CpuManagement, FoundationLevel),
-            new((int)FittingSkill.PowerGridManagement, FoundationLevel),
-            new((int)FittingSkill.CapacitorManagement, FoundationLevel),
-            new((int)FittingSkill.CapacitorSystemsOperation, FoundationLevel),
-            new((int)DefenseSkill.Mechanics, FoundationLevel),
-            new((int)DefenseSkill.HullUpgrades, FoundationLevel),
-            new((int)DefenseSkill.ShieldManagement, FoundationLevel),
-            new((int)DefenseSkill.ShieldOperation, FoundationLevel),
-            new((int)TargetingSkill.LongRangeTargeting, FoundationLevel),
-            new((int)TargetingSkill.SignatureAnalysis, FoundationLevel),
-            new((int)NavigationSkill.Navigation, FoundationLevel),
-            new(EvasiveManeuvering, FoundationLevel),
-            new(WarpCapacitorRules.WarpDriveOperationSkill, FoundationLevel),
-            new(SpaceshipCommand, FoundationLevel),
-        ]);
+    public static IReadOnlyList<TrainingTarget> Foundation { get; } = FoundationTargets(FoundationLevel);
+
+    public static IReadOnlyList<TrainingTarget> FoundationTargets(int level) =>
+        level == 0
+            ? []
+            : Array.AsReadOnly<TrainingTarget>([
+                new((int)FittingSkill.CpuManagement, level),
+                new((int)FittingSkill.PowerGridManagement, level),
+                new((int)FittingSkill.CapacitorManagement, level),
+                new((int)FittingSkill.CapacitorSystemsOperation, level),
+                new((int)DefenseSkill.Mechanics, level),
+                new((int)DefenseSkill.HullUpgrades, level),
+                new((int)DefenseSkill.ShieldManagement, level),
+                new((int)DefenseSkill.ShieldOperation, level),
+                new((int)TargetingSkill.LongRangeTargeting, level),
+                new((int)TargetingSkill.SignatureAnalysis, level),
+                new((int)NavigationSkill.Navigation, level),
+                new(EvasiveManeuvering, level),
+                new(WarpCapacitorRules.WarpDriveOperationSkill, level),
+                new(SpaceshipCommand, level),
+            ]);
 }

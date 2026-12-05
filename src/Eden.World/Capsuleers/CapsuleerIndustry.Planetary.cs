@@ -66,6 +66,13 @@ internal sealed partial class CapsuleerIndustry
         {
             return pending.CorporationId == employer.Id && pending.ReadyAt <= now ? Trip(pending, PlanetaryVisitPhase.Warehouse) : null;
         }
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
+        if (!routine.PlanetaryProduction)
+        {
+            return null;
+        }
+        int? plannedMaximumJumps =
+            routine.PlanetarySupplyJumps == CapsuleerIndustryRules.MaximumPlanetarySupplyJumps ? null : routine.PlanetarySupplyJumps;
         foreach (var (manufacturer, request) in requests)
         {
             if (request is null || !request.Materials.Any(need => PlanetaryCommodity(catalog, need.TypeId)))
@@ -94,7 +101,10 @@ internal sealed partial class CapsuleerIndustry
                 {
                     var ready = new PlanetaryProductionStep(root, demand.Quantity, null, []);
                     return Trip(
-                        new(employer.Id, manufacturer, request.StationId, request.StationId, 0, root, demand.Quantity, ready, 0, 0),
+                        new(employer.Id, manufacturer, request.StationId, request.StationId, 0, root, demand.Quantity, ready, 0, 0)
+                        {
+                            PlannedMaximumJumps = plannedMaximumJumps,
+                        },
                         PlanetaryVisitPhase.DeliverStock
                     );
                 }
@@ -111,7 +121,10 @@ internal sealed partial class CapsuleerIndustry
                         step,
                         site.Center,
                         site.Machine
-                    );
+                    )
+                    {
+                        PlannedMaximumJumps = plannedMaximumJumps,
+                    };
                     if (Trip(production, PlanetaryVisitPhase.Warehouse) is { } route)
                     {
                         return route;
@@ -129,7 +142,7 @@ internal sealed partial class CapsuleerIndustry
                 production.FactoryStationId,
                 HullClass.Hauler,
                 avoided,
-                CapsuleerIndustryRules.MaximumPlanetarySupplyJumps,
+                production.PlannedMaximumJumps ?? CapsuleerIndustryRules.MaximumPlanetarySupplyJumps,
                 policy: world.Settings.Capsuleers
             );
             return route is null
@@ -140,6 +153,7 @@ internal sealed partial class CapsuleerIndustry
                         FactorySupply = new(production.ManufacturerId, production.FactoryStationId, production.StagingStationId, null)
                         {
                             Planetary = new(production, phase),
+                            PlannedMaximumJumps = production.PlannedMaximumJumps,
                         },
                     },
                     route
@@ -235,13 +249,7 @@ internal sealed partial class CapsuleerIndustry
             return [];
         }
 
-        var nearby = CapsuleerTrafficRoutes.Nearby(
-            catalog,
-            home,
-            HullClass.Hauler,
-            CapsuleerIndustryRules.MaximumPlanetarySupplyJumps,
-            avoided
-        );
+        var nearby = CapsuleerTrafficRoutes.Nearby(catalog, home, HullClass.Hauler, policy.IndustryRoutine.PlanetarySupplyJumps, avoided);
         List<(int System, int Jumps, int Station)> staging = [];
         foreach (var (system, jumps) in nearby.Systems)
         {

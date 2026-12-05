@@ -50,12 +50,13 @@ internal static partial class CapsuleerCorporations
             return false;
         }
         // Count actual eligible local pilots, including ones still flying. Each joins at its own safe dock.
+        var policy = world.Settings.Capsuleers.OrganizationRoutine;
         var area = catalog.Definitions.GatesInSystem(system).Select(gate => gate.DestinationSystemId).Prepend(system).Distinct();
         var roster = area.SelectMany(home => world.Filter<SavedCapsuleerAgent>(row => row.CommunitySystemId == home).AsEnumerable())
             .Where(row => Eligible(world, catalog, row.PilotId))
-            .Take(CapsuleerCorporationRules.FoundingRoster)
+            .Take(policy.CorporationFoundingRoster)
             .ToArray();
-        if (roster.Length < CapsuleerCorporationRules.FoundingRoster)
+        if (roster.Length < policy.CorporationFoundingRoster)
         {
             return false;
         }
@@ -89,7 +90,10 @@ internal static partial class CapsuleerCorporations
             {
                 return false;
             }
-            details = CapsuleerCorporationRules.Identity(systemName, seed, pilotId, pilot.Name, attempt++, mining, frontier);
+            details = CapsuleerCorporationRules.Identity(systemName, seed, pilotId, pilot.Name, attempt++, mining, frontier) with
+            {
+                TaxRate = policy.CorporationBountyTaxPercent / 100d,
+            };
         } while (PlayerCorporationStore.IdentityTaken(world, catalog, details));
 
         if (initial)

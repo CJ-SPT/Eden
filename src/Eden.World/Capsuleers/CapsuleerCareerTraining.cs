@@ -30,13 +30,12 @@ internal readonly record struct CapsuleerTrainingTurn(CapsuleerCareerPlan? Plan,
 [Injectable]
 internal sealed class CapsuleerCareerTraining(PilotTrainingStore training, PilotMarketStore market)
 {
-    private const int SkillbookBudgetDivisor = 4;
     private static readonly CatalogDefinition<TrainingTarget[]?> s_qualifications = new("career-skill", LoadQualification);
     private static readonly CatalogDefinition<TrainingTarget[]?> s_shipPlans = new("career-ship-prerequisites", LoadShipPlan);
     private static readonly CatalogDefinition<int[]> s_ships = new("career-ships", LoadShips);
     private static readonly CatalogDefinition<TrainingTarget[]> s_foundation = new(
         "career-foundation",
-        (catalog, _) => ExpandAvailable(catalog, CapsuleerCareerTrainingRules.Foundation)
+        (catalog, level) => ExpandAvailable(catalog, CapsuleerCareerTrainingRules.FoundationTargets(level))
     );
     private static readonly CatalogDefinition<IReadOnlyDictionary<(CapsuleerProfession, bool, bool), TrainingTarget[]>> s_work = new(
         "career-work",
@@ -83,7 +82,12 @@ internal sealed class CapsuleerCareerTraining(PilotTrainingStore training, Pilot
             return new(saved);
         }
         long id = pilot.PilotId;
+        var policy = world.Settings.Capsuleers.CareerRoutine;
         var plan = Choose(world, catalog, pilot, profession, saved?.Profession == profession ? saved : null, now);
+        if (!policy.TrainCareerSkills)
+        {
+            return new(plan, LevelChanged: training.Advance(world, id, now).ChangedSkills.Count > 0);
+        }
         if (CapsuleerIndustry.RequiresEarnedPvp(world) && CapsuleerCorporations.Organization(world, id).PvpFitGoal is { } goal)
         {
             var kit = goal.Kit();
@@ -112,9 +116,12 @@ internal sealed class CapsuleerCareerTraining(PilotTrainingStore training, Pilot
             var targets = focus switch
             {
                 CapsuleerTrainingFocus.Work => catalog.Definition(s_work, 0)[(profession, factory, manager)],
-                CapsuleerTrainingFocus.Ship when plan.ShipTypeId > 0 => catalog.Definition(s_careerFitPlans, plan.ShipTypeId),
+                CapsuleerTrainingFocus.Ship when policy.AdvanceCareerHulls && plan.ShipTypeId > 0 => catalog.Definition(
+                    s_careerFitPlans,
+                    plan.ShipTypeId
+                ),
                 CapsuleerTrainingFocus.Ship => null,
-                _ => catalog.Definition(s_foundation, 0),
+                _ => catalog.Definition(s_foundation, policy.FoundationSkillLevel),
             };
             if (targets is not null && Spend(world, catalog, pilot, targets, now, out bool marketChanged, out bool levelChanged))
             {
@@ -145,6 +152,10 @@ internal sealed class CapsuleerCareerTraining(PilotTrainingStore training, Pilot
         bool improveFittingResources
     )
     {
+        if (!world.Settings.Capsuleers.CareerRoutine.TrainCareerSkills)
+        {
+            return (false, training.Advance(world, pilot.PilotId, now).ChangedSkills.Count > 0);
+        }
         var required = types.SelectMany(type => RequiredSkills(catalog, type));
         if (improveFittingResources)
         {
@@ -263,7 +274,10 @@ internal sealed class CapsuleerCareerTraining(PilotTrainingStore training, Pilot
             return true;
         }
         bool funded = CapsuleerRefitFunding.Applies(world, id);
-        long budget = funded ? long.MaxValue : (world.Set<PilotWallet>().Find(id)?.Cents ?? 0) / SkillbookBudgetDivisor;
+        var policy = world.Settings.Capsuleers.CareerRoutine;
+        long budget = funded
+            ? long.MaxValue
+            : policy.PersonalBudget(world.Set<PilotWallet>().Find(id)?.Cents ?? 0, policy.SkillbookBudgetPercent);
         if (budget == 0)
         {
             return false;

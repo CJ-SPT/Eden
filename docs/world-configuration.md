@@ -637,6 +637,9 @@ settings, occupied slots, saved/paused totals, individual system access and wait
   and **Prepare bots in unvisited systems**
   (`settings.capsuleers.prepareUnvisitedSystems`). The cap includes pilots in idle or offscreen work and watched-gate visitors.
   **0** means unlimited. Turning off the master switch pauses and hides all simulated pilots.
+  **Unvisited system preparation settings** chooses the security bands eligible for unattended preparation, the first
+  band in the rotation, and whether to prioritize paired lowsec and nullsec border communities. Occupied systems
+  retain priority and saved residents continue under the regular population and work-access settings.
 - **Where bots work** applies the default, then the region override, then the solar-system override
   (`settings.capsuleers.systemAccess`). To keep work out of a starter system, choose its region and solar system and
   set the system to **Transit only**. Bots may still cross it by stargate. Choose **Use region rule** to remove the
@@ -688,6 +691,15 @@ settings, occupied slots, saved/paused totals, individual system access and wait
   ships are granted. **Regional conflict routine settings** controls which assignments may start, operation and reporting intervals,
   operation radius, and how quickly attack or loss pressure builds and decays. Population reports groups and outcomes.
   [Regional behavior](capsuleer-population.md#regional-conflicts)
+- **Bot economy and career** contains three routine groups.
+  - **Corporation production routine settings** enables demand manufacturing, ammunition production, invention,
+    reprocessing, planetary production, refinery work, and reactions. Set run limits for new general and ammunition jobs.
+    A paid station job becomes ready on its saved deadline and the bot collects the output on its next eligible dock visit.
+  - **Procurement and supply routine settings** controls how much a bot can spend, how far it searches, and
+    how often it reviews stock. Set ammo depot reorder and shipment sizes and select which kinds of new supply trips may start.
+  - **Career, refit and replacement settings** controls bot career training and hull progression, personal ISK
+    reserves, fitting review and purchase limits, hunting readiness and priority, and the terms for new replacement bids.
+    Industry and market actions use actual stock, funds, jobs and deliveries.
 - **Corporations, alliances & sovereignty** contains three switches.
   - **Automatic corporation formation and recruitment** (`settings.capsuleers.automaticRecruitment`) controls new bot-led
     corporations, advertisements, applications initiated by bots and automatic offers to human applicants.
@@ -698,6 +710,11 @@ settings, occupied slots, saved/paused totals, individual system access and wait
     departures. Together with **Regional conflicts**, it also permits attacks on rival sovereignty. Existing buy orders,
     underway first-claim expeditions and defense continue when this switch is off.
     [Rival sovereignty attacks](protocol/sovereignty.md#bot-attacks-on-rival-sovereignty).
+  - **Corporation and recruitment routine settings** sets founding and recruitment targets, search and relocation
+    limits, offer timing, tenure, and the bounty tax on new charters.
+  - **Alliance routine settings** sets member and corporation targets, partner range, and review cadence.
+  - **Sovereignty routine settings** controls claim and hub bid requirements and how far new defense and supply
+    assignments can reach. Use the defense and upkeep switches to control new dispatches independently of first claims.
 - Expand **Ambient traffic** to adjust the established-world station roster or the gate visitor pool. Station traffic
   accepts **0–10×**, default **1×**, up to 60 travelers per community. Fractional densities use a saved-seed draw.
   Watched-gate visitors accept **0–16**, default **4**. Both ends of a gate share the same saved visitor identities.
@@ -715,8 +732,9 @@ Normal startup retains saved pilots and starts eligible background jobs before t
 The **Active routine values** list on **Population** shows the values currently in use.
 Turn off **Run bots without players** to pause bot work and preparation whenever nobody has selected a character.
 With **Prepare bots in unvisited systems** enabled, occupied systems get priority. Available slots then rotate between
-nullsec, lowsec and highsec station communities while bot simulation runs. Lowsec and nullsec stations on opposite ends
-of a usable gate have priority within their bands. The active cap and work access rules apply.
+the selected security bands while bot simulation runs. The default order starts with nullsec, then lowsec and highsec.
+By default lowsec and nullsec stations on opposite ends of a usable gate have priority within their bands. The active cap
+and work access rules apply.
 Turning off unvisited preparation limits new communities to occupied systems.
 Saved identities and possessions are reused, and dormant time produces no catch-up rewards. Completed catalog/settings/snapshot
 fingerprints are reused; interrupted preparation retries missing communities

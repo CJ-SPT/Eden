@@ -15,7 +15,6 @@ internal sealed record PvpShoppingPlan(CapsuleerTrafficRoute Route, CapsuleerPvp
 
 internal sealed partial class CapsuleerIndustry
 {
-    private static readonly TimeSpan PvpFitReviewInterval = TimeSpan.FromMinutes(5);
     private static readonly CatalogDefinition<int[]> s_tradeHubs = new(
         "capsuleer-shopping-trade-hubs",
         (catalog, _) => catalog.Definitions.Stations.Keys.Where(CapsuleerEncounterRules.IsTradeHubStation).ToArray()
@@ -132,7 +131,7 @@ internal sealed partial class CapsuleerIndustry
             {
                 if (stagingSystem is null && snapshot.Profiles.Count != 0)
                 {
-                    organization = organization with { PvpFitReviewAt = now + PvpFitReviewInterval.Ticks };
+                    organization = organization with { PvpFitReviewAt = NextPvpFitReview(world, now) };
                 }
                 SaveReview(owned is null ? CapsuleerPvpPurchaseBlock.NoListedFit : null);
                 return default;
@@ -190,7 +189,7 @@ internal sealed partial class CapsuleerIndustry
             }
             else
             {
-                organization = organization with { PvpFitReviewAt = now + PvpFitReviewInterval.Ticks };
+                organization = organization with { PvpFitReviewAt = NextPvpFitReview(world, now) };
             }
         }
         if (purchases is null)
@@ -394,7 +393,7 @@ internal sealed partial class CapsuleerIndustry
             catalog,
             pilot.SystemId,
             (HullClass)pilot.ShipGroupId,
-            TrafficJourneyRules.MaximumJumps,
+            policy.CareerRoutine.PvpShoppingMaximumJumps,
             avoided
         );
         var routes = neighbors
@@ -490,14 +489,23 @@ internal sealed partial class CapsuleerIndustry
     internal static void DelayPvpSupplierReview(EconomyTransaction world, long pilot, long now)
     {
         var organization = CapsuleerCorporations.Organization(world, pilot);
-        CapsuleerCorporations.SaveOrganization(world, pilot, organization with { PvpSupplierReviewAt = now + PvpFitReviewInterval.Ticks });
+        long reviewAt = checked(now + TimeSpan.FromSeconds(world.Settings.Capsuleers.CareerRoutine.PvpSupplierReviewSeconds).Ticks);
+        CapsuleerCorporations.SaveOrganization(world, pilot, organization with { PvpSupplierReviewAt = reviewAt });
     }
+
+    private static long NextPvpFitReview(EconomyTransaction world, long now) =>
+        checked(now + TimeSpan.FromSeconds(world.Settings.Capsuleers.CareerRoutine.PvpFitReviewSeconds).Ticks);
 
     internal static bool PvpRouteVisitsHighSecurity(CatalogDbContext catalog, CapsuleerTrafficRoute route) =>
         route.Systems.Any(system =>
             TrafficRules.SecurityBand(catalog.Definition(CapsuleerProvisioningCatalog.Security, system)) == TrafficSecurityBand.High
         );
 
-    private static long PvpAcquisitionBudget(EconomyTransaction world, long pilot, long openingCents) =>
-        CapsuleerRefitFunding.Applies(world, pilot) ? long.MaxValue : WalletBalance(world, pilot) - openingCents;
+    private static long PvpAcquisitionBudget(EconomyTransaction world, long pilot, long openingCents)
+    {
+        var policy = world.Settings.Capsuleers.CareerRoutine;
+        return CapsuleerRefitFunding.Applies(world, pilot)
+            ? long.MaxValue
+            : policy.PersonalBudget(WalletBalance(world, pilot), policy.EarnedPvpBudgetPercent, openingCents);
+    }
 }

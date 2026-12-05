@@ -146,6 +146,10 @@ public sealed record CapsuleerPopulationPolicy(
     public CapsuleerPatrolPolicy Patrol { get; init; } = new();
     public CapsuleerCombatRoutinePolicy CombatRoutine { get; init; } = new();
     public CapsuleerRegionalPolicy RegionalRoutine { get; init; } = new();
+    public CapsuleerPreparationPolicy PreparationRoutine { get; init; } = new();
+    public CapsuleerIndustryRoutinePolicy IndustryRoutine { get; init; } = new();
+    public CapsuleerCareerRoutinePolicy CareerRoutine { get; init; } = new();
+    public CapsuleerOrganizationPolicy OrganizationRoutine { get; init; } = new();
 }
 
 public sealed record SimulationPolicy(int CheckpointSeconds = 15, int MarketPollMilliseconds = 1000, int ResourceCheckSeconds = 60)

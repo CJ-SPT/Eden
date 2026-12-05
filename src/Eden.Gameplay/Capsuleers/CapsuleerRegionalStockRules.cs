@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Eden.Gameplay.Market;
 
 namespace Eden.Gameplay.Capsuleers;
@@ -21,6 +22,11 @@ public sealed record RegionalStockPriceBlock(int StationId, int TypeId);
 
 public sealed record RegionalStockTrip(int Headquarters, int Supplier, MarketPurchase[] Purchases)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PlannedMaximumJumps { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PlannedBidSeconds { get; init; }
     public int? DeliveryStation { get; init; }
     public long[]? OrderIds { get; init; }
     public long BidDeadline { get; init; }

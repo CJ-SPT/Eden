@@ -417,8 +417,10 @@ public sealed class CapsuleerBackgroundPreparationTests
         Assert.Fail("A second community never admitted a pilot.");
     }
 
-    [Fact]
-    public void UnattendedPreparationBuildsNeighboringBorderCrewsAndHighsecTrafficUnderOneCap()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnattendedPreparationUsesSelectedSecurityBandsAndPriority(bool configured)
     {
         const int highsec = 30000142;
         using CapsuleerHaulerTests.Fixture f = new(legacyFounders: false, isolateRoute: true);
@@ -431,7 +433,11 @@ public sealed class CapsuleerBackgroundPreparationTests
                 TestCatalog.SetSystemSecurity(catalog, system, security);
             }
         }
-        CapsuleerPopulationPolicy policy = new(Miners: false, TrafficMultiplier: 4, GateVisitors: 0) { ActivePilotCap = 6 };
+        CapsuleerPopulationPolicy policy = new(Miners: false, TrafficMultiplier: 4, GateVisitors: 0)
+        {
+            ActivePilotCap = 6,
+            PreparationRoutine = configured ? new() { Priority = CapsuleerPreparationPriority.HighsecFirst, PrepareLowsec = false } : new(),
+        };
         PrepareStartup(f, policy with { SystemAccess = policy.SystemAccess.Add(Third, CapsuleerRegionAccess.TransitOnly) });
         using (WorldDbContext saved = new(f.Database.Path))
         {
@@ -441,7 +447,9 @@ public sealed class CapsuleerBackgroundPreparationTests
         using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
         host.GetRequiredService<CapsuleerActivitySource>().StartUnattended();
         var preparation = host.GetRequiredService<ICapsuleerBackgroundPreparation>();
-        foreach (int system in new[] { Fourth, Source, highsec, Fourth, Source, highsec })
+        int[] defaultOrder = [Fourth, Source, highsec, Fourth, Source, highsec];
+        int[] expected = configured ? [highsec, Fourth, highsec, Fourth, highsec, Fourth] : defaultOrder;
+        foreach (int system in expected)
         {
             var turn = preparation.PrepareNext();
             Assert.Null(turn.Failure);
@@ -452,7 +460,7 @@ public sealed class CapsuleerBackgroundPreparationTests
         var communities = live.Economy.Inspect(world =>
             world.Set<SavedCapsuleerAgent>().Select(agent => agent.CommunitySystemId).Order().ToArray()
         );
-        Assert.Equal(new[] { Source, Source, highsec, highsec, Fourth, Fourth }, communities);
+        Assert.Equal(expected.Order().ToArray(), communities);
         Assert.Empty(host.GetRequiredService<IHumanPresence>().Read().ActiveSystems);
     }
 

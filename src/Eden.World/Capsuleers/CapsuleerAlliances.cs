@@ -8,6 +8,7 @@ using Eden.Gameplay.Alliances;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Dogma;
+using Eden.Gameplay.Ships;
 using Eden.Gameplay.Skills;
 using Eden.Infrastructure.Registration;
 using Eden.World.Alliances;
@@ -35,7 +36,6 @@ internal sealed partial class CapsuleerAlliances(
 {
     private const int SystemsPerReview = 32;
     private const int MaximumIdentityAttempts = 32;
-    private static readonly TimeSpan s_reviewInterval = TimeSpan.FromSeconds(15);
     private static readonly CatalogDefinition<int[]> s_stationSystems = new(
         "capsuleer-alliance-headquarters",
         (catalog, _) => catalog.Definitions.Stations.Values.Select(station => station.SolarSystemId).Distinct().Order().ToArray()
@@ -46,7 +46,8 @@ internal sealed partial class CapsuleerAlliances(
 
     public void Advance()
     {
-        if (!database.Settings.Capsuleers.Enabled || LiveWorld.Find(database.Path) is not { } live)
+        var policy = database.Settings.Capsuleers;
+        if (!policy.Enabled || LiveWorld.Find(database.Path) is not { } live)
         {
             return;
         }
@@ -55,9 +56,10 @@ internal sealed partial class CapsuleerAlliances(
         {
             return;
         }
+        long interval = TimeSpan.FromSeconds(policy.OrganizationRoutine.AllianceReviewSeconds).Ticks;
         lock (_gate)
         {
-            if (!ReviewDue(activity))
+            if (!ReviewDue(activity, interval))
             {
                 return;
             }
@@ -66,7 +68,7 @@ internal sealed partial class CapsuleerAlliances(
             int[] systems = catalog.Definitions.GlobalDefinition(s_stationSystems);
             using var world = live.Economy.Begin(TransactionParticipants.None);
             activity = live.CapsuleerActivity.Read();
-            if (!ReviewDue(activity))
+            if (!ReviewDue(activity, interval))
             {
                 return;
             }
@@ -75,7 +77,7 @@ internal sealed partial class CapsuleerAlliances(
             {
                 return;
             }
-            int start = _nextSystemIndex ?? InitialSystemIndex(systems, activity);
+            int start = _nextSystemIndex ?? InitialSystemIndex(systems, activity, interval);
             int examined = Math.Min(systems.Length, SystemsPerReview);
             long now = clock.GetUtcNow().UtcDateTime.ToFileTimeUtc();
             for (int offset = 0; offset < examined; offset++)
@@ -92,10 +94,10 @@ internal sealed partial class CapsuleerAlliances(
         }
     }
 
-    private bool ReviewDue(HumanActivitySnapshot activity) =>
-        activity.Active && (_lastReview is not long last || activity.ElapsedTicks - last >= s_reviewInterval.Ticks);
+    private bool ReviewDue(HumanActivitySnapshot activity, long interval) =>
+        activity.Active && (_lastReview is not long last || activity.ElapsedTicks - last >= interval);
 
-    private static int InitialSystemIndex(int[] systems, HumanActivitySnapshot activity)
+    private static int InitialSystemIndex(int[] systems, HumanActivitySnapshot activity, long interval)
     {
         if (activity.ActiveSystems.Count > 0)
         {
@@ -103,7 +105,7 @@ internal sealed partial class CapsuleerAlliances(
             return index >= 0 ? index : ~index % systems.Length;
         }
         // Start in a later batch as the persisted activity clock advances between hosts.
-        long elapsedReviews = activity.ElapsedTicks / s_reviewInterval.Ticks;
+        long elapsedReviews = activity.ElapsedTicks / interval;
         return (int)(elapsedReviews * SystemsPerReview % systems.Length);
     }
 
@@ -114,37 +116,53 @@ internal sealed partial class CapsuleerAlliances(
         {
             return false;
         }
-        var local = world
+        int minimum = policy.OrganizationRoutine.AllianceMinimumActiveMembers;
+        int maintenanceMinimum = CapsuleerCorporationRules.FoundingRoster;
+        int countThrough = Math.Max(minimum, maintenanceMinimum);
+        var managed = world
             .Filter<SavedCorporation>(row => row.SystemId == system)
             .AsEnumerable()
-            .Where(row => Viable(world, row))
+            .Where(row => Managed(world, row))
             .OrderBy(row => row.Id)
+            .Select(corporation => (Corporation: corporation, ActivePilots: ActiveRoster(world, corporation, countThrough)))
             .ToArray();
-        if (local.Length == 0)
+        if (managed.Length == 0)
         {
             return false;
         }
-        if (policy.AutomaticAlliances && TryGrowAlliance(world, catalog, system, now, local))
+        if (
+            policy.AutomaticAlliances
+            && TryGrowAlliance(
+                world,
+                catalog,
+                system,
+                now,
+                managed.Where(row => row.ActivePilots >= minimum).Select(row => row.Corporation).ToArray()
+            )
+        )
         {
             return true;
         }
-        return local.Any(corporation =>
-            TryMaintainAllianceDues(world, corporation) || TryProcureClaimHub(world, catalog, corporation, now)
+        // Growth settings do not change which already-established executors receive routine dues maintenance.
+        return managed.Any(row =>
+            row.ActivePilots >= maintenanceMinimum && TryMaintainAllianceDues(world, row.Corporation)
+            || row.ActivePilots >= minimum && TryProcureClaimHub(world, catalog, row.Corporation, now)
         );
     }
 
     private bool TryGrowAlliance(EconomyTransaction world, CatalogDbContext catalog, int system, long now, SavedCorporation[] local)
     {
         var independent = local.Where(row => IsIndependent(world, row, now)).ToArray();
+        var policy = world.Settings.Capsuleers;
+        int maximumJumps = policy.OrganizationRoutine.AlliancePartnerJumps;
+        int minimum = policy.OrganizationRoutine.AllianceMinimumActiveMembers;
         var neighbors =
             independent.Length == 0
                 ? []
-                : CapsuleerTrafficRoutes
-                    .Neighbours(catalog, system)
-                    .Prepend(system)
-                    .Where(home => world.Settings.Capsuleers.CanWork(catalog.Definitions, home))
+                : PartnerSystems(catalog, system, maximumJumps)
+                    .Where(home => policy.CanWork(catalog.Definitions, home))
                     .SelectMany(home => world.Filter<SavedCorporation>(row => row.SystemId == home).AsEnumerable())
-                    .Where(row => Viable(world, row))
+                    .Where(row => Managed(world, row) && ActiveRoster(world, row, minimum) == minimum)
                     .OrderByDescending(row => row.SystemId == system)
                     .ThenBy(row => row.Id)
                     .ToArray();
@@ -167,17 +185,27 @@ internal sealed partial class CapsuleerAlliances(
         return false;
     }
 
-    private static bool Viable(WorldAction world, SavedCorporation corporation) =>
+    private static IEnumerable<int> PartnerSystems(CatalogDbContext catalog, int system, int maximumJumps) =>
+        maximumJumps switch
+        {
+            0 => [system],
+            1 => CapsuleerTrafficRoutes.Neighbours(catalog, system).Prepend(system),
+            _ => CapsuleerTrafficRoutes.Nearby(catalog, system, HullClass.Hauler, maximumJumps).Systems.Select(item => item.SystemId),
+        };
+
+    private static bool Managed(WorldAction world, SavedCorporation corporation) =>
         corporation.ClosedAt is null
         && CorporationMembershipStore.BotLed(world, corporation)
         && world.Set<SavedCapsuleerSuspension>().Find(corporation.CeoId) is null
-        && CorporationRoleStore.Has(world, corporation.CeoId, corporation, CorporationRole.Director)
-        && world
+        && CorporationRoleStore.Has(world, corporation.CeoId, corporation, CorporationRole.Director);
+
+    private static int ActiveRoster(WorldAction world, SavedCorporation corporation, int maximum) =>
+        world
             .Filter<Pilot>(pilot => pilot.CorporationId == corporation.Id)
             .AsEnumerable()
             .Where(pilot => ActiveBot(world, pilot.Id))
-            .Take(CapsuleerCorporationRules.FoundingRoster)
-            .Count() == CapsuleerCorporationRules.FoundingRoster;
+            .Take(maximum)
+            .Count();
 
     private static bool ActiveBot(WorldAction world, long pilot) =>
         world.Set<SavedCapsuleerAgent>().Find(pilot) is not null && world.Set<SavedCapsuleerSuspension>().Find(pilot) is null;
@@ -206,7 +234,7 @@ internal sealed partial class CapsuleerAlliances(
         int reserved =
             world.Filter<SavedAllianceMember>(row => row.AllianceId == alliance.Id).Count()
             + applications.Count(row => row.Status == AllianceApplicationStatus.Accepted);
-        return reserved < CapsuleerAllianceRules.TargetCorporations
+        return reserved < world.Settings.Capsuleers.OrganizationRoutine.AllianceTargetCorporations
             && !applications.Any(row => row.CorporationId == applicant)
             && CanFund(world, executor, reserved + 1, 0)
             && MilitiaOrganizationStore.AllianceAdmissionFailure(world, applicant, alliance.Id, now) is null;

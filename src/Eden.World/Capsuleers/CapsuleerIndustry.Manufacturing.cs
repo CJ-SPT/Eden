@@ -78,6 +78,7 @@ internal sealed partial class CapsuleerIndustry
             return null;
         }
 
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
         var recipes = catalog.Definitions.GlobalDefinition(s_recipesByProduct);
         var copies = world
             .Filter<OwnedItem>(item => item.OwnerId == corporation.Id)
@@ -117,6 +118,7 @@ internal sealed partial class CapsuleerIndustry
             int product = group.Key;
             if (
                 stocked.Contains(product)
+                || product == CapsuleerAmmunitionSupplyRules.ChargeType && !routine.AmmunitionProduction
                 || !recipes.Contains(product)
                 || !ManufacturingCatalog.Allowed(
                     catalog,
@@ -138,7 +140,8 @@ internal sealed partial class CapsuleerIndustry
                     group.Max(order => order.Remaining),
                     recipe.OutputQuantity,
                     recipe.Seconds,
-                    blueprint?.BlueprintRuns
+                    blueprint?.BlueprintRuns,
+                    product == CapsuleerAmmunitionSupplyRules.ChargeType ? routine.AmmunitionProductionRuns : routine.MaximumProductionRuns
                 );
                 if (maxRuns > 0)
                 {
@@ -302,14 +305,7 @@ internal sealed partial class CapsuleerIndustry
             {
                 continue;
             }
-            if (
-                blueprint is not null
-                && missing.Count != 0
-                && hangar.Any(item =>
-                    catalog.Definitions.Items.GetValueOrDefault(item.TypeId)?.CategoryId == (int)InventoryCategory.Asteroid
-                    && refinery.RefineForProduction(world, catalog, pilot, station, item, missing)
-                )
-            )
+            if (blueprint is not null && missing.Count != 0 && RefineFactoryOre(world, catalog, operatorPilot, hangar, missing))
             {
                 return false;
             }
@@ -367,7 +363,8 @@ internal sealed partial class CapsuleerIndustry
             demand.Quantity,
             recipe.OutputQuantity,
             recipe.Seconds,
-            blueprint.BlueprintRuns
+            blueprint.BlueprintRuns,
+            world.Settings.Capsuleers.IndustryRoutine.MaximumProductionRuns
         );
         var maximumMaterials = IndustryMaterials.Calculate(recipe.Materials, maximumRuns, blueprint.MaterialEfficiency);
         var owned = maximumMaterials.Keys.ToDictionary(type => type, type => inventory[type].Sum());

@@ -176,7 +176,10 @@ internal sealed partial class CapsuleerResupply(PilotMarketStore market)
                 ? saved
                 : new ResupplyProgress(
                     ship.StationId,
-                    (world.Set<PilotWallet>().Find(pilotId)?.Cents ?? 0) / RattingRules.BudgetDivisor,
+                    world.Settings.Capsuleers.CareerRoutine.PersonalBudget(
+                        world.Set<PilotWallet>().Find(pilotId)?.Cents ?? 0,
+                        100 / RattingRules.BudgetDivisor
+                    ),
                     0
                 );
         if (progress.Checked)

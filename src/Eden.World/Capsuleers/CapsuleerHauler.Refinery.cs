@@ -113,5 +113,5 @@ internal sealed partial class CapsuleerHauler
     }
 
     private bool ContinueRefineryFreight(int destination) =>
-        ContinueFactoryFreight(destination, CapsuleerIndustryRules.MaximumRefinerySupplyJumps);
+        ContinueFactoryFreight(destination, Work.CorporationSupply!.FactorySupply!.MaximumJumps);
 }

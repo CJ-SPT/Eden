@@ -140,9 +140,10 @@ internal sealed partial class CapsuleerHauler
         {
             return false;
         }
+        var policy = world.Settings.Capsuleers.OrganizationRoutine;
         int members = world.Filter<SavedAllianceMember>(member => member.AllianceId == alliance.Id).Count();
         if (
-            members < CapsuleerAllianceRules.FoundingCorporations
+            members < policy.SovereigntyMinimumCorporations
             || home is not null && !CapsuleerAlliances.CanFund(world, corporation, members, 0)
         )
         {
@@ -176,7 +177,7 @@ internal sealed partial class CapsuleerHauler
                     system,
                     qualified ? (HullClass)Pilot.ShipGroupId : HullClass.Hauler,
                     avoided,
-                    CapsuleerAllianceRules.FirstClaimMaximumJumps,
+                    policy.SovereigntyClaimMaximumJumps,
                     policy: world.Settings.Capsuleers
                 )
             )

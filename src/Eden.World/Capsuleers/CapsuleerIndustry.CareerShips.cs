@@ -166,7 +166,8 @@ internal sealed partial class CapsuleerIndustry
     {
         long id = pilot.PilotId;
         int station = pilot.StationId;
-        if (pilot.Position is not null || station <= 0)
+        var policy = world.Settings.Capsuleers.CareerRoutine;
+        if (!policy.AdvanceCareerHulls || pilot.Position is not null || station <= 0)
         {
             return default;
         }
@@ -204,7 +205,10 @@ internal sealed partial class CapsuleerIndustry
             return default;
         }
         long balance = WalletBalance(world, id);
-        decimal spending = CapsuleerRefitFunding.Applies(world, id) ? long.MaxValue : balance + bids.Sum(bid => (decimal)bid.EscrowCents);
+        decimal refundable = balance + bids.Sum(bid => (decimal)bid.EscrowCents);
+        long spending = CapsuleerRefitFunding.Applies(world, id)
+            ? long.MaxValue
+            : policy.PersonalBudget((long)Math.Min(long.MaxValue, refundable));
         if (spending > 0 && QuoteCareerKit(world, catalog, id, station, missing, spending, coverProduction) is { } purchases)
         {
             CancelCareerBids(world, catalog, bids);
@@ -216,7 +220,7 @@ internal sealed partial class CapsuleerIndustry
             }
             return new(MarketChanged: true);
         }
-        return new(MarketChanged: PlaceCareerBid(world, catalog, pilot, missing, balance, now, coverProduction));
+        return new(MarketChanged: PlaceCareerBid(world, catalog, pilot, missing, policy.PersonalBudget(balance), now, coverProduction));
     }
 
     private MarketPurchase[]? QuoteCareerKit(

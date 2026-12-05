@@ -33,6 +33,58 @@ namespace Eden.Protocol.Tests.Capsuleers;
 public sealed partial class CapsuleerAmmunitionSupplyTests
 {
     [Fact]
+    public async Task CareerSupplierReviewKeepsItsSavedDeadlineWhenTheNewIntervalChanges()
+    {
+        using CapsuleerHaulerTests.Fixture fixture = new(isolateRoute: true);
+        var policy = CapsuleerCareerRoutinePolicy.Default with { PvpSupplierReviewSeconds = 46 };
+        Apply(policy);
+        long pilotId;
+        long savedReview;
+        using (var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true))
+        {
+            var live = host.GetRequiredService<LiveWorld>();
+            using (var world = live.Economy.Begin())
+            {
+                pilotId = world.Set<SavedCapsuleerAgent>().First().PilotId;
+                long now = fixture.Clock.Now;
+                CapsuleerIndustry.DelayPvpSupplierReview(world, pilotId, now);
+                savedReview = CapsuleerCorporations.Organization(world, pilotId).PvpSupplierReviewAt;
+                Assert.Equal(now + TimeSpan.FromSeconds(46).Ticks, savedReview);
+                world.Commit();
+            }
+            await live.FlushAsync();
+        }
+
+        Apply(policy with { PvpSupplierReviewSeconds = 11 });
+        using var reopened = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
+        using var resumed = reopened.GetRequiredService<LiveWorld>().Economy.Begin();
+        Assert.Equal(savedReview, CapsuleerCorporations.Organization(resumed, pilotId).PvpSupplierReviewAt);
+        fixture.Clock.Seconds += 46;
+        CapsuleerIndustry.DelayPvpSupplierReview(resumed, pilotId, fixture.Clock.Now);
+        Assert.Equal(
+            fixture.Clock.Now + TimeSpan.FromSeconds(11).Ticks,
+            CapsuleerCorporations.Organization(resumed, pilotId).PvpSupplierReviewAt
+        );
+        resumed.Commit();
+
+        void Apply(CapsuleerCareerRoutinePolicy current)
+        {
+            WorldConfigurationStore store = new(fixture.Database, fixture.Clock);
+            var state = store.Read();
+            var settings = state.Active.Draft.Settings;
+            store.Save(
+                state.Generation,
+                state.Active.Draft with
+                {
+                    Settings = settings with { Capsuleers = settings.Capsuleers with { CareerRoutine = current } },
+                },
+                "career fixture"
+            );
+            WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        }
+    }
+
+    [Fact]
     public async Task FundedReplacementBuysAndBoardsFromStationStockWithAnEmptyWallet()
     {
         const int venture = (int)CapsuleerMiningHull.Venture;

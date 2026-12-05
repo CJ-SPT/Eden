@@ -26,7 +26,6 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerIndustry
 {
-    private const int ReplacementSearchJumps = 4;
     private const int MaximumRegionalReplacementStations = 24;
 
     private sealed record ReplacementPurchase(ReplacementKit Kit, ReplacementPart[] Missing, MarketPurchase[] Purchases);
@@ -90,6 +89,7 @@ internal sealed partial class CapsuleerIndustry
     {
         long pilotId = docked.PilotId;
         int station = docked.StationId;
+        var policy = world.Settings.Capsuleers.CareerRoutine;
         bool funded = CapsuleerRefitFunding.Applies(world, pilotId);
         var corporation = Employer(world, pilotId, docked.CorpId);
         if (docked.Position is not null || docked.InStructure || docked.ShipGroupId != FleetDefinitions.CapsuleGroup)
@@ -107,7 +107,7 @@ internal sealed partial class CapsuleerIndustry
             hubShopping || loss is null || corporation is null && (!funded || CapsuleerEncounterRules.IsTradeHubStation(station));
         var kit = loss is null ? null : LostKit(catalog, loss);
         var parts = kit?.Parts() ?? [];
-        // Older recovery checkpoints lack order IDs. Match the saved fit or the previous fixed Merlin kit.
+        // Older recovery checkpoints lack order IDs. Match the historical order terms and fit, independent of new revision values.
         IReadOnlyList<ReplacementPart> legacyParts =
             orderDeadline.HasValue ? parts
             : loss?.TypeId == (int)TechOneHullType.Merlin ? Rules.MerlinParts
@@ -144,7 +144,10 @@ internal sealed partial class CapsuleerIndustry
             CancelReplacementBids(world, catalog, bids);
             return new(false, bids.Length > 0, now, []);
         }
-        orderDeadline ??= checked(bids.Select(bid => bid.Issued).DefaultIfEmpty(now).Min() + Rules.BidWindow.Ticks);
+        orderDeadline ??= checked(
+            bids.Select(bid => bid.Issued).DefaultIfEmpty(now).Min()
+            + (bids.Length > 0 ? Rules.BidWindow.Ticks : TimeSpan.FromSeconds(policy.ReplacementBidWindowSeconds).Ticks)
+        );
         bool usable = kit is not null && CanReplaceKit(world, catalog, pilotId, career, kit, parts);
         var hangar = Hangar(world, pilotId, station).ToLookup(item => item.TypeId);
         var missing = MissingParts(parts, hangar);
@@ -306,10 +309,12 @@ internal sealed partial class CapsuleerIndustry
         }
         bool funded = CapsuleerRefitFunding.Applies(world, pilot.PilotId);
         var corporation = Employer(world, pilot.PilotId, pilot.CorpId);
-        var cached = catalog.Definition(s_replacementHubRoutes, pilot.StationId);
-        var routes = avoided is { Count: > 0 }
-            ? CapsuleerTrafficRoutes.AvoidTradeHubThreats(catalog, pilot.StationId, cached, avoided)
-            : cached;
+        var policy = world.Settings.Capsuleers.CareerRoutine;
+        var cached = policy.RecoverAtTradeHubs ? catalog.Definition(s_replacementHubRoutes, pilot.StationId) : [];
+        var routes =
+            cached.Length > 0 && avoided is { Count: > 0 }
+                ? CapsuleerTrafficRoutes.AvoidTradeHubThreats(catalog, pilot.StationId, cached, avoided)
+                : cached;
         var character = world.Pilots.Find(pilot.PilotId)!;
         bool CanRecoverAt(int station) =>
             world.Settings.Capsuleers.CanWorkAtStation(catalog.Definitions, station)
@@ -328,7 +333,16 @@ internal sealed partial class CapsuleerIndustry
 
         IEnumerable<CapsuleerTrafficRoute> RegionalRoutes()
         {
-            var nearby = CapsuleerTrafficRoutes.NearbyCapsuleRoutes(catalog, pilot.SystemId, ReplacementSearchJumps, avoided);
+            if (policy.RegionalReplacementMaximumJumps == 0)
+            {
+                yield break;
+            }
+            var nearby = CapsuleerTrafficRoutes.NearbyCapsuleRoutes(
+                catalog,
+                pilot.SystemId,
+                policy.RegionalReplacementMaximumJumps,
+                avoided
+            );
             var stations = nearby
                 .Systems.SelectMany(system =>
                     catalog.Definitions.StationsInSystem(system.SystemId).Select(station => (Station: station, system.Jumps))
@@ -430,7 +444,8 @@ internal sealed partial class CapsuleerIndustry
         bool funded
     )
     {
-        long budget = funded ? long.MaxValue : corporation?.BalanceCents ?? WalletBalance(world, pilot);
+        var policy = world.Settings.Capsuleers.CareerRoutine;
+        long budget = funded ? long.MaxValue : corporation?.BalanceCents ?? policy.PersonalBudget(WalletBalance(world, pilot));
         bool marketAvailable = StationCapabilities.Has(catalog, catalog.RequireStation(station).OperationId, StationService.Market);
         foreach (var kit in kits)
         {
@@ -451,7 +466,7 @@ internal sealed partial class CapsuleerIndustry
             decimal total = 0;
             foreach (var part in toBuy)
             {
-                long limit = Rules.LimitPrice(ReferencePrice(catalog, part.TypeId));
+                long limit = Rules.LimitPrice(ReferencePrice(catalog, part.TypeId), policy.ReplacementPriceLimitPercent);
                 if (
                     QuoteInput(
                         asks[part.TypeId].TakeWhile(order => limit == 0 || order.PriceCents <= limit),
@@ -546,7 +561,8 @@ internal sealed partial class CapsuleerIndustry
     )
     {
         int remaining = TransferReplacementStock(world, catalog, pilot, station, part, depot);
-        long price = Rules.LimitPrice(ReferencePrice(catalog, part.TypeId));
+        var policy = world.Settings.Capsuleers.CareerRoutine;
+        long price = Rules.LimitPrice(ReferencePrice(catalog, part.TypeId), policy.ReplacementPriceLimitPercent);
         if (remaining == 0 || !marketAvailable || !IsMarketSupply(catalog, part.TypeId))
         {
             return false;
@@ -592,7 +608,7 @@ internal sealed partial class CapsuleerIndustry
             station,
             corporation,
             [new(part.TypeId, price, remaining)],
-            Rules.OrderDays,
+            policy.ReplacementOrderDays,
             recoveryOrders
         );
         return true;

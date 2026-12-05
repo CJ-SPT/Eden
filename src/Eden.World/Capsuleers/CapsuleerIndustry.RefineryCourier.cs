@@ -41,7 +41,7 @@ internal sealed partial class CapsuleerIndustry
         {
             return null;
         }
-        int maximum = CapsuleerIndustryRules.MaximumRefinerySupplyJumps;
+        int maximum = world.Settings.Capsuleers.IndustryRoutine.RefinerySupplyJumps;
         var route = CapsuleerTrafficRoutes.ToStation(
             catalog,
             courier.StationId,
@@ -73,6 +73,7 @@ internal sealed partial class CapsuleerIndustry
                 FactorySupply = new(task.ManufacturerId, task.FactoryStationId, task.StagingStationId, null)
                 {
                     Refinery = new(task, RefineryVisitPhase.Warehouse),
+                    PlannedMaximumJumps = maximum == CapsuleerIndustryRules.MaximumRefinerySupplyJumps ? null : maximum,
                 },
             },
             route

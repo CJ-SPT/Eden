@@ -49,14 +49,16 @@ public sealed partial class CapsuleerAllianceTests
     private const long PersonalContribution = 10000;
 
     [Theory]
-    [InlineData(false, true, false)]
-    [InlineData(true, true, false)]
-    [InlineData(false, false, false)]
-    [InlineData(true, true, true)]
+    [InlineData(false, true, false, 7)]
+    [InlineData(true, true, false, 7)]
+    [InlineData(false, false, false, 7)]
+    [InlineData(true, true, true, 7)]
+    [InlineData(false, true, false, 3)]
     public async Task FundedAllianceStagesOneHubAcrossRestartForAnUnobservedClaimableSystem(
         bool expedition,
         bool claimsEnabled,
-        bool unattended
+        bool unattended,
+        int hubBidDays
     )
     {
         const int station = 60015157;
@@ -85,6 +87,7 @@ public sealed partial class CapsuleerAllianceTests
                         TrafficMultiplier = 6,
                         RunWithoutPlayers = unattended,
                         NewSovereigntyClaims = claimsEnabled,
+                        OrganizationRoutine = draft.Settings.Capsuleers.OrganizationRoutine with { SovereigntyHubBidDays = hubBidDays },
                         // This scenario asserts that the corporation pays for replacing the lost expedition fit.
                         FundRefits = false,
                     },
@@ -215,6 +218,7 @@ public sealed partial class CapsuleerAllianceTests
                 return;
             }
             var order = Assert.Single(live.Economy.Read(world => world.Set<SavedPersonalOrder>().ToArray()));
+            Assert.Equal(fixture.Clock.Now + TimeSpan.FromDays(hubBidDays).Ticks, order.Expires);
             Assert.Equal(
                 (corporation, station, hubType, true, 1, price),
                 (order.CorporationId, order.StationId, order.TypeId, order.Bid, order.Remaining, order.EscrowCents)
@@ -652,11 +656,16 @@ public sealed partial class CapsuleerAllianceTests
     }
 
     [Theory]
-    [InlineData(true, false)]
-    [InlineData(false, false)]
-    [InlineData(true, true)]
-    [InlineData(false, true)]
-    public async Task FundedNeighborsFormAndGrowAnAllianceThroughDueApplicationsAcrossRestart(bool automatic, bool unattended)
+    [InlineData(true, false, 15)]
+    [InlineData(false, false, 15)]
+    [InlineData(true, true, 15)]
+    [InlineData(false, true, 15)]
+    [InlineData(true, false, 8)]
+    public async Task FundedNeighborsFormAndGrowAnAllianceThroughDueApplicationsAcrossRestart(
+        bool automatic,
+        bool unattended,
+        int reviewSeconds
+    )
     {
         using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
         CapsuleerCorporationTests.PrepareExistingSave(fixture);
@@ -690,6 +699,7 @@ public sealed partial class CapsuleerAllianceTests
                         TrafficMultiplier = 6,
                         AutomaticAlliances = automatic,
                         RunWithoutPlayers = unattended,
+                        OrganizationRoutine = draft.Settings.Capsuleers.OrganizationRoutine with { AllianceReviewSeconds = reviewSeconds },
                     },
                 },
             },
@@ -765,7 +775,7 @@ public sealed partial class CapsuleerAllianceTests
             Assert.Equal(elapsed, presence.Read().ElapsedTicks);
 
             using var present = unattended ? null : StartAllianceActivity(host, unattended: false);
-            fixture.Clock.Seconds += 14;
+            fixture.Clock.Seconds += reviewSeconds - 1;
             maintenance.Tick();
             Assert.Empty(alliances.List());
             fixture.Clock.Seconds++;

@@ -7,6 +7,7 @@ using Eden.Data.World.Market;
 using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Corporations;
 using Eden.Gameplay.Docking;
+using Eden.Gameplay.Industry;
 using Eden.Gameplay.Inventory;
 using Eden.Gameplay.Market;
 using Eden.Gameplay.Ships;
@@ -31,12 +32,19 @@ internal sealed partial class CapsuleerIndustry
         long now
     )
     {
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
         if (
-            courier.ShipGroupId != (int)HullClass.Hauler
+            !routine.AmmunitionSupply
+            || routine.AmmunitionSupplierJumps == 0
+            || courier.ShipGroupId != (int)HullClass.Hauler
             || Employer(world, courier.PilotId, courier.CorpId) is not { } employer
             || courier.StationId != employer.StationId
-            || world.Filter<IndustryJob>(job => job.OutputCorporationId == employer.Id).Any(job => job.ProductTypeId == Rules.ChargeType)
-            || DepotStock(world, employer.Id, employer.StationId).Sum(stack => stack.Quantity) >= Rules.DepotReorderQuantity
+            || world
+                .Filter<IndustryJob>(job => job.OutputCorporationId == employer.Id)
+                .Any(job =>
+                    job.ProductTypeId == Rules.ChargeType && (routine.AmmunitionProduction || job.Status == IndustryJobStatus.Installed)
+                )
+            || DepotStock(world, employer.Id, employer.StationId).Sum(stack => stack.Quantity) >= routine.AmmunitionDepotReorderQuantity
         )
         {
             return null;
@@ -53,8 +61,9 @@ internal sealed partial class CapsuleerIndustry
         {
             return null;
         }
-        long available = employer.BalanceCents + (world.Set<PilotWallet>().Find(courier.PilotId)?.Cents ?? 0) / RattingRules.BudgetDivisor;
-        var local = NearbySystems(catalog, courier.SystemId, Rules.MaximumSupplierJumps);
+        decimal available =
+            (decimal)employer.BalanceCents + routine.PersonalBudget(world.Set<PilotWallet>().Find(courier.PilotId)?.Cents ?? 0);
+        var local = NearbySystems(catalog, courier.SystemId, routine.AmmunitionSupplierJumps);
         var offers = world
             .Filter<SavedPersonalOrder>(row => row.TypeId == Rules.ChargeType)
             .Where(row =>
@@ -80,12 +89,19 @@ internal sealed partial class CapsuleerIndustry
                 checked((int)offer.StationId),
                 HullClass.Hauler,
                 avoided,
-                Rules.MaximumSupplierJumps,
+                routine.AmmunitionSupplierJumps,
                 policy: world.Settings.Capsuleers
             );
             if (route is not null && route.Systems.Length > 1)
             {
-                return new(new(employer.Id, offer.Id), route);
+                return new(
+                    new(employer.Id, offer.Id)
+                    {
+                        PlannedAmmunitionQuantity =
+                            routine.AmmunitionShipmentQuantity == Rules.ShipmentQuantity ? null : routine.AmmunitionShipmentQuantity,
+                    },
+                    route
+                );
             }
         }
         return null;
@@ -131,12 +147,11 @@ internal sealed partial class CapsuleerIndustry
         {
             return null;
         }
-        long money = buyer.BalanceCents + (world.Set<PilotWallet>().Find(courier.PilotId)?.Cents ?? 0) / RattingRules.BudgetDivisor;
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
+        decimal money = (decimal)buyer.BalanceCents + routine.PersonalBudget(world.Set<PilotWallet>().Find(courier.PilotId)?.Cents ?? 0);
+        int affordable = (int)Math.Min(Math.Min(money, long.MaxValue) / listing.PriceCents, listing.Remaining);
         int units = (int)
-            Math.Min(
-                Math.Min(Rules.ShipmentQuantity, listing.Remaining),
-                Math.Min(money / listing.PriceCents, Math.Floor(Math.Max(0, free) / volume))
-            );
+            Math.Min(Math.Min(run.PlannedAmmunitionQuantity ?? Rules.ShipmentQuantity, affordable), Math.Floor(Math.Max(0, free) / volume));
         if (units <= 0 || !Fund(world, buyer, courier.PilotId, units * listing.PriceCents, now))
         {
             return null;

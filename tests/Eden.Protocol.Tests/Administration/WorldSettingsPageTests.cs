@@ -26,7 +26,19 @@ public sealed class WorldSettingsPageTests
         WorldSettings defaults = new();
         var json = JsonSerializer.SerializeToNode(defaults, JsonSerializerOptions.Web)!;
         var capsuleers = json["capsuleers"]!.AsObject();
-        string[] groups = ["civilianTravel", "miningRoutine", "pve", "patrol", "combatRoutine", "regionalRoutine"];
+        string[] groups =
+        [
+            "civilianTravel",
+            "miningRoutine",
+            "pve",
+            "patrol",
+            "combatRoutine",
+            "regionalRoutine",
+            "preparationRoutine",
+            "industryRoutine",
+            "careerRoutine",
+            "organizationRoutine",
+        ];
         int expected = 0;
         foreach (string group in groups)
         {
@@ -39,6 +51,7 @@ public sealed class WorldSettingsPageTests
                     JsonValueKind.False => JsonValue.Create(true),
                     JsonValueKind.Number => JsonValue.Create(value!.GetValue<decimal>() + 1),
                     JsonValueKind.String when key == "explorationSites" => JsonValue.Create("RelicOnly"),
+                    JsonValueKind.String when group == "preparationRoutine" && key == "priority" => JsonValue.Create("HighsecFirst"),
                     null => JsonValue.Create(25),
                     _ => throw new InvalidDataException($"Test needs a different value for {group}.{key}."),
                 };

@@ -1,0 +1,461 @@
+@using Eden.Gameplay.Capsuleers
+
+@switch (Group)
+{
+    case Section.Production:
+        <details class="routine-settings">
+            <summary>Corporation production routine settings</summary>
+            <div class="settings-fields">
+                <SettingField Label="Manufacture for market demand"
+                              Help="Start new general corporation manufacturing for qualifying orders. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryDemandManufacturing"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Manufacture depot ammunition"
+                              Help="Start new dedicated Iron Charge S production. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryAmmunitionProduction"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Copy blueprints and run invention"
+                              Help="Start new bot blueprint copy and invention steps. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryInvention"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Reprocess owned ore"
+                              Help="Start new bot ore conversion steps for production. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryReprocessing"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Assign planetary production"
+                              Help="Plan and supply new planetary production assignments. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryPlanetaryProduction"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Establish refinery and extraction supply"
+                              Help="Start new bot refinery construction and extraction supply work. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryMoonRefineries"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Run refinery reactions"
+                              Help="Start new reaction work at eligible bot refineries. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryMoonReactions"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <RoutineNumberSetting Label="Demand manufacturing runs per job"
+                                      Help="Maximum run count for a new general production job."
+                                      Min="1" Max="25"
+                                      Default="@Defaults.BotIndustryMaximumProductionRuns"
+                                      @bind-Value="Form.BotIndustryMaximumProductionRuns" />
+                <RoutineNumberSetting Label="Ammunition runs per job"
+                                      Help="Run count sought for new Iron Charge S jobs."
+                                      Min="1" Max="25"
+                                      Default="@Defaults.BotIndustryAmmunitionProductionRuns"
+                                      @bind-Value="Form.BotIndustryAmmunitionProductionRuns" />
+                <RoutineNumberSetting Label="Planetary production retry (seconds)"
+                                      Help="Delay before retrying bot planetary production when supplies or access block progress."
+                                      Min="15" Max="3600"
+                                      Default="@Defaults.BotIndustryPlanetaryRetrySeconds"
+                                      @bind-Value="Form.BotIndustryPlanetaryRetrySeconds" />
+            </div>
+        </details>
+        break;
+    case Section.Supply:
+        <details class="routine-settings">
+            <summary>Procurement and supply routine settings</summary>
+            <div class="settings-fields">
+                <SettingField Label="Collect depot ammunition"
+                              Help="Start new courier trips to replenish the corporate Iron Charge S reserve. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryAmmunitionSupply"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Collect factory materials"
+                              Help="Start new offsite purchase and delivery commitments for factory inputs. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryFactoryMaterialSupply"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Source datacores from R&D agents"
+                              Help="Start new research-agent visits to source qualifying datacores. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryResearchAgents"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Procure regional stock"
+                              Help="Start new stock collection trips for corporate depots. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotIndustryRegionalProcurement"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <RoutineNumberSetting Label="Ammunition supplier radius (jumps)"
+                                      Help="Maximum distance for new inter-system depot ammunition trips. Zero stops new trips."
+                                      Min="0" Max="12"
+                                      Default="@Defaults.BotIndustryAmmunitionSupplierJumps"
+                                      @bind-Value="Form.BotIndustryAmmunitionSupplierJumps" />
+                <RoutineNumberSetting Label="Ammunition depot reorder threshold (rounds)"
+                                      Help="When stock falls below this count, consider a new courier assignment. Zero stops threshold-based trips."
+                                      Min="0" Max="100000"
+                                      Default="@Defaults.BotIndustryAmmunitionDepotReorderQuantity"
+                                      @bind-Value="Form.BotIndustryAmmunitionDepotReorderQuantity" />
+                <RoutineNumberSetting Label="Ammunition shipment target (rounds)"
+                                      Help="Rounds sought for a new shipment, subject to stock, budget and cargo capacity."
+                                      Min="1" Max="10000"
+                                      Default="@Defaults.BotIndustryAmmunitionShipmentQuantity"
+                                      @bind-Value="Form.BotIndustryAmmunitionShipmentQuantity" />
+                <RoutineNumberSetting Label="Factory material search (jumps)"
+                                      Help="Maximum route distance for new factory input purchases."
+                                      Min="0" Max="12"
+                                      Default="@Defaults.BotIndustryFactorySupplyJumps"
+                                      @bind-Value="Form.BotIndustryFactorySupplyJumps" />
+                <RoutineNumberSetting Label="Research agent search (jumps)"
+                                      Help="Maximum route distance for new datacore procurement."
+                                      Min="0" Max="20"
+                                      Default="@Defaults.BotIndustryResearchSupplyJumps"
+                                      @bind-Value="Form.BotIndustryResearchSupplyJumps" />
+                <RoutineNumberSetting Label="Planetary supply search (jumps)"
+                                      Help="Maximum route distance for new planetary supply assignments."
+                                      Min="0" Max="20"
+                                      Default="@Defaults.BotIndustryPlanetarySupplyJumps"
+                                      @bind-Value="Form.BotIndustryPlanetarySupplyJumps" />
+                <RoutineNumberSetting Label="Refinery supply search (jumps)"
+                                      Help="Maximum route distance for new refinery supply assignments."
+                                      Min="0" Max="20"
+                                      Default="@Defaults.BotIndustryRefinerySupplyJumps"
+                                      @bind-Value="Form.BotIndustryRefinerySupplyJumps" />
+                <RoutineNumberSetting Label="Regional supplier radius (jumps)"
+                                      Help="Maximum route distance for new regional stock trips."
+                                      Min="0" Max="12"
+                                      Default="@Defaults.BotIndustryRegionalSupplierJumps"
+                                      @bind-Value="Form.BotIndustryRegionalSupplierJumps" />
+                <RoutineNumberSetting Label="Regional stock budget (% of corporation balance)"
+                                      Help="Share of available corporate funds considered when planning a new regional stock purchase."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotIndustryRegionalBudgetPercent"
+                                      @bind-Value="Form.BotIndustryRegionalBudgetPercent" />
+                <RoutineNumberSetting Label="Personal factory contribution (% of wallet)"
+                                      Help="Share of personal funds a bot may contribute to suitable production or stock gaps."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotIndustryPersonalContributionPercent"
+                                      @bind-Value="Form.BotIndustryPersonalContributionPercent" />
+                <RoutineNumberSetting Label="Regional procurement review (seconds)"
+                                      Help="Time before reconsidering regional stock availability."
+                                      Min="30" Max="86400"
+                                      Default="@Defaults.BotIndustryRegionalReviewSeconds"
+                                      @bind-Value="Form.BotIndustryRegionalReviewSeconds" />
+                <RoutineNumberSetting Label="Regional purchase bid window (seconds)"
+                                      Help="Time allowed for a new regional procurement bid to fill."
+                                      Min="60" Max="604800"
+                                      Default="@Defaults.BotIndustryRegionalBidSeconds"
+                                      @bind-Value="Form.BotIndustryRegionalBidSeconds" />
+            </div>
+        </details>
+        break;
+    case Section.Career:
+        <details class="routine-settings">
+            <summary>Career, refit and replacement settings</summary>
+            <div class="settings-fields">
+                <SettingField Label="Prefer ready hunts over new factory work"
+                              Help="Let ordinary hunters with the required reserve choose a hunt before opening new factory work. Off by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotCareerPreferHuntingOverNewIndustry"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Train bot career skills"
+                              Help="Allow new career skill planning and skillbook purchases. Queued skills keep training. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotCareerTrainCareerSkills"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Upgrade bot work ships"
+                              Help="Allow routine upgrades to supported work hulls. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotCareerAdvanceCareerHulls"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Travel to trade hubs after a loss"
+                              Help="Allow new long-distance recovery trips to reachable trade hubs. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotCareerRecoverAtTradeHubs"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <RoutineNumberSetting Label="Foundation skill target (level)"
+                                      Help="Target level for foundation skills. Fit and hull prerequisites still apply."
+                                      Min="0" Max="5"
+                                      Default="@Defaults.BotCareerFoundationSkillLevel"
+                                      @bind-Value="Form.BotCareerFoundationSkillLevel" />
+                <RoutineNumberSetting Label="Skillbook budget (% of wallet)"
+                                      Help="Wallet share allowed for qualifying skillbook purchases."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCareerSkillbookBudgetPercent"
+                                      @bind-Value="Form.BotCareerSkillbookBudgetPercent" />
+                <RoutineNumberSetting Label="Personal spending reserve (ISK)"
+                                      Help="Wallet floor for new unfunded training, fitting, resupply and replacements. Dedicated fits also protect opening cash."
+                                      Min="0" Max="1000000000"
+                                      Default="@Defaults.BotCareerPersonalSpendingReserveIsk"
+                                      @bind-Value="Form.BotCareerPersonalSpendingReserveIsk" />
+                <RoutineNumberSetting Label="Dedicated PvP fit budget (% of spendable funds)"
+                                      Help="Share of available personal funds considered for a new dedicated combat fit."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCareerEarnedPvpBudgetPercent"
+                                      @bind-Value="Form.BotCareerEarnedPvpBudgetPercent" />
+                <RoutineNumberSetting Label="Dedicated PvP fit review (seconds)"
+                                      Help="Interval between reviews of available dedicated combat fits."
+                                      Min="1" Max="3600"
+                                      Default="@Defaults.BotCareerPvpFitReviewSeconds"
+                                      @bind-Value="Form.BotCareerPvpFitReviewSeconds" />
+                <RoutineNumberSetting Label="Dedicated PvP supplier retry (seconds)"
+                                      Help="Delay before checking combat fitting stock again."
+                                      Min="1" Max="3600"
+                                      Default="@Defaults.BotCareerPvpSupplierReviewSeconds"
+                                      @bind-Value="Form.BotCareerPvpSupplierReviewSeconds" />
+                <RoutineNumberSetting Label="PvP fitting market radius (jumps)"
+                                      Help="Maximum route distance when finding a station to buy a dedicated fit."
+                                      Min="0" Max="20"
+                                      Default="@Defaults.BotCareerPvpShoppingMaximumJumps"
+                                      @bind-Value="Form.BotCareerPvpShoppingMaximumJumps" />
+                <RoutineNumberSetting Label="Hunting reserve kits"
+                                      Help="Number of complete backup fits sought before qualifying for an ordinary hunt."
+                                      Min="0" Max="10"
+                                      Default="@Defaults.BotCareerHuntingReserveKits"
+                                      @bind-Value="Form.BotCareerHuntingReserveKits" />
+                <RoutineNumberSetting Label="Hunting reserve budget (% of wallet)"
+                                      Help="Personal wallet share allowed for hunting reserve kits."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotCareerHuntReserveBudgetPercent"
+                                      @bind-Value="Form.BotCareerHuntReserveBudgetPercent" />
+                <RoutineNumberSetting Label="Paid hunt review (seconds)"
+                                      Help="Time before retrying a paid hunt when the pilot is waiting for its own complete fit."
+                                      Min="1" Max="3600"
+                                      Default="@Defaults.BotCareerEarnedHuntRetrySeconds"
+                                      @bind-Value="Form.BotCareerEarnedHuntRetrySeconds" />
+                <RoutineNumberSetting Label="Regional replacement radius (jumps)"
+                                      Help="Maximum distance to seek a regional replacement. Zero stops regional fallback trips."
+                                      Min="0" Max="20"
+                                      Default="@Defaults.BotCareerRegionalReplacementMaximumJumps"
+                                      @bind-Value="Form.BotCareerRegionalReplacementMaximumJumps" />
+                <RoutineNumberSetting Label="Ship replacement bid window (seconds)"
+                                      Help="Time for new replacement bids to fill before reassessing the purchase."
+                                      Min="30" Max="86400"
+                                      Default="@Defaults.BotCareerReplacementBidWindowSeconds"
+                                      @bind-Value="Form.BotCareerReplacementBidWindowSeconds" />
+                <RoutineNumberSetting Label="Ship replacement stock retry (seconds)"
+                                      Help="Delay before rechecking stock when a ship or fitting is unavailable."
+                                      Min="10" Max="7200"
+                                      Default="@Defaults.BotCareerReplacementStockRetrySeconds"
+                                      @bind-Value="Form.BotCareerReplacementStockRetrySeconds" />
+                <RoutineNumberSetting Label="Replacement price limit (% of reference)"
+                                      Help="Maximum replacement budget relative to the normal reference price."
+                                      Min="1" Max="1000"
+                                      Default="@Defaults.BotCareerReplacementPriceLimitPercent"
+                                      @bind-Value="Form.BotCareerReplacementPriceLimitPercent" />
+                <SettingField Label="Replacement market order duration"
+                              Help="Native market duration used for new replacement orders. The default is seven days.">
+                    <Control Context="field">
+                        <InputSelect id="@field.Input" @bind-Value="Form.BotCareerReplacementOrderDays" aria-describedby="@field.Help">
+                            <option value="1">1 day</option>
+                            <option value="3">3 days</option>
+                            <option value="7">7 days</option>
+                            <option value="14">14 days</option>
+                            <option value="30">30 days</option>
+                            <option value="90">90 days</option>
+                        </InputSelect>
+                    </Control>
+                </SettingField>
+            </div>
+        </details>
+        break;
+    case Section.Recruitment:
+        <details class="routine-settings">
+            <summary>Corporation and recruitment routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Pilots required to found a corporation"
+                                      Help="Size of the eligible local roster needed to start a new bot corporation."
+                                      Min="1" Max="24"
+                                      Default="@Defaults.BotOrganizationCorporationFoundingRoster"
+                                      @bind-Value="Form.BotOrganizationCorporationFoundingRoster" />
+                <RoutineNumberSetting Label="Advertised corporation membership target"
+                                      Help="Continue renewing qualifying paid recruitment adverts up to this membership target."
+                                      Min="1" Max="48"
+                                      Default="@Defaults.BotOrganizationCorporationAdvertisementTarget"
+                                      @bind-Value="Form.BotOrganizationCorporationAdvertisementTarget" />
+                <RoutineNumberSetting Label="New corporation bounty tax (%)"
+                                      Help="Bounty tax chosen for a new bot charter. Existing corporations keep their own rates."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotOrganizationCorporationBountyTaxPercent"
+                                      @bind-Value="Form.BotOrganizationCorporationBountyTaxPercent" />
+                <RoutineNumberSetting Label="Target mining members"
+                                      Help="Recruitment target for mining roles in bot-initiated openings."
+                                      Min="0" Max="24"
+                                      Default="@Defaults.BotOrganizationMiningRecruitmentTarget"
+                                      @bind-Value="Form.BotOrganizationMiningRecruitmentTarget" />
+                <RoutineNumberSetting Label="Target hauling members"
+                                      Help="Recruitment target for hauling roles in bot-initiated openings."
+                                      Min="0" Max="24"
+                                      Default="@Defaults.BotOrganizationHaulingRecruitmentTarget"
+                                      @bind-Value="Form.BotOrganizationHaulingRecruitmentTarget" />
+                <RoutineNumberSetting Label="Target combat members"
+                                      Help="Recruitment target for combat roles in bot-initiated openings."
+                                      Min="0" Max="24"
+                                      Default="@Defaults.BotOrganizationCombatRecruitmentTarget"
+                                      @bind-Value="Form.BotOrganizationCombatRecruitmentTarget" />
+                <RoutineNumberSetting Label="Recruitment search radius (jumps)"
+                                      Help="Maximum distance when considering a new employer or offer."
+                                      Min="0" Max="12"
+                                      Default="@Defaults.BotOrganizationRecruitmentJumps"
+                                      @bind-Value="Form.BotOrganizationRecruitmentJumps" />
+                <RoutineNumberSetting Label="Relocation range (jumps)"
+                                      Help="Maximum route distance for a new relocation after recruitment or a headquarters move."
+                                      Min="0" Max="12"
+                                      Default="@Defaults.BotOrganizationRelocationJumps"
+                                      @bind-Value="Form.BotOrganizationRelocationJumps" />
+                <RoutineNumberSetting Label="Recruitment review base (minutes)"
+                                      Help="Base time between recruitment reviews, plus a seeded wait of 0–22 minutes."
+                                      Min="1" Max="120"
+                                      Default="@Defaults.BotOrganizationRecruitmentReviewMinutes"
+                                      @bind-Value="Form.BotOrganizationRecruitmentReviewMinutes" />
+                <RoutineNumberSetting Label="Recruitment offer delay (minutes)"
+                                      Help="Base wait for new bot offer reviews, plus a seeded wait of 0–6 minutes."
+                                      Min="1" Max="60"
+                                      Default="@Defaults.BotOrganizationRecruitmentOfferMinutes"
+                                      @bind-Value="Form.BotOrganizationRecruitmentOfferMinutes" />
+                <RoutineNumberSetting Label="Bot application lifetime (minutes)"
+                                      Help="Time a new bot-initiated application can remain open."
+                                      Min="10" Max="1440"
+                                      Default="@Defaults.BotOrganizationRecruitmentApplicationMinutes"
+                                      @bind-Value="Form.BotOrganizationRecruitmentApplicationMinutes" />
+                <RoutineNumberSetting Label="Paid recruitment advert duration (days)"
+                                      Help="Term of new bot corporation adverts at the ordinary market fee."
+                                      Min="1" Max="28"
+                                      Default="@Defaults.BotOrganizationRecruitmentAdvertDays"
+                                      @bind-Value="Form.BotOrganizationRecruitmentAdvertDays" />
+                <RoutineNumberSetting Label="Minimum bot corporation tenure (hours)"
+                                      Help="How long a bot waits before considering another employer."
+                                      Min="0" Max="168"
+                                      Default="@Defaults.BotOrganizationMinimumTenureHours"
+                                      @bind-Value="Form.BotOrganizationMinimumTenureHours" />
+                <RoutineNumberSetting Label="Sustained recruitment interest (minutes)"
+                                      Help="How long a better offer must remain attractive before a bot applies."
+                                      Min="0" Max="1440"
+                                      Default="@Defaults.BotOrganizationSustainedInterestMinutes"
+                                      @bind-Value="Form.BotOrganizationSustainedInterestMinutes" />
+                <RoutineNumberSetting Label="Minimum employer score improvement"
+                                      Help="Minimum score increase needed to pursue a better employer."
+                                      Min="0" Max="100"
+                                      Default="@Defaults.BotOrganizationMinimumSwitchImprovement"
+                                      @bind-Value="Form.BotOrganizationMinimumSwitchImprovement" />
+            </div>
+        </details>
+        break;
+    case Section.Alliance:
+        <details class="routine-settings">
+            <summary>Alliance routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Active members required per alliance corporation"
+                                      Help="Minimum active bot members per corporation for new alliance growth and fresh sovereignty hub bids."
+                                      Min="1" Max="24"
+                                      Default="@Defaults.BotOrganizationAllianceMinimumActiveMembers"
+                                      @bind-Value="Form.BotOrganizationAllianceMinimumActiveMembers" />
+                <RoutineNumberSetting Label="Target bot alliance corporations"
+                                      Help="Corporation count the executor tries to reach with new admissions."
+                                      Min="2" Max="16"
+                                      Default="@Defaults.BotOrganizationAllianceTargetCorporations"
+                                      @bind-Value="Form.BotOrganizationAllianceTargetCorporations" />
+                <RoutineNumberSetting Label="Alliance partner search (jumps)"
+                                      Help="Maximum route distance when targeting a partner corporation."
+                                      Min="0" Max="5"
+                                      Default="@Defaults.BotOrganizationAlliancePartnerJumps"
+                                      @bind-Value="Form.BotOrganizationAlliancePartnerJumps" />
+                <RoutineNumberSetting Label="Alliance review interval (seconds)"
+                                      Help="Cadence of reviews for new growth opportunities."
+                                      Min="5" Max="300"
+                                      Default="@Defaults.BotOrganizationAllianceReviewSeconds"
+                                      @bind-Value="Form.BotOrganizationAllianceReviewSeconds" />
+            </div>
+        </details>
+        break;
+    case Section.Sovereignty:
+        <details class="routine-settings">
+            <summary>Sovereignty routine settings</summary>
+            <div class="settings-fields">
+                <SettingField Label="Dispatch sovereignty defenders"
+                              Help="Allow new defense sorties for eligible home claims. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotOrganizationSovereigntyDefense"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Assign sovereignty upkeep"
+                              Help="Allow new supply and upkeep trips for bot-held claims. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.BotOrganizationSovereigntyUpkeep"
+                                       aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <RoutineNumberSetting Label="Corporations required for a first claim"
+                                      Help="Minimum alliance corporation count for a new hub purchase or first claim departure."
+                                      Min="1" Max="16"
+                                      Default="@Defaults.BotOrganizationSovereigntyMinimumCorporations"
+                                      @bind-Value="Form.BotOrganizationSovereigntyMinimumCorporations" />
+                <RoutineNumberSetting Label="First sovereignty claim radius (jumps)"
+                                      Help="Maximum route distance from home to a new first-claim target."
+                                      Min="0" Max="8"
+                                      Default="@Defaults.BotOrganizationSovereigntyClaimMaximumJumps"
+                                      @bind-Value="Form.BotOrganizationSovereigntyClaimMaximumJumps" />
+                <RoutineNumberSetting Label="Sovereignty defense radius (jumps)"
+                                      Help="Maximum distance for a new defense sortie to an eligible home objective."
+                                      Min="0" Max="20"
+                                      Default="@Defaults.BotOrganizationSovereigntyDefenseMaximumJumps"
+                                      @bind-Value="Form.BotOrganizationSovereigntyDefenseMaximumJumps" />
+                <RoutineNumberSetting Label="Sovereignty supply radius (jumps)"
+                                      Help="Maximum travel distance for a new sovereignty supply trip."
+                                      Min="0" Max="12"
+                                      Default="@Defaults.BotOrganizationSovereigntySupplyMaximumJumps"
+                                      @bind-Value="Form.BotOrganizationSovereigntySupplyMaximumJumps" />
+                <SettingField Label="Sovereignty hub bid duration"
+                              Help="Native market duration for new hub bids. The default is seven days.">
+                    <Control Context="field">
+                        <InputSelect id="@field.Input" @bind-Value="Form.BotOrganizationSovereigntyHubBidDays" aria-describedby="@field.Help">
+                            <option value="1">1 day</option>
+                            <option value="3">3 days</option>
+                            <option value="7">7 days</option>
+                            <option value="14">14 days</option>
+                            <option value="30">30 days</option>
+                            <option value="90">90 days</option>
+                        </InputSelect>
+                    </Control>
+                </SettingField>
+            </div>
+        </details>
+        break;
+}
+
+@code {
+    public enum Section { Production, Supply, Career, Recruitment, Alliance, Sovereignty }
+
+    private static readonly SettingsForm Defaults = new();
+
+    [Parameter, EditorRequired] public SettingsForm Form { get; set; } = default!;
+    [Parameter, EditorRequired] public Section Group { get; set; }
+}

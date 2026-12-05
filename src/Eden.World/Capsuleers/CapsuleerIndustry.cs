@@ -124,7 +124,10 @@ internal sealed partial class CapsuleerIndustry(
         {
             return true;
         }
-        if (world.Set<PilotWallet>().Find(pilot) is not { } wallet || wallet.Cents / RattingRules.BudgetDivisor < gap)
+        if (
+            world.Set<PilotWallet>().Find(pilot) is not { } wallet
+            || world.Settings.Capsuleers.IndustryRoutine.PersonalBudget(wallet.Cents) < gap
+        )
         {
             return false;
         }
@@ -279,6 +282,11 @@ internal sealed partial class CapsuleerIndustry(
         {
             return false;
         }
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
+        if (!routine.DemandManufacturing && !routine.AmmunitionProduction)
+        {
+            return false;
+        }
 
         if (bids.Count > 0 && AssignedFactoryOrders(world, operatorPilot, now) is { Count: > 0 } assigned)
         {
@@ -298,7 +306,7 @@ internal sealed partial class CapsuleerIndustry(
                 job.Activity == IndustryActivity.Reaction
                 || catalog.FittingType(job.ProductTypeId)?.GroupId == StructureRules.FuelBlockGroup
             );
-        if ((installed.Length == 0 || awaitingRefinery) && !listed.Contains(CapsuleerMinerTwoRules.Module))
+        if (routine.DemandManufacturing && (installed.Length == 0 || awaitingRefinery) && !listed.Contains(CapsuleerMinerTwoRules.Module))
         {
             var minerTwo = ProduceMinerTwo(world, catalog, operatorPilot, corporation, hangar, minerTwoBids, now, out minerTwoSupply);
             if (minerTwo.HasValue)
@@ -312,14 +320,18 @@ internal sealed partial class CapsuleerIndustry(
                 return false;
             }
         }
-        if (TryProduceForDemand(world, catalog, operatorPilot, corporation, hangar, bids, listed, now, out supply) is bool changed)
+        if (
+            routine.DemandManufacturing
+            && TryProduceForDemand(world, catalog, operatorPilot, corporation, hangar, bids, listed, now, out supply) is bool changed
+        )
         {
             supply ??= minerTwoSupply;
             return changed;
         }
         supply ??= minerTwoSupply;
         if (
-            installed.Length > 0
+            !routine.AmmunitionProduction
+            || installed.Length > 0
             || listed.Contains(Rules.ChargeType)
             || CapsuleerReplacementRules.MerlinParts.Any(part => bids.Contains(part.TypeId))
         )
@@ -351,8 +363,9 @@ internal sealed partial class CapsuleerIndustry(
         }
         long pilot = operatorPilot.PilotId;
         int location = operatorPilot.StationId;
+        int runs = world.Settings.Capsuleers.IndustryRoutine.AmmunitionProductionRuns;
         var blueprint = hangar.FirstOrDefault(item => item.TypeId == Rules.BlueprintType && item.BlueprintRuns < 0);
-        var materials = IndustryMaterials.Calculate(recipe.Materials, Rules.ProductionRuns, blueprint?.MaterialEfficiency ?? 0);
+        var materials = IndustryMaterials.Calculate(recipe.Materials, runs, blueprint?.MaterialEfficiency ?? 0);
         var missing = materials
             .Where(row => hangar.Where(item => item.TypeId == row.Key).Sum(item => item.Quantity) < row.Value)
             .ToDictionary(
@@ -361,12 +374,7 @@ internal sealed partial class CapsuleerIndustry(
             );
         if (missing.Count > 0)
         {
-            if (
-                hangar.Any(item =>
-                    catalog.Definitions.Items.GetValueOrDefault(item.TypeId)?.CategoryId == (int)InventoryCategory.Asteroid
-                    && refinery.RefineForProduction(world, catalog, pilot, location, item, missing)
-                )
-            )
+            if (RefineFactoryOre(world, catalog, operatorPilot, hangar, missing))
             {
                 return false;
             }
@@ -403,7 +411,7 @@ internal sealed partial class CapsuleerIndustry(
             world,
             pilot,
             operatorPilot.SystemId,
-            IndustryMaterials.Calculate(recipe.Materials, Rules.ProductionRuns),
+            IndustryMaterials.Calculate(recipe.Materials, runs),
             now,
             security
         );
@@ -413,7 +421,7 @@ internal sealed partial class CapsuleerIndustry(
                 world,
                 catalog,
                 pilot,
-                new(blueprint.Id, blueprint.TypeId, location, Rules.ProductionRuns, Rules.ChargeType, 0, materials),
+                new(blueprint.Id, blueprint.TypeId, location, runs, Rules.ChargeType, 0, materials),
                 corporation.Id
             );
         }

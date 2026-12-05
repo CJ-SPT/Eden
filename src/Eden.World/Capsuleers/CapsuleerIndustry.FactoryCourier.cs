@@ -30,6 +30,7 @@ internal sealed partial class CapsuleerIndustry
         HaulerProgress? work = null
     )
     {
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
         if (
             courier.ShipGroupId != (int)HullClass.Hauler
             || Employer(world, courier.PilotId, courier.CorpId) is not { BalanceCents: > 0 } employer
@@ -53,7 +54,7 @@ internal sealed partial class CapsuleerIndustry
         foreach (var (manufacturer, pending) in requests)
         {
             var request = pending!;
-            if (PlanRefineryCollection(world, catalog, courier, employer, request, avoided) is { } refinery)
+            if (routine.MoonRefineries && PlanRefineryCollection(world, catalog, courier, employer, request, avoided) is { } refinery)
             {
                 return refinery;
             }
@@ -62,20 +63,26 @@ internal sealed partial class CapsuleerIndustry
                 continue;
             }
             if (
-                request.MoonSupply is { } moon
+                routine.MoonReactions
+                && request.MoonSupply is { } moon
                 && PlanMoonCollection(world, catalog, courier, employer, manufacturer, request, moon, avoided, free) is { } moonTrip
             )
             {
                 return moonTrip;
             }
             if (
-                request.ResearchDatacores
+                routine.ResearchAgents
+                && request.ResearchDatacores
                 && PlanResearchCollection(world, catalog, courier, employer, manufacturer, request, avoided, now) is { } research
             )
             {
                 return research;
             }
-            int maximumJumps = request.MaximumJumps;
+            if (!routine.FactoryMaterialSupply)
+            {
+                continue;
+            }
+            int maximumJumps = request.Mercoxit ? request.MaximumJumps : routine.FactorySupplyJumps;
             int factorySystem = catalog.RequireStation(request.StationId).SolarSystemId;
             var suppliers = request
                 .Materials.SelectMany(need =>
@@ -147,6 +154,7 @@ internal sealed partial class CapsuleerIndustry
                 )
                 {
                     Mercoxit = request.Mercoxit,
+                    PlannedMaximumJumps = maximumJumps == request.MaximumJumps ? null : maximumJumps,
                 };
                 // Factory trips quote the station's book on arrival, so they have no fixed supplier order ID.
                 return new(new(employer.Id, 0) { FactorySupply = shipment }, pickup.Outbound);

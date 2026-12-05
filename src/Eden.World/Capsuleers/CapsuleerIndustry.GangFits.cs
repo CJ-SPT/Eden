@@ -96,7 +96,8 @@ internal sealed partial class CapsuleerIndustry
     internal static bool HasConflictingGangWork(EconomyTransaction world, CatalogDbContext catalog, DockedPilot pilot, long now) =>
         Employer(world, pilot.PilotId, pilot.CorpId) is not null
         && (
-            !RequiresEarnedPvp(world) && ReadyHuntReplacements(world, catalog, pilot) < CapsuleerWorkRules.MinimumHuntingReplacements
+            !RequiresEarnedPvp(world)
+                && ReadyHuntReplacements(world, catalog, pilot) < world.Settings.Capsuleers.CareerRoutine.HuntingReserveKits
             || HasStationFactoryJob(world, pilot.PilotId, pilot.StationId)
             || HasWorkDemand(world, catalog, pilot, now)
         );

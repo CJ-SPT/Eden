@@ -10,7 +10,7 @@ public static class CapsuleerReplacementRules
     public const int OrderDays = 7;
     public const int StockRetrySeconds = 300;
     public static readonly TimeSpan BidWindow = TimeSpan.FromMinutes(30);
-    private const decimal ReferencePriceMultiplier = 2m;
+    private const int ReferencePricePercent = 200;
 
     public static IReadOnlyList<ReplacementPart> MerlinParts { get; } =
         Array.AsReadOnly<ReplacementPart>([
@@ -20,8 +20,8 @@ public static class CapsuleerReplacementRules
             new(CapsuleerAmmunitionSupplyRules.ChargeType, 400),
         ]);
 
-    public static long LimitPrice(long referenceCents) =>
-        (long)Math.Clamp(referenceCents * ReferencePriceMultiplier, 0, MarketDefinitions.MaximumOrderPrice * MarketDefinitions.CentsPerIsk);
+    public static long LimitPrice(long referenceCents, int percent = ReferencePricePercent) =>
+        (long)Math.Clamp(referenceCents * (decimal)percent / 100m, 0, MarketDefinitions.MaximumOrderPrice * MarketDefinitions.CentsPerIsk);
 }
 
 public sealed record ReplacementPart(int TypeId, int Quantity);

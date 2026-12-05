@@ -19,7 +19,8 @@ internal sealed partial class CapsuleerHauler
         bool reagentsOnly = false
     )
     {
-        if (Work.RegionalStockRetryAt > Now)
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
+        if (!routine.RegionalProcurement || Work.RegionalStockRetryAt > Now)
         {
             return null;
         }
@@ -39,7 +40,7 @@ internal sealed partial class CapsuleerHauler
         {
             _work = Work with
             {
-                RegionalStockRetryAt = checked(Now + Rules.ReviewInterval.Ticks),
+                RegionalStockRetryAt = checked(Now + routine.RegionalReviewSeconds * TimeSpan.TicksPerSecond),
                 RegionalStockEmptySupplier = 0,
                 RegionalStockPriceBlock = priceBlock,
             };
@@ -51,28 +52,31 @@ internal sealed partial class CapsuleerHauler
     {
         var catalog = _operation.Catalog;
         int destination = trip.DeliveryStation ?? trip.Headquarters;
+        int maximumJumps = trip.PlannedMaximumJumps ?? Rules.MaximumJumps;
         if (Work.Freight is { } freight)
         {
             if (Pilot.StationId != destination)
             {
-                return ContinueFactoryFreight(destination, Rules.MaximumJumps);
+                return ContinueFactoryFreight(destination, maximumJumps);
             }
             bool intact = EscortedFreightIntact(freight);
             CapsuleerIndustry.Deliver(world, catalog, Pilot, run, freight);
             DeliverRegionalShipment(intact);
-            _work = Work with { RegionalStockRetryAt = checked(Now + Rules.ReviewInterval.Ticks) };
+            long review = world.Settings.Capsuleers.IndustryRoutine.RegionalReviewSeconds * TimeSpan.TicksPerSecond;
+            _work = Work with { RegionalStockRetryAt = checked(Now + review) };
             return CompleteFactorySupply();
         }
         if (Pilot.StationId != trip.Supplier)
         {
-            return ContinueFactoryFreight(trip.Supplier, Rules.MaximumJumps);
+            return ContinueFactoryFreight(trip.Supplier, maximumJumps);
         }
 
         var employer = CapsuleerIndustry.Employer(world, pilotId, run.CorporationId);
         if (trip.OrderIds is null)
         {
             var orders = employer is null ? [] : ammunitionSupply.PlaceRegionalStockBids(world, catalog, Pilot, employer, trip);
-            trip = trip with { OrderIds = orders, BidDeadline = checked(Now + Rules.BidWindow.Ticks) };
+            long bidTicks = trip.PlannedBidSeconds * TimeSpan.TicksPerSecond ?? Rules.BidWindow.Ticks;
+            trip = trip with { OrderIds = orders, BidDeadline = checked(Now + bidTicks) };
             run = run with { RegionalStock = trip };
             _work = Work with { CorporationSupply = run };
             _operation.MarketChanged |= orders.Length > 0;
@@ -96,6 +100,6 @@ internal sealed partial class CapsuleerHauler
             Freight = cargo,
             RegionalStockEmptySupplier = cargo.Stacks.Length == 0 || bids.Any(bid => bid.Remaining > 0) ? trip.Supplier : 0,
         };
-        return ContinueFactoryFreight(destination, Rules.MaximumJumps);
+        return ContinueFactoryFreight(destination, maximumJumps);
     }
 }

@@ -79,7 +79,13 @@ internal sealed partial class CapsuleerIndustry
                     Request(recipe.BlueprintTypeId, 1, 1);
                 }
                 int target = (int)Math.Min(int.MaxValue, (long)shortfall + recipe.OutputQuantity - 1);
-                int runs = CapsuleerIndustryRules.DemandRuns(target, recipe.OutputQuantity, recipe.Seconds, original?.BlueprintRuns);
+                int runs = CapsuleerIndustryRules.DemandRuns(
+                    target,
+                    recipe.OutputQuantity,
+                    recipe.Seconds,
+                    original?.BlueprintRuns,
+                    world.Settings.Capsuleers.IndustryRoutine.MaximumProductionRuns
+                );
                 if (runs > 0)
                 {
                     foreach (

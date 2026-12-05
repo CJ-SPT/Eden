@@ -34,11 +34,13 @@ internal static partial class CapsuleerCorporations
         SavedCorporation? incumbent,
         CapsuleerProfession profession,
         CapsuleerOrganization organization,
-        long activeTicks
+        long activeTicks,
+        int? tenureHours = null
     ) =>
         incumbent is not null
         && organization.Employment is { } employment
-        && activeTicks - employment.JoinedTicks >= CapsuleerRecruitmentRules.MinimumTenure.Ticks
+        && activeTicks - employment.JoinedTicks
+            >= TimeSpan.FromHours(tenureHours ?? world.Settings.Capsuleers.OrganizationRoutine.MinimumTenureHours).Ticks
         && (
             profession != CapsuleerProfession.Combat
             || world.Set<SavedAllianceMember>().Find(incumbent.Id) is null
@@ -93,10 +95,11 @@ internal static partial class CapsuleerCorporations
         SavedCorporation incumbent,
         CapsuleerProfession profession,
         Employer? employer,
-        long activeTicks
+        long activeTicks,
+        int minimumImprovement
     )
     {
-        if (employer is null || !BetterOffer(catalog, pilot, organization, incumbent, profession, employer))
+        if (employer is null || !BetterOffer(catalog, pilot, organization, incumbent, profession, employer, minimumImprovement))
         {
             return organization with { Prospect = null };
         }
@@ -114,7 +117,8 @@ internal static partial class CapsuleerCorporations
         CapsuleerOrganization organization,
         SavedCorporation incumbent,
         CapsuleerProfession profession,
-        Employer employer
+        Employer employer,
+        int minimumImprovement
     )
     {
         int workplace = organization.OperatingStationId ?? pilot.ActiveShip.StationId;
@@ -135,7 +139,7 @@ internal static partial class CapsuleerCorporations
             0,
             0
         );
-        return employer.Score - current >= CapsuleerRecruitmentRules.MinimumSwitchImprovement;
+        return employer.Score - current >= minimumImprovement;
     }
 
     private static bool HasContact(CapsuleerOrganization organization, int corporationId, long activeTicks) =>

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Eden.Gameplay.Capsuleers;
 
 public static class CapsuleerAmmunitionSupplyRules
@@ -14,6 +16,8 @@ public static class CapsuleerAmmunitionSupplyRules
 
 public sealed record CorporationSupplyRun(int CorporationId, long OrderId)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PlannedAmmunitionQuantity { get; init; }
     public FactorySupplyShipment? FactorySupply { get; init; }
     public RegionalStockTrip? RegionalStock { get; init; }
 }

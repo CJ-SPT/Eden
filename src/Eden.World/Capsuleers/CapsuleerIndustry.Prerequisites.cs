@@ -161,7 +161,8 @@ internal sealed partial class CapsuleerIndustry
                 (int)Math.Min(rounded, int.MaxValue),
                 recipe.OutputQuantity,
                 recipe.Seconds,
-                blueprint.BlueprintRuns
+                blueprint.BlueprintRuns,
+                world.Settings.Capsuleers.IndustryRoutine.MaximumProductionRuns
             );
             if (runs <= 0)
             {

@@ -44,6 +44,7 @@ internal sealed partial class CapsuleerIndustry
         int station = pilot.StationId;
         long balance = WalletBalance(world, id);
         bool funded = CapsuleerRefitFunding.Applies(world, id);
+        var policy = world.Settings.Capsuleers.CareerRoutine;
         if (
             (!funded && balance <= 0)
             || pilot.Position is not null
@@ -56,13 +57,13 @@ internal sealed partial class CapsuleerIndustry
         }
         var stock = Hangar(world, id, station).Where(item => !item.Singleton).ToLookup(item => item.TypeId);
         int ready = CompleteKits(parts, stock);
-        if (ready >= CapsuleerWorkRules.MinimumHuntingReplacements)
+        if (ready >= policy.HuntingReserveKits)
         {
             return false;
         }
         // Keep enough capital for repairs, consumables and normal work after replenishing a spare.
         decimal capital = parts.Sum(part => (decimal)ReferencePrice(catalog, part.TypeId) * part.Quantity);
-        decimal budget = Math.Min(balance - capital, balance / RattingRules.BudgetDivisor);
+        decimal budget = Math.Min(balance - capital, policy.PersonalBudget(balance, policy.HuntReserveBudgetPercent));
         if (capital <= 0 || (!funded && budget <= 0))
         {
             return false;

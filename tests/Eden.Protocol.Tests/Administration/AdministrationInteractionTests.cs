@@ -223,6 +223,11 @@ public sealed partial class AdministrationTests
     [InlineData(nameof(SettingsForm.BotPatrolSoloPatrolSeconds), "Solo patrol time (seconds)", "600", "240")]
     [InlineData(nameof(SettingsForm.BotCombatGangFormationPercent), "Gang formation chance (%)", "Use ordinary roam chance", "25")]
     [InlineData(nameof(SettingsForm.BotRegionalOperationMaximumJumps), "Regional offense and escort radius (jumps)", "3", "2")]
+    [InlineData(nameof(SettingsForm.BotIndustryMaximumProductionRuns), "Demand manufacturing runs per job", "5", "2")]
+    [InlineData(nameof(SettingsForm.BotCareerPvpFitReviewSeconds), "Dedicated PvP fit review (seconds)", "300", "60")]
+    [InlineData(nameof(SettingsForm.BotCareerReplacementOrderDays), "Replacement market order duration", "7", "3")]
+    [InlineData(nameof(SettingsForm.BotOrganizationRecruitmentJumps), "Recruitment search radius (jumps)", "7", "4")]
+    [InlineData(nameof(SettingsForm.BotOrganizationSovereigntySupplyMaximumJumps), "Sovereignty supply radius (jumps)", "3", "2")]
     public async Task AStandaloneBotRoutineEditStagesAndReportsThePendingChange(string field, string label, string previous, string entered)
     {
         await using var fixture = await Fixture.Start();
@@ -354,7 +359,7 @@ public sealed partial class AdministrationTests
         internal Element Input(string property) =>
             Elements(Root)
                 .Single(element =>
-                    element.Name == "input"
+                    (element.Name is "input" or "select")
                     && element.Attributes.GetValueOrDefault("name") is string name
                     && name.EndsWith("." + property, StringComparison.Ordinal)
                 );

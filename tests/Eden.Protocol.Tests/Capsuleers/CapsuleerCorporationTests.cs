@@ -40,6 +40,54 @@ public sealed class CapsuleerCorporationTests
     private const long Human = 90000001;
 
     [Fact]
+    public void ConfiguredFoundingRosterTaxAndReviewApplyToTheNextCharter()
+    {
+        using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
+        PrepareExistingSave(fixture);
+        var configuration = new WorldConfigurationStore(fixture.Database, fixture.Clock);
+        var state = configuration.Read();
+        var draft = state.Active.Draft;
+        var settings = new CapsuleerOrganizationPolicy
+        {
+            CorporationFoundingRoster = 1,
+            CorporationBountyTaxPercent = 27,
+            RecruitmentReviewMinutes = 3,
+        };
+        configuration.Save(
+            state.Generation,
+            draft with
+            {
+                Settings = draft.Settings with { Capsuleers = draft.Settings.Capsuleers with { OrganizationRoutine = settings } },
+            },
+            "custom corporation founding"
+        );
+        WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        using var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
+        using CatalogDbContext catalog = new(fixture.Database.CatalogPath);
+        using var world = host.GetRequiredService<LiveWorld>().Economy.Begin(TransactionParticipants.None);
+        long founder = world
+            .Filter<SavedCapsuleerAgent>(agent => agent.CommunitySystemId == Home)
+            .OrderBy(agent => agent.PilotId)
+            .First()
+            .PilotId;
+        foreach (var other in world.Set<SavedCapsuleerAgent>().Where(agent => agent.PilotId != founder).ToArray())
+        {
+            if (world.Set<SavedCapsuleerSuspension>().Find(other.PilotId) is null)
+            {
+                world.Add(new SavedCapsuleerSuspension { PilotId = other.PilotId });
+            }
+        }
+        Assert.True(CapsuleerCorporations.Place(world, catalog, fixture.Database, founder, fixture.Clock.Now));
+        var charter = Assert.Single(world.Set<SavedCorporation>());
+        Assert.Equal(.27, charter.Snapshot(1).Details.TaxRate);
+        Assert.Equal(
+            CapsuleerRecruitmentRules.ReviewDelay(founder, settings).Ticks,
+            CapsuleerCorporations.Organization(world, founder).DueTicks
+        );
+        Assert.Equal(CorporationRules.CreationFeeCents, Assert.Single(world.Set<SavedWalletLedger>()).AmountCents);
+    }
+
+    [Fact]
     public void SeededCharterIdentitiesHaveVarietyAndResolveCollisions()
     {
         HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);

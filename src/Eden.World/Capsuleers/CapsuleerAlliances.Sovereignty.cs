@@ -23,10 +23,13 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerAlliances
 {
-    private static readonly CatalogDefinition<int[]> s_firstClaimSystems = new(
-        "capsuleer-first-claim-systems",
-        (catalog, headquarters) => FirstClaimSystems(catalog, headquarters, CapsuleerAllianceRules.FirstClaimMaximumJumps)
-    );
+    private static readonly CatalogDefinition<int[]>[] s_firstClaimSystems = Enumerable
+        .Range(0, CapsuleerOrganizationPolicy.MaximumClaimJumps + 1)
+        .Select(jumps => new CatalogDefinition<int[]>(
+            $"capsuleer-first-claim-systems-{jumps}",
+            (catalog, headquarters) => FirstClaimSystems(catalog, headquarters, jumps)
+        ))
+        .ToArray();
 
     private bool TryProcureClaimHub(EconomyTransaction world, CatalogDbContext catalog, SavedCorporation corporation, long now)
     {
@@ -45,8 +48,9 @@ internal sealed partial class CapsuleerAlliances
         {
             return false;
         }
+        var policy = world.Settings.Capsuleers.OrganizationRoutine;
         int memberCount = world.Filter<SavedAllianceMember>(row => row.AllianceId == alliance.Id).Count();
-        if (memberCount < CapsuleerAllianceRules.FoundingCorporations)
+        if (memberCount < policy.SovereigntyMinimumCorporations)
         {
             return false;
         }
@@ -88,7 +92,7 @@ internal sealed partial class CapsuleerAlliances
                     stationId,
                     corporation,
                     [new(hubType, price, 1)],
-                    CapsuleerAllianceRules.FirstHubOrderDays
+                    policy.SovereigntyHubBidDays
                 );
                 world.AfterCommit(() => marketSignal.Changed());
                 return true;
@@ -127,6 +131,7 @@ internal sealed partial class CapsuleerAlliances
             return UnclaimedSites(world, catalog, headquarters);
         }
 
+        var nearby = NearbyClaimSites(catalog, headquarters, world.Settings.Capsuleers.OrganizationRoutine.SovereigntyClaimMaximumJumps);
         return world
             .Filter<SavedSovereigntyCampaignCredit>(row => row.AllianceId == alliance)
             .AsEnumerable()
@@ -134,11 +139,12 @@ internal sealed partial class CapsuleerAlliances
             .OrderByDescending(row => row.VictoryAt)
             .ThenBy(row => row.SystemId)
             .Select(row => row.SystemId)
-            .Where(system => NearbyClaimSites(catalog, headquarters).Contains(system) && UnoccupiedClaimSite(world, catalog, system));
+            .Where(system => nearby.Contains(system) && UnoccupiedClaimSite(world, catalog, system));
     }
 
     internal static IEnumerable<int> UnclaimedSites(WorldAction world, CatalogDbContext catalog, int headquarters) =>
-        NearbyClaimSites(catalog, headquarters).Where(system => UnoccupiedClaimSite(world, catalog, system));
+        NearbyClaimSites(catalog, headquarters, world.Settings.Capsuleers.OrganizationRoutine.SovereigntyClaimMaximumJumps)
+            .Where(system => UnoccupiedClaimSite(world, catalog, system));
 
     private static bool UnoccupiedClaimSite(WorldAction world, CatalogDbContext catalog, int system) =>
         world.Settings.Capsuleers.CanWork(catalog.Definitions, system) && !PilotEntosisStore.HasHub(world, system);
@@ -156,8 +162,11 @@ internal sealed partial class CapsuleerAlliances
             ? alliance.Id
             : null;
 
-    internal static IReadOnlyList<int> NearbyClaimSites(CatalogDbContext catalog, int headquarters) =>
-        catalog.Definition(s_firstClaimSystems, headquarters);
+    internal static IReadOnlyList<int> NearbyClaimSites(
+        CatalogDbContext catalog,
+        int headquarters,
+        int maximumJumps = CapsuleerAllianceRules.FirstClaimMaximumJumps
+    ) => catalog.Definition(s_firstClaimSystems[maximumJumps], headquarters);
 
     private static bool HasHubSupply(WorldAction world, SavedCorporation corporation, long now)
     {

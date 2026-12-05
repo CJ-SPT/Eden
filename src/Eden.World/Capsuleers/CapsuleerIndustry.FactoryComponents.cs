@@ -54,7 +54,13 @@ internal sealed partial class CapsuleerIndustry
                 .ThenByDescending(item => item.MaterialEfficiency)
                 .FirstOrDefault();
             int roundedDemand = (int)Math.Min(int.MaxValue, (long)shortage + recipe.OutputQuantity - 1);
-            int runs = CapsuleerIndustryRules.DemandRuns(roundedDemand, recipe.OutputQuantity, recipe.Seconds, blueprint?.BlueprintRuns);
+            int runs = CapsuleerIndustryRules.DemandRuns(
+                roundedDemand,
+                recipe.OutputQuantity,
+                recipe.Seconds,
+                blueprint?.BlueprintRuns,
+                world.Settings.Capsuleers.IndustryRoutine.MaximumProductionRuns
+            );
             if (runs <= 0)
             {
                 continue;
@@ -123,7 +129,8 @@ internal sealed partial class CapsuleerIndustry
         IReadOnlyDictionary<int, int> missing,
         SavedCorporation? sponsor = null
     ) =>
-        hangar.Any(item =>
+        world.Settings.Capsuleers.IndustryRoutine.Reprocessing
+        && hangar.Any(item =>
             catalog.Definitions.Items.GetValueOrDefault(item.TypeId)?.CategoryId == (int)InventoryCategory.Asteroid
             && refinery.RefineForProduction(world, catalog, factory.PilotId, factory.StationId, item, missing, sponsor)
         );

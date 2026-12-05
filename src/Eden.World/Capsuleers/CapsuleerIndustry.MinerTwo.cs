@@ -129,7 +129,12 @@ internal sealed partial class CapsuleerIndustry
         var invented = hangar.Concat(copies).FirstOrDefault(item => item.TypeId == Rules.InventedBlueprint && item.BlueprintRuns > 0);
         var inputCopy = copies.FirstOrDefault(item => item.TypeId == Rules.Original);
         var original = hangar.FirstOrDefault(item => item.TypeId == Rules.Original && item.BlueprintRuns < 0);
-        int runs = Math.Min(Rules.BatchSize, invented?.BlueprintRuns ?? recipe.InventedRuns);
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
+        if (invented is null && !routine.Invention)
+        {
+            return null;
+        }
+        int runs = Math.Min(routine.MaximumProductionRuns, invented?.BlueprintRuns ?? recipe.InventedRuns);
         var bid = bids.FirstOrDefault();
         if (bid is not null)
         {
@@ -238,7 +243,7 @@ internal sealed partial class CapsuleerIndustry
                 return false;
             }
             bool needsMorphite = missing.ContainsKey(CapsuleerIndustryRules.Morphite);
-            var ore = needsMorphite ? MercoxitNeeds(catalog, operatorPilot, corporation, hangar) : [];
+            var ore = needsMorphite && routine.Reprocessing ? MercoxitNeeds(catalog, operatorPilot, corporation, hangar) : [];
             if (ore.Length > 0)
             {
                 if (BuyLocalMercoxit(world, catalog, operatorPilot, corporation, ore))
@@ -258,7 +263,7 @@ internal sealed partial class CapsuleerIndustry
                     return changed;
                 }
             }
-            if (s_minerTwoReactionComponents.Any(missing.ContainsKey))
+            if (routine.MoonReactions && s_minerTwoReactionComponents.Any(missing.ContainsKey))
             {
                 if (bid is not null && FindMoonSupply(world, catalog, operatorPilot, hangar, missing) is { } moon)
                 {

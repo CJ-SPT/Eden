@@ -305,6 +305,10 @@ public sealed class WorldConfigurationTests
         capsuleers.Remove("patrol");
         capsuleers.Remove("combatRoutine");
         capsuleers.Remove("regionalRoutine");
+        capsuleers.Remove("preparationRoutine");
+        capsuleers.Remove("industryRoutine");
+        capsuleers.Remove("careerRoutine");
+        capsuleers.Remove("organizationRoutine");
         var imported = store.Import(original.Generation, legacy.ToJsonString(), "legacy bot settings");
         Assert.Equal(defaults, imported.Pending!.Draft.Settings.Capsuleers);
 
@@ -316,6 +320,14 @@ public sealed class WorldConfigurationTests
             Patrol = defaults.Patrol with { ExpeditionRoamingPercent = 65, CampClosedSeconds = 0 },
             CombatRoutine = defaults.CombatRoutine with { GangFormationPercent = 15, SpareMagazines = 2 },
             RegionalRoutine = defaults.RegionalRoutine with { Raids = false, DefenseMaximumJumps = 1 },
+            PreparationRoutine = defaults.PreparationRoutine with
+            {
+                PrepareLowsec = false,
+                Priority = CapsuleerPreparationPriority.HighsecFirst,
+            },
+            IndustryRoutine = defaults.IndustryRoutine with { MaximumProductionRuns = 3, ResearchAgents = false },
+            CareerRoutine = defaults.CareerRoutine with { PersonalSpendingReserveIsk = 5000, ReplacementOrderDays = 3 },
+            OrganizationRoutine = defaults.OrganizationRoutine with { RecruitmentJumps = 4, SovereigntyDefense = false },
         };
         var draft = original.Active.Draft with { Settings = original.Active.Draft.Settings with { Capsuleers = tuned } };
         var invalidPolicy = tuned with { Pve = tuned.Pve with { MaximumBelts = 0 } };

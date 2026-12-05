@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Eden.Gameplay.Industry;
 using Eden.Gameplay.Planetary;
 using Eden.Gameplay.Structures;
@@ -6,7 +7,7 @@ namespace Eden.Gameplay.Capsuleers;
 
 public static class CapsuleerIndustryRules
 {
-    private const int MaximumDemandRuns = 5;
+    public const int DefaultDemandRuns = 5;
     public const int MaximumFactorySupplyJumps = 3;
     public const int MaximumResearchSupplyJumps = 12;
     public const int ResearchCourierFieldLevel = 4;
@@ -16,11 +17,11 @@ public static class CapsuleerIndustryRules
     public const int MaximumPlanetarySupplyJumps = 8;
     public const int MaximumRefinerySupplyJumps = 8;
 
-    public static int DemandRuns(int demand, int unitsPerRun, long secondsPerRun, int? licensedRuns)
+    public static int DemandRuns(int demand, int unitsPerRun, long secondsPerRun, int? licensedRuns, int maximumRuns = DefaultDemandRuns)
     {
         int runLimit = licensedRuns is >= 0
-            ? Math.Min(MaximumDemandRuns, licensedRuns.Value)
-            : (int)Math.Min(MaximumDemandRuns, Math.Ceiling((double)IndustryDefinitions.MaximumJobSeconds / secondsPerRun));
+            ? Math.Min(maximumRuns, licensedRuns.Value)
+            : (int)Math.Min(maximumRuns, Math.Ceiling((double)IndustryDefinitions.MaximumJobSeconds / secondsPerRun));
         return demand > 0 ? Math.Min(runLimit, Math.Max(1, demand / unitsPerRun)) : 0;
     }
 }
@@ -41,20 +42,28 @@ public sealed record FactorySupplyRequest(int CorporationId, int StationId, Fact
 
 public sealed record FactorySupplyShipment(long ManufacturerId, int FactoryStationId, int SupplierStationId, long? DemandOrderId)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PlannedMaximumJumps { get; init; }
     public FactoryResearchSource? Research { get; init; }
     public FactoryPlanetaryVisit? Planetary { get; init; }
     public FactoryRefineryVisit? Refinery { get; init; }
     public FactoryMoonSupply? MoonSupply { get; init; }
     public bool Mercoxit { get; init; }
     public int MaximumJumps =>
-        Research is not null ? CapsuleerIndustryRules.MaximumResearchSupplyJumps
-        : MoonSupply is not null ? CapsuleerIndustryRules.MaximumRefinerySupplyJumps
-        : Mercoxit ? CapsuleerIndustryRules.MaximumMercoxitSupplyJumps
-        : CapsuleerIndustryRules.MaximumFactorySupplyJumps;
+        PlannedMaximumJumps
+        ?? (
+            Research is not null ? CapsuleerIndustryRules.MaximumResearchSupplyJumps
+            : Planetary is not null ? CapsuleerIndustryRules.MaximumPlanetarySupplyJumps
+            : MoonSupply is not null || Refinery is not null ? CapsuleerIndustryRules.MaximumRefinerySupplyJumps
+            : Mercoxit ? CapsuleerIndustryRules.MaximumMercoxitSupplyJumps
+            : CapsuleerIndustryRules.MaximumFactorySupplyJumps
+        );
 }
 
 public sealed record FactoryMoonSupply(long StructureId, long OperatorId, int StationId, FactoryMoonMaterial[] Materials)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PlannedMaximumJumps { get; init; }
     public StructureService Service { get; init; } = StructureService.CompositeReactions;
     public bool UseExistingServices { get; init; }
 }
@@ -84,7 +93,11 @@ public sealed record FactoryPlanetaryProduction(
     int CenterType,
     int MachineType,
     long ReadyAt = 0
-);
+)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? PlannedMaximumJumps { get; init; }
+}
 
 public sealed record FactoryPlanetaryVisit(FactoryPlanetaryProduction Production, PlanetaryVisitPhase Phase, FreightStack[]? Inputs = null);
 

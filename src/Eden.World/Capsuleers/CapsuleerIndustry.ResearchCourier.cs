@@ -66,7 +66,7 @@ internal sealed partial class CapsuleerIndustry
         }
         var suppliers = catalog.Definitions.GlobalDefinition(s_researchSuppliers);
         var pilot = world.Pilots.Find(courier.PilotId)!;
-        int maximumJumps = CapsuleerIndustryRules.MaximumResearchSupplyJumps;
+        int maximumJumps = world.Settings.Capsuleers.IndustryRoutine.ResearchSupplyJumps;
         var reachable = NearbySystems(catalog, courier.SystemId, maximumJumps);
         var factory = catalog.RequireStation(request.StationId);
         reachable.IntersectWith(NearbySystems(catalog, factory.SolarSystemId, maximumJumps));
@@ -124,6 +124,7 @@ internal sealed partial class CapsuleerIndustry
                         FactorySupply = new(manufacturer, request.StationId, station, null)
                         {
                             Research = new(agent.Id, supplier.Field.SkillId, shortage.Need.TypeId),
+                            PlannedMaximumJumps = maximumJumps == CapsuleerIndustryRules.MaximumResearchSupplyJumps ? null : maximumJumps,
                         },
                     },
                     outbound

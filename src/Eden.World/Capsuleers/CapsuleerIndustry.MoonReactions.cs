@@ -114,7 +114,8 @@ internal sealed partial class CapsuleerIndustry
     internal void RefineMoonFeed(EconomyTransaction world, CatalogDbContext catalog, DockedPilot pilot, bool sponsored)
     {
         if (
-            pilot.StationId == 0
+            !world.Settings.Capsuleers.IndustryRoutine.Reprocessing
+            || pilot.StationId == 0
             || Employer(world, pilot.PilotId, pilot.CorpId) is not { } corporation
             || !world
                 .Filter<SavedStructure>(structure => structure.CorporationId == pilot.CorpId)
@@ -162,6 +163,10 @@ internal sealed partial class CapsuleerIndustry
         long now
     )
     {
+        if (!world.Settings.Capsuleers.IndustryRoutine.MoonReactions)
+        {
+            return null;
+        }
         var supply = AssignedMoonSupply(world, pilot, now);
         var service = supply?.StructureId == structure.Id ? supply.Service : StructureService.CompositeReactions;
         if (!CanRunReaction(world, catalog, pilot, structure, service))

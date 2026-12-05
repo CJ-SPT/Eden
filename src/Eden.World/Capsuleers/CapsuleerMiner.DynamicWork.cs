@@ -88,7 +88,7 @@ internal sealed partial class CapsuleerMiner
         {
             return false;
         }
-        if (CapsuleerIndustry.ReadyHuntReplacements(world, catalog, Pilot, combat) < CapsuleerWorkRules.MinimumHuntingReplacements)
+        if (CapsuleerIndustry.ReadyHuntReplacements(world, catalog, Pilot, combat) < policy.CareerRoutine.HuntingReserveKits)
         {
             _operation.MarketChanged |= industry.TryReplenishHuntReserve(world, catalog, Pilot, now, combat);
             return WaitForHuntReserve();

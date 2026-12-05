@@ -31,6 +31,11 @@ internal sealed partial class CapsuleerHauler
     )
     {
         defenseNeeded = false;
+        var policy = world.Settings.Capsuleers;
+        if (!policy.OrganizationRoutine.SovereigntyDefense)
+        {
+            return false;
+        }
         var avoided = AvoidedSupplierSystems();
         var hull = (HullClass)Pilot.ShipGroupId;
         var reserved = active
@@ -54,8 +59,8 @@ internal sealed partial class CapsuleerHauler
                 target.SystemId,
                 module.HasValue ? hull : HullClass.Hauler,
                 avoided,
-                TrafficJourneyRules.MaximumJumps,
-                policy: world.Settings.Capsuleers
+                policy.OrganizationRoutine.SovereigntyDefenseMaximumJumps,
+                policy: policy
             );
             if (route is null)
             {
@@ -98,6 +103,11 @@ internal sealed partial class CapsuleerHauler
     )
     {
         needsSupply = false;
+        var policy = world.Settings.Capsuleers;
+        if (!policy.OrganizationRoutine.SovereigntyUpkeep)
+        {
+            return false;
+        }
         var avoided = AvoidedSupplierSystems();
         foreach (var claim in holdings)
         {
@@ -111,8 +121,8 @@ internal sealed partial class CapsuleerHauler
                 claim.SystemId,
                 (HullClass)Pilot.ShipGroupId,
                 avoided,
-                CapsuleerAllianceRules.FirstClaimMaximumJumps,
-                policy: world.Settings.Capsuleers
+                policy.OrganizationRoutine.SovereigntySupplyMaximumJumps,
+                policy: policy
             );
             if (route is null)
             {
@@ -207,8 +217,13 @@ internal sealed partial class CapsuleerHauler
         bool prepare
     )
     {
+        var policy = world.Settings.Capsuleers;
         var pilot = world.Pilots.Find(pilotId)!;
-        if (Live is not { } live || FittedEntosisModule(world, catalog, pilot) is not { } link)
+        if (
+            !policy.OrganizationRoutine.SovereigntyDefense
+            || Live is not { } live
+            || FittedEntosisModule(world, catalog, pilot) is not { } link
+        )
         {
             ClearSovereigntyStandby();
             return false;
@@ -277,8 +292,8 @@ internal sealed partial class CapsuleerHauler
                     claim.SystemId,
                     (HullClass)hull.GroupId,
                     avoided,
-                    TrafficJourneyRules.MaximumJumps,
-                    policy: world.Settings.Capsuleers
+                    policy.OrganizationRoutine.SovereigntyDefenseMaximumJumps,
+                    policy: policy
                 )
                     is not null
             );

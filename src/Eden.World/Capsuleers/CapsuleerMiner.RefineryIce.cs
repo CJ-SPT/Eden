@@ -22,7 +22,7 @@ internal sealed partial class CapsuleerMiner
                 Pilot.StationId,
                 supply.StationId,
                 (HullClass)Pilot.ShipGroupId,
-                maximumJumps: CapsuleerIndustryRules.MaximumRefinerySupplyJumps,
+                maximumJumps: supply.PlannedMaximumJumps ?? CapsuleerIndustryRules.MaximumRefinerySupplyJumps,
                 policy: database.Settings.Capsuleers
             )
                 is not { } route

@@ -23,7 +23,7 @@ internal sealed partial class CapsuleerIndustry
         double free
     )
     {
-        int maximum = CapsuleerIndustryRules.MaximumRefinerySupplyJumps;
+        int maximum = world.Settings.Capsuleers.IndustryRoutine.RefinerySupplyJumps;
         if (
             Employer(world, supply.OperatorId, employer.Id) is null
             || MoonPickup(world, catalog, supply, free).Length == 0
@@ -54,6 +54,7 @@ internal sealed partial class CapsuleerIndustry
         var shipment = new FactorySupplyShipment(factory, request.StationId, supply.StationId, request.Demand?.OrderId)
         {
             MoonSupply = supply,
+            PlannedMaximumJumps = maximum == CapsuleerIndustryRules.MaximumRefinerySupplyJumps ? null : maximum,
         };
         return new(new(employer.Id, 0) { FactorySupply = shipment }, route);
     }

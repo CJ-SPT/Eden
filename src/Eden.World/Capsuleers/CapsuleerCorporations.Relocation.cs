@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Eden.Data.World.Corporations;
 using Eden.Data.World.Inventory;
 using Eden.Gameplay.Capsuleers;
@@ -15,6 +16,8 @@ internal sealed record RelocationCargo(long ItemId, int Quantity);
 
 internal sealed record CapsuleerRelocation(int CorporationId, int HeadquartersId, int DestinationId)
 {
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public int? MaximumJumps { get; init; }
     public long ShipId { get; init; }
     public int SourceId { get; init; }
     public int[] Systems { get; init; } = [];
@@ -49,10 +52,14 @@ internal static partial class CapsuleerCorporations
         {
             return organization with { OperatingStationId = destination };
         }
-        return RelocationRoute(catalog, source, destination, hull, policy) is not null
+        int maximumJumps = policy.OrganizationRoutine.RelocationJumps;
+        return RelocationRoute(catalog, source, destination, hull, maximumJumps, policy) is not null
             ? organization with
             {
-                Relocation = new(corporation.Id, corporation.StationId, destination),
+                Relocation = new(corporation.Id, corporation.StationId, destination)
+                {
+                    MaximumJumps = maximumJumps == CapsuleerOrganizationPolicy.Default.RelocationJumps ? null : maximumJumps,
+                },
             }
             : organization;
     }
@@ -89,7 +96,15 @@ internal static partial class CapsuleerCorporations
         {
             return null;
         }
-        var route = RelocationRoute(catalog, pilot.StationId, move.DestinationId, (HullClass)pilot.ShipGroupId, policy, avoided);
+        var route = RelocationRoute(
+            catalog,
+            pilot.StationId,
+            move.DestinationId,
+            (HullClass)pilot.ShipGroupId,
+            move.MaximumJumps ?? CapsuleerOrganizationPolicy.Default.RelocationJumps,
+            policy,
+            avoided
+        );
         if (route is null)
         {
             SaveOrganization(world, pilot.PilotId, organization with { Relocation = null });
@@ -160,19 +175,12 @@ internal static partial class CapsuleerCorporations
         int source,
         int destination,
         HullClass hull,
+        int maximumJumps,
         CapsuleerPopulationPolicy policy,
         IReadOnlySet<int>? avoided = null
     ) =>
         catalog.FindStation(source) is not null && catalog.FindStation(destination) is not null
-            ? CapsuleerTrafficRoutes.ToStation(
-                catalog,
-                source,
-                destination,
-                hull,
-                avoided,
-                maximumJumps: CapsuleerRecruitmentRules.MaximumJumps,
-                policy: policy
-            )
+            ? CapsuleerTrafficRoutes.ToStation(catalog, source, destination, hull, avoided, maximumJumps: maximumJumps, policy: policy)
             : null;
 
     private static RelocationCargo[] PackRelocation(WorldAction world, CatalogDbContext catalog, DockedPilot pilot, long now)

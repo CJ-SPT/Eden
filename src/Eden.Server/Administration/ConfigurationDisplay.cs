@@ -106,6 +106,82 @@ internal static class ConfigurationDisplay
         ["capsuleers.anomalyRatting"] = "Run ordinary combat anomalies",
         ["capsuleers.exploration"] = "Explore data and relic sites",
         ["capsuleers.wreckSalvage"] = "Salvage NPC wrecks",
+        ["capsuleers.industryRoutine.demandManufacturing"] = "Manufacture for market demand",
+        ["capsuleers.industryRoutine.ammunitionProduction"] = "Manufacture depot ammunition",
+        ["capsuleers.industryRoutine.invention"] = "Copy blueprints and run invention",
+        ["capsuleers.industryRoutine.reprocessing"] = "Reprocess owned ore",
+        ["capsuleers.industryRoutine.planetaryProduction"] = "Assign planetary production",
+        ["capsuleers.industryRoutine.moonRefineries"] = "Establish refinery and extraction supply",
+        ["capsuleers.industryRoutine.moonReactions"] = "Run refinery reactions",
+        ["capsuleers.industryRoutine.maximumProductionRuns"] = "Demand manufacturing runs per job",
+        ["capsuleers.industryRoutine.ammunitionProductionRuns"] = "Ammunition runs per job",
+        ["capsuleers.industryRoutine.planetaryRetrySeconds"] = "Planetary production retry (seconds)",
+        ["capsuleers.industryRoutine.ammunitionSupply"] = "Collect depot ammunition",
+        ["capsuleers.industryRoutine.factoryMaterialSupply"] = "Collect factory materials",
+        ["capsuleers.industryRoutine.researchAgents"] = "Source datacores from R&D agents",
+        ["capsuleers.industryRoutine.regionalProcurement"] = "Procure regional stock",
+        ["capsuleers.industryRoutine.ammunitionSupplierJumps"] = "Ammunition supplier radius (jumps)",
+        ["capsuleers.industryRoutine.ammunitionDepotReorderQuantity"] = "Ammunition depot reorder threshold (rounds)",
+        ["capsuleers.industryRoutine.ammunitionShipmentQuantity"] = "Ammunition shipment target (rounds)",
+        ["capsuleers.industryRoutine.factorySupplyJumps"] = "Factory material search (jumps)",
+        ["capsuleers.industryRoutine.researchSupplyJumps"] = "Research agent search (jumps)",
+        ["capsuleers.industryRoutine.planetarySupplyJumps"] = "Planetary supply search (jumps)",
+        ["capsuleers.industryRoutine.refinerySupplyJumps"] = "Refinery supply search (jumps)",
+        ["capsuleers.industryRoutine.regionalSupplierJumps"] = "Regional supplier radius (jumps)",
+        ["capsuleers.industryRoutine.regionalBudgetPercent"] = "Regional stock budget (% of corporation balance)",
+        ["capsuleers.industryRoutine.personalContributionPercent"] = "Personal factory contribution (% of wallet)",
+        ["capsuleers.industryRoutine.regionalReviewSeconds"] = "Regional procurement review (seconds)",
+        ["capsuleers.industryRoutine.regionalBidSeconds"] = "Regional purchase bid window (seconds)",
+        ["capsuleers.careerRoutine.trainCareerSkills"] = "Train bot career skills",
+        ["capsuleers.careerRoutine.preferHuntingOverNewIndustry"] = "Prefer ready hunts over new factory work",
+        ["capsuleers.careerRoutine.advanceCareerHulls"] = "Upgrade bot work ships",
+        ["capsuleers.careerRoutine.recoverAtTradeHubs"] = "Travel to trade hubs after a loss",
+        ["capsuleers.careerRoutine.foundationSkillLevel"] = "Foundation skill target (level)",
+        ["capsuleers.careerRoutine.skillbookBudgetPercent"] = "Skillbook budget (% of wallet)",
+        ["capsuleers.careerRoutine.personalSpendingReserveIsk"] = "Personal spending reserve (ISK)",
+        ["capsuleers.careerRoutine.earnedPvpBudgetPercent"] = "Dedicated PvP fit budget (% of spendable funds)",
+        ["capsuleers.careerRoutine.pvpFitReviewSeconds"] = "Dedicated PvP fit review (seconds)",
+        ["capsuleers.careerRoutine.pvpSupplierReviewSeconds"] = "Dedicated PvP supplier retry (seconds)",
+        ["capsuleers.careerRoutine.pvpShoppingMaximumJumps"] = "PvP fitting market radius (jumps)",
+        ["capsuleers.careerRoutine.huntingReserveKits"] = "Hunting reserve kits",
+        ["capsuleers.careerRoutine.huntReserveBudgetPercent"] = "Hunting reserve budget (% of wallet)",
+        ["capsuleers.careerRoutine.earnedHuntRetrySeconds"] = "Paid hunt review (seconds)",
+        ["capsuleers.careerRoutine.regionalReplacementMaximumJumps"] = "Regional replacement radius (jumps)",
+        ["capsuleers.careerRoutine.replacementBidWindowSeconds"] = "Ship replacement bid window (seconds)",
+        ["capsuleers.careerRoutine.replacementStockRetrySeconds"] = "Ship replacement stock retry (seconds)",
+        ["capsuleers.careerRoutine.replacementPriceLimitPercent"] = "Replacement price limit (% of reference)",
+        ["capsuleers.careerRoutine.replacementOrderDays"] = "Replacement market order duration",
+        ["capsuleers.organizationRoutine.corporationFoundingRoster"] = "Pilots required to found a corporation",
+        ["capsuleers.organizationRoutine.corporationAdvertisementTarget"] = "Advertised corporation membership target",
+        ["capsuleers.organizationRoutine.corporationBountyTaxPercent"] = "New corporation bounty tax (%)",
+        ["capsuleers.organizationRoutine.miningRecruitmentTarget"] = "Target mining members",
+        ["capsuleers.organizationRoutine.haulingRecruitmentTarget"] = "Target hauling members",
+        ["capsuleers.organizationRoutine.combatRecruitmentTarget"] = "Target combat members",
+        ["capsuleers.organizationRoutine.recruitmentJumps"] = "Recruitment search radius (jumps)",
+        ["capsuleers.organizationRoutine.relocationJumps"] = "Relocation range (jumps)",
+        ["capsuleers.organizationRoutine.recruitmentReviewMinutes"] = "Recruitment review base (minutes)",
+        ["capsuleers.organizationRoutine.recruitmentOfferMinutes"] = "Recruitment offer delay (minutes)",
+        ["capsuleers.organizationRoutine.recruitmentApplicationMinutes"] = "Bot application lifetime (minutes)",
+        ["capsuleers.organizationRoutine.recruitmentAdvertDays"] = "Paid recruitment advert duration (days)",
+        ["capsuleers.organizationRoutine.minimumTenureHours"] = "Minimum bot corporation tenure (hours)",
+        ["capsuleers.organizationRoutine.sustainedInterestMinutes"] = "Sustained recruitment interest (minutes)",
+        ["capsuleers.organizationRoutine.minimumSwitchImprovement"] = "Minimum employer score improvement",
+        ["capsuleers.organizationRoutine.allianceMinimumActiveMembers"] = "Active members required per alliance corporation",
+        ["capsuleers.organizationRoutine.allianceTargetCorporations"] = "Target bot alliance corporations",
+        ["capsuleers.organizationRoutine.alliancePartnerJumps"] = "Alliance partner search (jumps)",
+        ["capsuleers.organizationRoutine.allianceReviewSeconds"] = "Alliance review interval (seconds)",
+        ["capsuleers.organizationRoutine.sovereigntyDefense"] = "Dispatch sovereignty defenders",
+        ["capsuleers.organizationRoutine.sovereigntyUpkeep"] = "Assign sovereignty upkeep",
+        ["capsuleers.organizationRoutine.sovereigntyMinimumCorporations"] = "Corporations required for a first claim",
+        ["capsuleers.organizationRoutine.sovereigntyClaimMaximumJumps"] = "First sovereignty claim radius (jumps)",
+        ["capsuleers.organizationRoutine.sovereigntyDefenseMaximumJumps"] = "Sovereignty defense radius (jumps)",
+        ["capsuleers.organizationRoutine.sovereigntySupplyMaximumJumps"] = "Sovereignty supply radius (jumps)",
+        ["capsuleers.organizationRoutine.sovereigntyHubBidDays"] = "Sovereignty hub bid duration",
+        ["capsuleers.preparationRoutine.prepareHighsec"] = "Prepare unvisited highsec systems",
+        ["capsuleers.preparationRoutine.prepareLowsec"] = "Prepare unvisited lowsec systems",
+        ["capsuleers.preparationRoutine.prepareNullsec"] = "Prepare unvisited nullsec systems",
+        ["capsuleers.preparationRoutine.favorFrontierBorders"] = "Prioritize lowsec and nullsec borders",
+        ["capsuleers.preparationRoutine.priority"] = "First security band for background preparation",
         ["capsuleers.patrol.soloPatrolSeconds"] = "Solo patrol time (seconds)",
         ["capsuleers.patrol.soloMaximumGrids"] = "Solo patrol grids",
         ["capsuleers.patrol.soloPursuitMeters"] = "Solo pursuit range (metres)",
@@ -297,6 +373,10 @@ internal static class ConfigurationDisplay
                 || label.Key.StartsWith("capsuleers.patrol.", StringComparison.Ordinal)
                 || label.Key.StartsWith("capsuleers.combatRoutine.", StringComparison.Ordinal)
                 || label.Key.StartsWith("capsuleers.regionalRoutine.", StringComparison.Ordinal)
+                || label.Key.StartsWith("capsuleers.preparationRoutine.", StringComparison.Ordinal)
+                || label.Key.StartsWith("capsuleers.industryRoutine.", StringComparison.Ordinal)
+                || label.Key.StartsWith("capsuleers.careerRoutine.", StringComparison.Ordinal)
+                || label.Key.StartsWith("capsuleers.organizationRoutine.", StringComparison.Ordinal)
             )
             .Select(label => (label.Value, values[label.Key]));
     }
@@ -381,6 +461,12 @@ internal static class ConfigurationDisplay
         {
             values["capsuleers.combatRoutine.gangFormationPercent"] = "Use ordinary roam chance";
         }
+        values["capsuleers.preparationRoutine.priority"] = settings.Capsuleers.PreparationRoutine.Priority switch
+        {
+            CapsuleerPreparationPriority.HighsecFirst => "Highsec first",
+            CapsuleerPreparationPriority.LowsecFirst => "Lowsec first",
+            _ => "Nullsec first",
+        };
         return values;
 
         void Add(JsonElement group, string prefix)

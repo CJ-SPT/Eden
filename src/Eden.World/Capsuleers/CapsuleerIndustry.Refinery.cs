@@ -82,7 +82,8 @@ internal sealed partial class CapsuleerIndustry
     {
         request = null;
         if (
-            StructureCatalog.Read(catalog, AthanorType) is not { CoreTypeId: int core } profile
+            !world.Settings.Capsuleers.IndustryRoutine.MoonRefineries
+            || StructureCatalog.Read(catalog, AthanorType) is not { CoreTypeId: int core } profile
             || s_refineryServices.Any(type => catalog.FittingType(type) is null)
             || catalog.FittingType(core) is null
             || catalog.FittingType(NitrogenFuelBlock) is null
@@ -220,7 +221,7 @@ internal sealed partial class CapsuleerIndustry
             catalog,
             source,
             HullClass.Hauler,
-            maximumJumps: CapsuleerIndustryRules.MaximumRefinerySupplyJumps
+            maximumJumps: policy.IndustryRoutine.RefinerySupplyJumps
         );
         foreach (var (system, jumps) in reachable.Systems)
         {

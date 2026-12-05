@@ -154,7 +154,7 @@ internal sealed partial class CapsuleerIndustry
             {
                 continue;
             }
-            int runs = FactoryRuns(recipe.ProductTypeId);
+            int runs = FactoryRuns(recipe.ProductTypeId, world.Settings.Capsuleers.IndustryRoutine);
             if (
                 runs == 0
                 || blueprint.BlueprintRuns >= 0 && blueprint.BlueprintRuns < runs
@@ -217,11 +217,18 @@ internal sealed partial class CapsuleerIndustry
         return load.ToArray();
     }
 
-    private static int FactoryRuns(int product) =>
-        product == Ammo.ChargeType ? Ammo.ProductionRuns
-        : product == CapsuleerMinerTwoRules.Module ? CapsuleerMinerTwoRules.BatchSize
-        : CapsuleerReplacementRules.MerlinParts.Any(part => part.TypeId == product) ? 1
-        : 0;
+    private static int FactoryRuns(int product, CapsuleerIndustryRoutinePolicy policy) =>
+        product == Ammo.ChargeType
+            ? policy.AmmunitionProduction
+                ? policy.AmmunitionProductionRuns
+                : 0
+            : !policy.DemandManufacturing
+                ? 0
+                : product == CapsuleerMinerTwoRules.Module
+                    ? policy.MaximumProductionRuns
+                    : CapsuleerReplacementRules.MerlinParts.Any(part => part.TypeId == product)
+                        ? 1
+                        : 0;
 
     private void ProduceAtStructure(EconomyTransaction world, CatalogDbContext catalog, DockedPilot pilot, long now)
     {

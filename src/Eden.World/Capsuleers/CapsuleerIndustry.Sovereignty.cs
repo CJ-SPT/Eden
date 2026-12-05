@@ -215,7 +215,8 @@ internal sealed partial class CapsuleerIndustry
     )
     {
         if (
-            world.Set<SavedSovereigntyResourceHub>().Find(claim.HubId) is not { } hub
+            !world.Settings.Capsuleers.OrganizationRoutine.SovereigntyUpkeep
+            || world.Set<SavedSovereigntyResourceHub>().Find(claim.HubId) is not { } hub
             || !HasConfiguredSovereigntyUpgrades(world, claim.HubId)
         )
         {

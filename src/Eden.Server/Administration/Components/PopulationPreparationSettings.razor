@@ -1,0 +1,49 @@
+@using Eden.Gameplay.Capsuleers
+
+<details class="routine-settings">
+    <summary>Unvisited system preparation settings</summary>
+    <div class="settings-fields">
+        <SettingField Label="Prepare unvisited highsec systems"
+                      Help="Allow automatic station preparation in unvisited high-security systems. On by default.">
+            <Control Context="field">
+                <InputCheckbox id="@field.Input" @bind-Value="Form.BotPreparationPrepareHighsec"
+                               aria-describedby="@field.Help" />
+            </Control>
+        </SettingField>
+        <SettingField Label="Prepare unvisited lowsec systems"
+                      Help="Allow automatic station preparation in unvisited low-security systems. On by default.">
+            <Control Context="field">
+                <InputCheckbox id="@field.Input" @bind-Value="Form.BotPreparationPrepareLowsec"
+                               aria-describedby="@field.Help" />
+            </Control>
+        </SettingField>
+        <SettingField Label="Prepare unvisited nullsec systems"
+                      Help="Allow automatic station preparation in unvisited null-security systems. On by default.">
+            <Control Context="field">
+                <InputCheckbox id="@field.Input" @bind-Value="Form.BotPreparationPrepareNullsec"
+                               aria-describedby="@field.Help" />
+            </Control>
+        </SettingField>
+        <SettingField Label="Prioritize lowsec and nullsec borders"
+                      Help="Start nearby communities on opposite sides of an eligible lowsec–nullsec gate before other systems in the same security band. On by default.">
+            <Control Context="field">
+                <InputCheckbox id="@field.Input" @bind-Value="Form.BotPreparationFavorFrontierBorders"
+                               aria-describedby="@field.Help" />
+            </Control>
+        </SettingField>
+        <SettingField Label="First security band for background preparation"
+                      Help="Choose the first eligible band when rotating the unvisited queue. Occupied systems still come first. The default is nullsec.">
+            <Control Context="field">
+                <InputSelect id="@field.Input" @bind-Value="Form.BotPreparationPriority" aria-describedby="@field.Help">
+                    <option value="@CapsuleerPreparationPriority.NullsecFirst">Nullsec first</option>
+                    <option value="@CapsuleerPreparationPriority.LowsecFirst">Lowsec first</option>
+                    <option value="@CapsuleerPreparationPriority.HighsecFirst">Highsec first</option>
+                </InputSelect>
+            </Control>
+        </SettingField>
+    </div>
+</details>
+
+@code {
+    [Parameter, EditorRequired] public SettingsForm Form { get; set; } = default!;
+}

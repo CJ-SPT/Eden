@@ -38,6 +38,10 @@ internal sealed partial class CapsuleerIndustry
         FactorySupplyRequest request
     )
     {
+        if (!world.Settings.Capsuleers.IndustryRoutine.MoonReactions)
+        {
+            return null;
+        }
         var recipes = catalog.Definitions.GlobalDefinition(s_reactionProducts);
         foreach (var service in recipes.Select(group => group.Key.Item1).Distinct())
         {
@@ -65,6 +69,10 @@ internal sealed partial class CapsuleerIndustry
         IReadOnlyDictionary<int, int> missing
     )
     {
+        if (!world.Settings.Capsuleers.IndustryRoutine.MoonReactions)
+        {
+            return null;
+        }
         var recipes = catalog.Definitions.GlobalDefinition(s_recipesByProduct);
         var reactionProducts = catalog.Definitions.GlobalDefinition(s_reactionProducts);
         var materials = s_minerTwoReactionComponents
@@ -98,6 +106,7 @@ internal sealed partial class CapsuleerIndustry
         bool existingServices
     )
     {
+        int maximumJumps = world.Settings.Capsuleers.IndustryRoutine.RefinerySupplyJumps;
         foreach (
             var structure in world
                 .Filter<SavedStructure>(structure => structure.CorporationId == factory.CorpId)
@@ -153,6 +162,7 @@ internal sealed partial class CapsuleerIndustry
                         {
                             Service = reactor,
                             UseExistingServices = existingServices,
+                            PlannedMaximumJumps = maximumJumps == CapsuleerIndustryRules.MaximumRefinerySupplyJumps ? null : maximumJumps,
                         };
                         if (
                             !existingServices
@@ -178,7 +188,7 @@ internal sealed partial class CapsuleerIndustry
                 start,
                 end,
                 HullClass.Hauler,
-                maximumJumps: CapsuleerIndustryRules.MaximumRefinerySupplyJumps,
+                maximumJumps: maximumJumps,
                 policy: world.Settings.Capsuleers
             );
     }
@@ -348,8 +358,10 @@ internal sealed partial class CapsuleerIndustry
     {
         purchases = null;
         iceProducts = [];
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
         if (
-            world.Set<SavedStructure>().Find(supply.StructureId) is not { } structure
+            !routine.MoonReactions
+            || world.Set<SavedStructure>().Find(supply.StructureId) is not { } structure
             || !CanDockAtFactory(world, catalog, pilot, structure)
             || pilot.StationId != supply.StationId
             || Employer(world, pilot.PilotId, pilot.CorpId) is not { } corporation
@@ -368,19 +380,20 @@ internal sealed partial class CapsuleerIndustry
         }
         var profile = StructureCatalog.Require(catalog, structure.TypeId);
         var site = new MoonRefinerySite(supply.StationId, structure.MoonId!.Value);
-        var service = supply.UseExistingServices
-            ? null
-            : NextRefineryWork(
-                world,
-                catalog,
-                pilot,
-                site,
-                structure,
-                profile,
-                profile.CoreTypeId!.Value,
-                now,
-                restockFracturedField: !CanRunReaction(world, catalog, pilot, structure, StructureService.CompositeReactions)
-            );
+        var service =
+            supply.UseExistingServices || !routine.MoonRefineries
+                ? null
+                : NextRefineryWork(
+                    world,
+                    catalog,
+                    pilot,
+                    site,
+                    structure,
+                    profile,
+                    profile.CoreTypeId!.Value,
+                    now,
+                    restockFracturedField: !CanRunReaction(world, catalog, pilot, structure, StructureService.CompositeReactions)
+                );
         if (
             service is { Work: RefineryWork.StartExtraction or RefineryWork.OnlineServices }
             || service is { Work: RefineryWork.Fuel } && Quantity(stationStock, service.ItemTypeId) >= service.Quantity

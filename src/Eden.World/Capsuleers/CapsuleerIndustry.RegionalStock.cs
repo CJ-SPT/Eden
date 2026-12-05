@@ -57,7 +57,8 @@ internal sealed partial class CapsuleerIndustry
     {
         priceBlock = null;
         if (
-            (HullClass)courier.ShipGroupId
+            !world.Settings.Capsuleers.IndustryRoutine.RegionalProcurement
+            || (HullClass)courier.ShipGroupId
                 is not (HullClass.Hauler or HullClass.BlockadeRunner or HullClass.DeepSpaceTransport or HullClass.Freighter)
             || Employer(world, courier.PilotId, courier.CorpId) is not { BalanceCents: > 0 } buyer
             || courier.StationId != buyer.StationId
@@ -195,6 +196,7 @@ internal sealed partial class CapsuleerIndustry
             return null;
         }
 
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
         var destinations = RegionalStockSources(world, catalog, courier.PilotId, buyer, delivery, shortages, now, out var rejectedQuote);
         priceBlock ??= rejectedQuote;
         return destinations
@@ -207,7 +209,7 @@ internal sealed partial class CapsuleerIndustry
                     source.Key,
                     (HullClass)courier.ShipGroupId,
                     avoided,
-                    Rules.MaximumJumps,
+                    routine.RegionalSupplierJumps,
                     policy: world.Settings.Capsuleers
                 );
                 var returning = CapsuleerTrafficRoutes.ToStation(
@@ -216,7 +218,7 @@ internal sealed partial class CapsuleerIndustry
                     delivery.Id,
                     (HullClass)courier.ShipGroupId,
                     avoided,
-                    Rules.MaximumJumps,
+                    routine.RegionalSupplierJumps,
                     policy: world.Settings.Capsuleers
                 );
                 var purchases =
@@ -242,6 +244,9 @@ internal sealed partial class CapsuleerIndustry
                     RegionalStock = new(buyer.StationId, pickup.Route!.DestinationStationId, pickup.Purchases)
                     {
                         DeliveryStation = headquarters ? null : delivery.Id,
+                        PlannedMaximumJumps = routine.RegionalSupplierJumps == Rules.MaximumJumps ? null : routine.RegionalSupplierJumps,
+                        PlannedBidSeconds =
+                            routine.RegionalBidSeconds == (int)Rules.BidWindow.TotalSeconds ? null : routine.RegionalBidSeconds,
                     },
                 },
                 pickup.Route!
@@ -304,7 +309,7 @@ internal sealed partial class CapsuleerIndustry
                     claim.SystemId,
                     (HullClass)courier.ShipGroupId,
                     avoided,
-                    CapsuleerAllianceRules.FirstClaimMaximumJumps,
+                    world.Settings.Capsuleers.OrganizationRoutine.SovereigntySupplyMaximumJumps,
                     policy: world.Settings.Capsuleers
                 )
                 is null
@@ -501,7 +506,8 @@ internal sealed partial class CapsuleerIndustry
     )
     {
         priceBlock = null;
-        var nearby = NearbySystems(catalog, delivery.SolarSystemId, Rules.MaximumJumps);
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
+        var nearby = NearbySystems(catalog, delivery.SolarSystemId, routine.RegionalSupplierJumps);
         Dictionary<int, Dictionary<int, MarketPurchase>> stock = [];
         int entosisFuel = 0;
         var currentStock = CapsuleerAlliances.SovereigntyExecutorAlliance(world, buyer.Id) is not null
@@ -622,7 +628,7 @@ internal sealed partial class CapsuleerIndustry
                                         now
                                     )
                                 )
-                                || !owned.Any() && science && invention[recipe.BlueprintTypeId].Any(HasInventionSource)
+                                || !owned.Any() && science && routine.Invention && invention[recipe.BlueprintTypeId].Any(HasInventionSource)
                             )
                             {
                                 AddSource(supplier.StationId, new(part.TypeId, limit, part.Quantity));
@@ -698,7 +704,7 @@ internal sealed partial class CapsuleerIndustry
         IEnumerable<MarketPurchase> shortages
     )
     {
-        long budget = buyer.BalanceCents / Rules.BudgetDivisor;
+        long budget = world.Settings.Capsuleers.IndustryRoutine.RegionalBudget(buyer.BalanceCents);
         if (CapsuleerAlliances.SovereigntyExecutorAlliance(world, buyer.Id) is int alliance)
         {
             int members = world.Filter<SavedAllianceMember>(row => row.AllianceId == alliance).Count();

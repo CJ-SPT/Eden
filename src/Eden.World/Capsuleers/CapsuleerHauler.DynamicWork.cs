@@ -57,6 +57,7 @@ internal sealed partial class CapsuleerHauler
         var catalog = _operation.Catalog;
         long now = Now;
         var policy = world.Settings.Capsuleers;
+        var career = policy.CareerRoutine;
         bool earnedPvp = CapsuleerIndustry.RequiresEarnedPvp(world);
         bool eligibleHuntSystem = earnedPvp
             ? CapsuleerIndustry.CanStagePvp(world, catalog, Pilot.SystemId)
@@ -70,7 +71,13 @@ internal sealed partial class CapsuleerHauler
         bool industryDemand = CapsuleerIndustry.HasWorkDemand(world, catalog, Pilot, now, requireProductBlueprint: true);
         bool factoryWork = Work.FactorySupply is not null || CapsuleerIndustry.HasStationFactoryJob(world, pilotId, Pilot.StationId);
         int replacements = canHunt && !earnedPvp ? CapsuleerIndustry.ReadyHuntReplacements(world, catalog, Pilot) : 0;
-        var work = CapsuleerWorkRules.Choose(industryDemand || factoryWork, canHunt, replacements);
+        var work = CapsuleerWorkRules.Choose(
+            industryDemand || factoryWork,
+            canHunt,
+            replacements,
+            career.HuntingReserveKits,
+            preferHunting: career.PreferHuntingOverNewIndustry && !earnedPvp && !factoryWork
+        );
         if (work == CapsuleerWorkKind.Industry)
         {
             _operation.MarketChanged |= ammunitionSupply.ProduceScheduled(world, catalog, Pilot, now, out var supply);
@@ -80,7 +87,7 @@ internal sealed partial class CapsuleerHauler
                 Wait(supply is null ? "Finishing station production." : "Waiting for factory inputs.");
                 return true;
             }
-            work = CapsuleerWorkRules.Choose(industryDemand: false, canHunt, replacements);
+            work = CapsuleerWorkRules.Choose(industryDemand: false, canHunt, replacements, career.HuntingReserveKits);
         }
 
         if (earnedPvp && canHunt)
@@ -103,8 +110,7 @@ internal sealed partial class CapsuleerHauler
             if (
                 canHunt
                 && candidate is not null
-                && CapsuleerIndustry.ReadyHuntReplacements(world, catalog, Pilot, candidate)
-                    >= CapsuleerWorkRules.MinimumHuntingReplacements
+                && CapsuleerIndustry.ReadyHuntReplacements(world, catalog, Pilot, candidate) >= career.HuntingReserveKits
             )
             {
                 CapsuleerWorkHulls.Board(world, catalog, Pilot, candidate, now);
@@ -118,7 +124,7 @@ internal sealed partial class CapsuleerHauler
                 var supplies = resupply.Dock(database, world, catalog, pilotId, Work.Resupply, now, out var fit);
                 _operation.MarketChanged |= supplies.SpentCents != (Work.Resupply?.SpentCents ?? 0);
                 _work = Work with { Resupply = supplies };
-                if (CapsuleerIndustry.ReadyHuntReplacements(world, catalog, Pilot) < CapsuleerWorkRules.MinimumHuntingReplacements)
+                if (CapsuleerIndustry.ReadyHuntReplacements(world, catalog, Pilot) < career.HuntingReserveKits)
                 {
                     work = CapsuleerWorkKind.Routine;
                     _operation.MarketChanged |= ammunitionSupply.TryReplenishHuntReserve(world, catalog, Pilot, now);
@@ -150,7 +156,9 @@ internal sealed partial class CapsuleerHauler
         )
         {
             long huntRetryAt =
-                earnedPvp && canHunt && HasPvpShip ? checked(Work.ActiveTicks + CapsuleerWorkRules.EarnedHuntRetry.Ticks) : 0;
+                earnedPvp && canHunt && HasPvpShip
+                    ? checked(Work.ActiveTicks + TimeSpan.FromSeconds(career.EarnedHuntRetrySeconds).Ticks)
+                    : 0;
             CapsuleerWorkHulls.Board(world, catalog, Pilot, miner, now);
             CapsuleerWorkHandoff.ToMining(_operation, world, Pilot, miner, Work.ActiveTicks, huntRetryAt);
             _pilot = ReadPilot(world, CapsuleerCommunityStore.MinerAccountId);

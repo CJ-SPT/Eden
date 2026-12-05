@@ -14,6 +14,7 @@ using Eden.Server.Maintenance;
 using Eden.World.Capsuleers;
 using Eden.World.Catalog;
 using Eden.World.Characters;
+using Eden.World.Configuration;
 using Eden.World.Docking;
 using Eden.World.Industry;
 using Eden.World.Runtime;
@@ -27,8 +28,10 @@ namespace Eden.Protocol.Tests.Capsuleers;
 
 public sealed partial class CapsuleerAmmunitionSupplyTests
 {
-    [Fact]
-    public async Task UnobservedMinerAndPaidFactoryPauseAndResumeAcrossRestart()
+    [Theory]
+    [InlineData(5, false)]
+    [InlineData(2, true)]
+    public async Task UnobservedMinerAndPaidFactoryPauseAndResumeAcrossRestart(int productionRuns, bool disableAfterRestart)
     {
         const int distantSystem = 30000142;
         using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
@@ -50,6 +53,23 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             oldSave.Database.ExecuteSqlRaw("ALTER TABLE WorldIndustryJob DROP COLUMN CapsuleerEndTicks");
         }
         WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        var configuration = new WorldConfigurationStore(fixture.Database, fixture.Clock);
+        if (productionRuns != Rules.ProductionRuns)
+        {
+            var state = configuration.Read();
+            var draft = state.Active.Draft;
+            var capsuleers = draft.Settings.Capsuleers;
+            var routine = capsuleers.IndustryRoutine with { AmmunitionProductionRuns = productionRuns };
+            configuration.Save(
+                state.Generation,
+                draft with
+                {
+                    Settings = draft.Settings with { Capsuleers = capsuleers with { IndustryRoutine = routine } },
+                },
+                "test"
+            );
+            WorldConfigurationStore.Activate(fixture.Database);
+        }
 
         long producer;
         int corporation;
@@ -151,6 +171,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 var job = Assert.Single(world.Filter<IndustryJob>(job => job.PilotId == producer));
                 Assert.Equal(IndustryJobStatus.Installed, job.Status);
                 Assert.Equal(corporation, job.OutputCorporationId);
+                Assert.Equal(productionRuns, job.Runs);
                 Assert.True(job.CostCents > 0);
                 return (job.Id, Assert.IsType<long>(job.CapsuleerEndTicks));
             });
@@ -162,11 +183,27 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             Assert.Contains(pausedJob, scheduler.Jobs());
             Assert.Equal(oreBefore, live.Economy.Read(world => world.Set<WorldAsteroid>().Find(deposit)!.Quantity));
             Assert.Equal(IndustryJobStatus.Installed, host.GetRequiredService<IPilotIndustry>().Job(producer, jobId).Status);
+            if (disableAfterRestart)
+            {
+                var state = configuration.Read();
+                var draft = state.Active.Draft;
+                var capsuleers = draft.Settings.Capsuleers;
+                var routine = capsuleers.IndustryRoutine with { AmmunitionProduction = false, DemandManufacturing = false };
+                configuration.Save(
+                    state.Generation,
+                    draft with
+                    {
+                        Settings = draft.Settings with { Capsuleers = capsuleers with { IndustryRoutine = routine } },
+                    },
+                    "test"
+                );
+            }
             await live.FlushAsync();
         }
 
         fixture.Clock.Seconds += 7200;
         WorldInitialization.Initialize(fixture.Database, fixture.Clock);
+        Assert.Equal(!disableAfterRestart, fixture.Database.Settings.Capsuleers.IndustryRoutine.AmmunitionProduction);
         using var restarted = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
         var resumed = restarted.GetRequiredService<LiveWorld>();
         var worker = restarted.GetRequiredService<CapsuleerMaintenance>();
@@ -191,19 +228,27 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         }
         Assert.True(resumed.Economy.Read(world => world.Set<WorldAsteroid>().Find(deposit)!.Quantity) < oreBefore);
         Assert.Equal(IndustryJobStatus.Installed, industry.Job(producer, jobId).Status);
-        fixture.Clock.Seconds += (deadline - resumed.CapsuleerActivity.Read().ElapsedTicks) / TimeSpan.TicksPerSecond + 1;
+        var resumedScheduler = restarted.GetRequiredService<CapsuleerScheduler>();
         for (int turn = 0; turn < 800 && industry.Job(producer, jobId).Status != IndustryJobStatus.Delivered; turn++)
         {
-            fixture.Clock.Seconds++;
+            var nextJob = resumedScheduler.Jobs().Single(job => job.PilotId == producer);
+            long until = nextJob.DueTicks - resumed.CapsuleerActivity.Read().ElapsedTicks;
+            fixture.Clock.Seconds += Math.Max(1, (long)Math.Ceiling(until / (double)TimeSpan.TicksPerSecond));
             worker.Tick();
         }
-        Assert.Equal(IndustryJobStatus.Delivered, industry.Job(producer, jobId).Status);
+        var status = industry.Job(producer, jobId).Status;
+        var progress = resumed.MinerCheckpoints.GetValueOrDefault(producer)?.Work;
+        Assert.True(
+            status == IndustryJobStatus.Delivered,
+            $"Expected delivery but the job is {status}. Miner: {progress?.Activity} ({progress?.WaitingReason})."
+                + $" Scheduler: {resumedScheduler.Read().LastFailure}"
+        );
         Assert.False(resumed.IsDetailedSystem(Home));
         resumed.Economy.Read(world =>
         {
             var listing = Assert.Single(world.Filter<SavedPersonalOrder>(order => order.CorporationId == corporation));
             Assert.Equal(Rules.ChargeType, listing.TypeId);
-            Assert.Equal(Rules.ProductionRuns * 100, listing.Remaining);
+            Assert.Equal(productionRuns * 100, listing.Remaining);
             return 0;
         });
     }

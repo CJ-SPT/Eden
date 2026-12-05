@@ -39,7 +39,7 @@ internal sealed partial class CapsuleerMiner
             }
             if (result.OrderDeadline <= now)
             {
-                seconds = CapsuleerReplacementRules.StockRetrySeconds;
+                seconds = world.Settings.Capsuleers.CareerRoutine.ReplacementStockRetrySeconds;
                 waiting = "Waiting for an affordable mining replacement in stock.";
             }
         }

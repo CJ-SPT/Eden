@@ -180,17 +180,20 @@ internal sealed class CapsuleerBackgroundPreparation(
     private Queue<Queue<int>> UnvisitedStations(CapsuleerPopulationPolicy policy)
     {
         var definitions = database.Catalog;
+        var preparation = policy.PreparationRoutine;
         var stations = definitions
             .SystemPolitics.Where(entry =>
                 entry.Value.Security is >= -1 and <= 1
                 && !definitions.StationsInSystem(entry.Key).IsEmpty
                 && policy.CanWork(definitions, entry.Key)
             )
-            .ToDictionary(entry => entry.Key, entry => TrafficRules.SecurityBand(entry.Value.Security!.Value));
+            .Select(entry => (System: entry.Key, Band: TrafficRules.SecurityBand(entry.Value.Security!.Value)))
+            .Where(entry => preparation.Includes(entry.Band))
+            .ToDictionary(entry => entry.System, entry => entry.Band);
         using CatalogDbContext catalog = new(database.CatalogPath);
         // Give the two ends of a low/null border the same priority so the first crews can reach one another.
         int BorderPriority(int system) =>
-            stations[system] == TrafficSecurityBand.High
+            !preparation.FavorFrontierBorders || stations[system] == TrafficSecurityBand.High
                 ? int.MaxValue
                 : CapsuleerTrafficRoutes
                     .Neighbours(catalog, system)
@@ -202,7 +205,7 @@ internal sealed class CapsuleerBackgroundPreparation(
         return new(
             stations
                 .Keys.GroupBy(system => stations[system])
-                .OrderBy(group => group.Key)
+                .OrderBy(group => preparation.Order(group.Key))
                 .Select(group => new Queue<int>(
                     group
                         .Select(system => (System: system, Region: definitions.Systems[system].RegionId, Border: BorderPriority(system)))

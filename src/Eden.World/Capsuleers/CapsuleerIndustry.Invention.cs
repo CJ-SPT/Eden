@@ -120,7 +120,8 @@ internal sealed partial class CapsuleerIndustry
         long now
     )
     {
-        if (!StationCapabilities.Has(catalog, operatorPilot.OperationId, StationService.Laboratory))
+        var routine = world.Settings.Capsuleers.IndustryRoutine;
+        if (!routine.Invention || !StationCapabilities.Has(catalog, operatorPilot.OperationId, StationService.Laboratory))
         {
             return null;
         }
@@ -199,7 +200,8 @@ internal sealed partial class CapsuleerIndustry
                 bids.Max(order => order.Remaining),
                 recipe.OutputQuantity,
                 recipe.Seconds,
-                route.LicensedRuns
+                route.LicensedRuns,
+                routine.MaximumProductionRuns
             );
             if (runs <= 0)
             {
