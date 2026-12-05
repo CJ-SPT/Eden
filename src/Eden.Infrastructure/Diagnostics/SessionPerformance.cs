@@ -30,6 +30,7 @@ public sealed class SessionPerformance : IDisposable
     private readonly Action<string>? _command;
     private readonly Action<TimeSpan, string>? _slowCommand;
     private readonly Action<PerformanceSample>? _sample;
+    private readonly Action<string, TimeSpan>? _slowPhase;
     private readonly bool _includePhases;
     private readonly long _allocated = GC.GetAllocatedBytesForCurrentThread();
     public int FittingCalculations { get; private set; }
@@ -47,7 +48,8 @@ public sealed class SessionPerformance : IDisposable
         Action<PerformanceSample>? sample = null,
         Action<string>? command = null,
         Action<TimeSpan, string>? slowCommand = null,
-        bool includePhases = true
+        bool includePhases = true,
+        Action<string, TimeSpan>? slowPhase = null
     )
     {
         _name = name;
@@ -55,6 +57,7 @@ public sealed class SessionPerformance : IDisposable
         _slowCommand = slowCommand;
         _report = report;
         _sample = sample ?? _parent?._sample;
+        _slowPhase = slowPhase ?? _parent?._slowPhase;
         _includePhases = includePhases;
         s_current.Value = this;
     }
@@ -70,8 +73,42 @@ public sealed class SessionPerformance : IDisposable
     public static SessionPerformance? Phase(string name) =>
         s_current.Value is { _includePhases: true } parent ? new(name, parent._report) : null;
 
-    public static SessionPerformance Capture(string name, Action<PerformanceSample> sample, bool includePhases = true) =>
-        new(name, s_current.Value?._report, sample, includePhases: includePhases);
+    public static SessionPerformance Capture(
+        string name,
+        Action<PerformanceSample> sample,
+        bool includePhases = true,
+        Action<string, TimeSpan>? slowPhase = null
+    ) => new(name, s_current.Value?._report, sample, includePhases: includePhases, slowPhase: slowPhase);
+
+    public static SlowPhaseTiming SlowPhase(string name) => s_current.Value?._slowPhase is { } report ? new(name, report) : default;
+
+    public readonly struct SlowPhaseTiming : IDisposable
+    {
+        private static readonly TimeSpan s_threshold = TimeSpan.FromMilliseconds(25);
+        private readonly string _name;
+        private readonly Action<string, TimeSpan>? _report;
+        private readonly long _started;
+
+        internal SlowPhaseTiming(string name, Action<string, TimeSpan> report)
+        {
+            _name = name;
+            _report = report;
+            _started = Stopwatch.GetTimestamp();
+        }
+
+        public void Dispose()
+        {
+            if (_report is not { } report)
+            {
+                return;
+            }
+            TimeSpan elapsed = Stopwatch.GetElapsedTime(_started);
+            if (elapsed >= s_threshold)
+            {
+                report(_name, elapsed);
+            }
+        }
+    }
 
     public double SqlMilliseconds { get; private set; }
     public double CommitMilliseconds { get; private set; }

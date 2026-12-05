@@ -80,7 +80,7 @@ internal sealed partial class LiveWorld
         {
             var entries = _systems.Snapshot();
             long ownersStarted = Stopwatch.GetTimestamp();
-            using var owners = _systems.Enter(entries.Select(e => e.Id), "checkpoint resident capture");
+            using var owners = _systems.EnterOrdered(entries, "checkpoint resident capture");
             wait += Stopwatch.GetElapsedTime(ownersStarted);
             using (var operation = _database.GuardGameplaySql ? GameplaySqlGuard.Begin() : null)
             {
@@ -103,9 +103,9 @@ internal sealed partial class LiveWorld
                     }
                 }
             }
-            if (!_systems.Snapshot().Select(e => e.Id).SequenceEqual(entries.Select(e => e.Id)))
+            if (_systems.Count != entries.Count)
             {
-                // Deadline settlement may admit a runtime on this coordinator thread.
+                // Runtime identities persist and only this coordinator thread can admit new ones here.
                 // Release the complete group and reacquire the expanded sorted set.
                 continue;
             }
@@ -125,8 +125,9 @@ internal sealed partial class LiveWorld
                 return null;
             }
             var combat = _shared.Combat?.CaptureCheckpoint();
-            var heat = new ShipHeatCheckpoint(AllStates.SelectMany(state => state.Heat.CaptureOwn()?.Ships ?? []).ToArray());
-            var tractors = new TractorCheckpoint(AllStates.SelectMany(state => state.Tractors.Capture()?.Positions ?? []).ToArray());
+            var states = entries.Select(entry => entry.State).Prepend(_shared);
+            var heat = new ShipHeatCheckpoint(states.SelectMany(state => state.Heat.CaptureOwn()?.Ships ?? []).ToArray());
+            var tractors = new TractorCheckpoint(states.SelectMany(state => state.Tractors.Capture()?.Positions ?? []).ToArray());
             return new(
                 generation,
                 combat,

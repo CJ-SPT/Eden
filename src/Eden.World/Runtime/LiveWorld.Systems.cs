@@ -802,8 +802,6 @@ internal sealed partial class LiveWorld
         );
     }
 
-    private IEnumerable<LiveSystemState> AllStates => new[] { _shared }.Concat(_systems.Snapshot().Select(entry => entry.State));
-
     internal ShipHeatCheckpoint? CaptureSystemHeat()
     {
         using var persistence = EnterPersistence("heat capture");

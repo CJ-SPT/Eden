@@ -85,16 +85,20 @@ internal sealed class SystemRuntimeRegistry<T>(Func<int, T> create, Func<bool>? 
 
     internal IReadOnlyList<Entry> Snapshot() => _systems.Values.OrderBy(entry => entry.Id).ToArray();
 
-    internal IDisposable Enter(IEnumerable<int> systems, string operation)
+    internal int Count => _systems.Count;
+
+    internal IDisposable Enter(IEnumerable<int> systems, string operation) =>
+        EnterOrdered(systems.Distinct().Order().Select(Get).ToArray(), operation);
+
+    internal IDisposable EnterOrdered(IReadOnlyList<Entry> entries, string operation)
     {
-        var entries = systems.Distinct().Order().Select(Get).ToArray();
-        List<IDisposable> leases = new(entries.Length);
+        List<IDisposable> leases = new(entries.Count);
         var group = new GroupLease(leases);
         try
         {
-            foreach (var entry in entries)
+            for (int index = 0; index < entries.Count; index++)
             {
-                leases.Add(entry.Enter(operation));
+                leases.Add(entries[index].Enter(operation));
             }
             return group;
         }

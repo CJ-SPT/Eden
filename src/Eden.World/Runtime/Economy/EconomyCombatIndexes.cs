@@ -126,6 +126,16 @@ internal sealed partial class ResidentEconomy
         return false;
     }
 
+    internal bool CanSkipAutomaticStructureTackle(long ship)
+    {
+        if (!_owner.HasPersistenceOwnership || !_loaded || _transaction || _owner.SqlConnections != 0)
+        {
+            return false;
+        }
+        var attacks = (EconomyTable<SavedPilotHostility, EconomySavedPilotHostility>)_tables[typeof(SavedPilotHostility)];
+        return attacks.Indexed(nameof(SavedPilotHostility.SourceShipId), ship).Count == 0;
+    }
+
     internal bool HasPilotMissiles(int system) => _pilotMissileSystems.ContainsKey(system);
 
     internal bool HasStructureMissiles(int system) => _structureMissileSystems.ContainsKey(system);

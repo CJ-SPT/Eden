@@ -24,6 +24,8 @@ public sealed class SkyhookRaidNavigationTests
         long ship = fixture.Ship();
         long pilot = SovereigntyCaptureFixture.PilotId;
         var tackle = fixture.World.Services.GetRequiredService<IPilotTackle>();
+        using var owner = fixture.Live.EnterPersistence("resident tackle test");
+        Assert.Empty(tackle.Incoming(ship));
 
         void Aggress()
         {

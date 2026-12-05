@@ -690,6 +690,7 @@ internal sealed partial class CapsuleerHauler(
 
     private CapsuleerJob Commit(CapsuleerJob job)
     {
+        using var timing = SessionPerformance.SlowPhase("traveler commit");
         if (CanWorkHere)
         {
             FinishRegional();
@@ -777,6 +778,7 @@ internal sealed partial class CapsuleerHauler(
 
     private void Load()
     {
+        using var timing = SessionPerformance.SlowPhase("traveler load");
         using var transaction = new WorldActionScope(database, new(pilots: [pilotId]));
         var world = transaction.World;
         _founder = world.Set<SavedCapsuleerHauler>().AsNoTracking().SingleOrDefault(h => h.PilotId == pilotId);
@@ -947,6 +949,7 @@ internal sealed partial class CapsuleerHauler(
 
     private void Step(CombatAnomaly? scoutedAnomaly, IReadOnlyList<CombatAnomaly>? signatures = null)
     {
+        using var timing = SessionPerformance.SlowPhase("traveler movement and activity");
         if (RecallNullsecExpedition())
         {
             return;
@@ -1759,6 +1762,7 @@ internal sealed partial class CapsuleerHauler(
 
     private void ObserveDanger(int destinyStamp)
     {
+        using var timing = SessionPerformance.SlowPhase("traveler danger");
         if (
             Pilot.Position is not { } position
             || _navigation.Warp is not null

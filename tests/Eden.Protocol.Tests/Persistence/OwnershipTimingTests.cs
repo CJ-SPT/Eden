@@ -123,8 +123,14 @@ public sealed class OwnershipTimingTests
         Assert.Equal(checkpoint.CopySteps, batches.Length);
         Assert.True(checkpoint.Copy > TimeSpan.Zero);
         Assert.True(checkpoint.Capture > TimeSpan.Zero);
+        Assert.InRange(checkpoint.MaximumSqliteStep, TimeSpan.FromTicks(1), checkpoint.Copy);
+        Assert.InRange(checkpoint.ResidentWait, TimeSpan.Zero, checkpoint.Wait);
+        Assert.Equal(checkpoint.Capture + checkpoint.ResidentWait, checkpoint.MaximumResidentCapture);
+        Assert.True(checkpoint.MaximumCopyPause >= checkpoint.MaximumSqliteStep);
+        Assert.True(checkpoint.MaximumCopyPause >= checkpoint.MaximumResidentCapture);
         Assert.True(batches.Max(batch => batch.Hold) >= checkpoint.MaximumCopyPause);
         Assert.True(TimeSpan.FromTicks(batches.Sum(batch => batch.Hold.Ticks)) >= checkpoint.Capture + checkpoint.Copy);
+        Assert.DoesNotContain(world.PersistenceWaits, wait => wait.Operation == "checkpoint page batch");
     }
 
     [Fact]

@@ -34,7 +34,10 @@ internal sealed record WorldCheckpoint(
     long CopyBytes = 0,
     TimeSpan MaximumCopyPause = default,
     int CopySteps = 1,
-    IReadOnlyList<WorldTableProjection>? ProjectionTables = null
+    IReadOnlyList<WorldTableProjection>? ProjectionTables = null,
+    TimeSpan MaximumSqliteStep = default,
+    TimeSpan MaximumResidentCapture = default,
+    TimeSpan ResidentWait = default
 );
 
 // The resident relational image preserves the existing transaction, constraint and trigger rules.
@@ -935,7 +938,9 @@ internal sealed partial class LiveWorld : IDisposable
                 captured.Routines,
                 captured.Economy,
                 mapStatistics: captured.MapStatistics,
-                fleets: captured.Fleets
+                fleets: captured.Fleets,
+                maximumResidentCapture: captured.Wait + captured.Capture,
+                residentWait: captured.Wait
             );
             transferred = true;
             return snapshot;
@@ -991,7 +996,10 @@ internal sealed partial class LiveWorld : IDisposable
                 snapshot.CopyBytes,
                 snapshot.MaximumCopyPause,
                 snapshot.CopySteps,
-                snapshot.ProjectionTables
+                snapshot.ProjectionTables,
+                snapshot.MaximumSqliteStep,
+                snapshot.MaximumResidentCapture,
+                snapshot.ResidentWait
             );
             using (Acquire())
             {
@@ -1011,6 +1019,9 @@ internal sealed partial class LiveWorld : IDisposable
                     + $"project={projection.TotalMilliseconds:F2} ms, "
                     + $"write={write.TotalMilliseconds:F2} ms, bytes={completed.Bytes}, copyBytes={completed.CopyBytes}, "
                     + $"maxCopyPause={completed.MaximumCopyPause.TotalMilliseconds:F2} ms, copySteps={completed.CopySteps}, "
+                    + $"maxSqliteStep={completed.MaximumSqliteStep.TotalMilliseconds:F2} ms, "
+                    + $"maxResidentCapture={completed.MaximumResidentCapture.TotalMilliseconds:F2} ms, "
+                    + $"residentWait={completed.ResidentWait.TotalMilliseconds:F2} ms, "
                     + $"allocated capture/copy/project/write={completed.CaptureAllocatedBytes}/{completed.CopyAllocatedBytes}/"
                     + $"{completed.ProjectionAllocatedBytes}/{completed.WriteAllocatedBytes}."
             );

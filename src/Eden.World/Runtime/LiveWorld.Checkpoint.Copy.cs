@@ -19,6 +19,9 @@ internal sealed partial class LiveWorld
         TimeSpan copy = TimeSpan.Zero;
         TimeSpan capture = TimeSpan.Zero;
         TimeSpan maximumPause = TimeSpan.Zero;
+        TimeSpan maximumSqliteStep = TimeSpan.Zero;
+        TimeSpan maximumResidentCapture = TimeSpan.Zero;
+        TimeSpan residentWait = TimeSpan.Zero;
         long captureAllocated = 0;
         long copyAllocated = 0;
         int steps = 0;
@@ -46,7 +49,9 @@ internal sealed partial class LiveWorld
             while (true)
             {
                 long requested = Stopwatch.GetTimestamp();
-                using (EnterPersistence("checkpoint page batch"))
+                // The checkpoint tracks its own wait below. Keep the persistence
+                // wait history for other operations delayed by the checkpoint.
+                using (Acquire("checkpoint page batch"))
                 {
                     wait += Stopwatch.GetElapsedTime(requested);
                     long pauseStarted = Stopwatch.GetTimestamp();
@@ -58,14 +63,24 @@ internal sealed partial class LiveWorld
                     {
                         throw new InvalidOperationException("Complete world connections before capturing a checkpoint.");
                     }
+                    long remaining = backup?.Remaining ?? 0;
                     if (backup is null)
                     {
+                        // sqlite3_backup_remaining is zero until the first step. A known dirty
+                        // world only needs resident capture before the final page batch.
+                        if (Interlocked.Read(ref _generation) != _savedGeneration)
+                        {
+                            using var pageCount = _compatibility.CreateCommand();
+                            pageCount.CommandText = "PRAGMA main.page_count";
+                            SessionPerformance.CheckpointMetadataCommand(pageCount.CommandText);
+                            remaining = (long)pageCount.ExecuteScalar()!;
+                        }
                         backup = new(_compatibility, database);
                         Volatile.Write(ref _checkpointCopying, true);
                         Interlocked.Increment(ref _checkpointCopies);
                     }
                     WorldResidentCapture? resident = null;
-                    if (backup.Remaining <= WorldDatabaseCopy.PagesPerStep)
+                    if (remaining <= WorldDatabaseCopy.PagesPerStep)
                     {
                         resident = CaptureResidents();
                         if (resident is null)
@@ -73,13 +88,18 @@ internal sealed partial class LiveWorld
                             return null;
                         }
                         wait += resident.Wait;
+                        residentWait += resident.Wait;
                         capture += resident.Capture;
+                        TimeSpan residentElapsed = resident.Wait + resident.Capture;
+                        maximumResidentCapture = residentElapsed > maximumResidentCapture ? residentElapsed : maximumResidentCapture;
                         captureAllocated += resident.AllocatedBytes;
                     }
                     long allocated = GC.GetAllocatedBytesForCurrentThread();
                     long copyStarted = Stopwatch.GetTimestamp();
                     bool complete = backup.Step();
-                    copy += Stopwatch.GetElapsedTime(copyStarted);
+                    TimeSpan step = Stopwatch.GetElapsedTime(copyStarted);
+                    copy += step;
+                    maximumSqliteStep = step > maximumSqliteStep ? step : maximumSqliteStep;
                     copyAllocated += GC.GetAllocatedBytesForCurrentThread() - allocated;
                     steps++;
                     TimeSpan pause = Stopwatch.GetElapsedTime(pauseStarted);
@@ -124,7 +144,10 @@ internal sealed partial class LiveWorld
                 steps,
                 completed.MapStatistics,
                 captureFile,
-                completed.Fleets
+                completed.Fleets,
+                maximumSqliteStep,
+                maximumResidentCapture,
+                residentWait
             );
             transferred = true;
             return snapshot;
@@ -133,7 +156,7 @@ internal sealed partial class LiveWorld
         {
             try
             {
-                using (EnterPersistence("checkpoint copy cleanup"))
+                using (Acquire("checkpoint copy cleanup"))
                 {
                     backup?.Dispose();
                     Volatile.Write(ref _checkpointCopying, false);

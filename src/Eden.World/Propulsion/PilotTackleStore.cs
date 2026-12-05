@@ -384,37 +384,40 @@ internal sealed partial class PilotTackleStore(WorldDatabase database, TimeProvi
 
     public IReadOnlyList<TackleEffect> Incoming(long shipId)
     {
-        var automatic =
-            LiveWorld
-                .Find(database.Path)
-                ?.Economy.Inspect(world => SkyhookAutomaticTackle.Incoming(world, shipId, Now), new(ships: [shipId]))
-            ?? [];
-        return PlayerIncoming(shipId)
-            .Concat(automatic)
-            .Concat(
-                (LiveReadModels.Find(database.Path)?.NpcEwarIncoming(shipId) ?? ReadNpcEwar(shipId))
-                    .Where(e => e.Ability.Kind is NpcEwarKind.Webifying or NpcEwarKind.WarpDisruption)
-                    .Select(e => new TackleEffect(
-                        0,
-                        e.SourceId,
-                        new(
+        var live = LiveWorld.Find(database.Path);
+        TackleEffect[] automatic =
+            live is null || live.Economy.CanSkipAutomaticStructureTackle(shipId)
+                ? []
+                : live.Economy.Inspect(world => SkyhookAutomaticTackle.Incoming(world, shipId, Now), new(ships: [shipId]));
+        var player = PlayerIncoming(shipId);
+        var npc = LiveReadModels.Find(database.Path)?.NpcEwarIncoming(shipId) ?? ReadNpcEwar(shipId);
+        return automatic.Length == 0 && npc.Count == 0
+            ? player
+            : player
+                .Concat(automatic)
+                .Concat(
+                    npc.Where(e => e.Ability.Kind is NpcEwarKind.Webifying or NpcEwarKind.WarpDisruption)
+                        .Select(e => new TackleEffect(
+                            0,
                             e.SourceId,
-                            e.SourceTypeId,
-                            e.Ability.Kind == NpcEwarKind.Webifying ? DogmaEffect.StasisWebifier : DogmaEffect.WarpDisruptor,
-                            e.Ability.DurationMilliseconds,
-                            0,
-                            e.Ability.Optimal,
-                            e.Applied.WarpStrength,
-                            e.Applied.WebPercent,
-                            0,
-                            0
-                        ),
-                        new(shipId, TackleTargetKind.Ship),
-                        e.StartedAt,
-                        e.ReadyAt
-                    ))
-            )
-            .ToArray();
+                            new(
+                                e.SourceId,
+                                e.SourceTypeId,
+                                e.Ability.Kind == NpcEwarKind.Webifying ? DogmaEffect.StasisWebifier : DogmaEffect.WarpDisruptor,
+                                e.Ability.DurationMilliseconds,
+                                0,
+                                e.Ability.Optimal,
+                                e.Applied.WarpStrength,
+                                e.Applied.WebPercent,
+                                0,
+                                0
+                            ),
+                            new(shipId, TackleTargetKind.Ship),
+                            e.StartedAt,
+                            e.ReadyAt
+                        ))
+                )
+                .ToArray();
     }
 
     private IReadOnlyList<NpcEwarContact> ReadNpcEwar(long shipId)

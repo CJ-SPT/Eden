@@ -13,6 +13,7 @@ using Eden.Gameplay.Mining;
 using Eden.Gameplay.Propulsion;
 using Eden.Gameplay.Ships;
 using Eden.Gameplay.Targeting;
+using Eden.Infrastructure.Diagnostics;
 using Eden.Infrastructure.Registration;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
@@ -104,7 +105,7 @@ internal sealed partial class CapsuleerMiner(
     private const double ApproachRange = 500;
     private const double MiningApproachFraction = 0.9;
     private bool _loaded;
-    private TackleEffect[] _incoming = [];
+    private IReadOnlyList<TackleEffect> _incoming = [];
     private bool _warpBlocked;
     private CapsuleerOperation _operation = null!;
     private long _threatenedShip;
@@ -464,6 +465,7 @@ internal sealed partial class CapsuleerMiner(
 
     private CapsuleerJob Commit(CapsuleerJob job, bool quietBackground = false, bool backgroundWarp = false, bool background = false)
     {
+        using var timing = SessionPerformance.SlowPhase("miner commit");
         _work = Work with { Navigation = _navigation.Capture(), SubwarpUntilTicks = 0 };
         _subwarp = null;
         var schedule = Schedule(quietBackground);
@@ -500,7 +502,7 @@ internal sealed partial class CapsuleerMiner(
     private bool WatchableCycle() =>
         Work is { Activity: MinerActivity.Mining, PaidUntil: > 0, Defense: null, MoonExtractionId: null, RefineryIceType: null }
         && Work.WorkingBelt != 0
-        && _incoming.Length == 0
+        && _incoming.Count == 0
         && Live is { } live
         && !live.Economy.HasIncomingNpcMissiles(pilotId)
         && TrafficRules.SecurityBand(database.Catalog.Definition(CapsuleerProvisioningCatalog.Security, Pilot.SystemId))
@@ -586,7 +588,12 @@ internal sealed partial class CapsuleerMiner(
         {
             return;
         }
-        var contacts = encounters.Advance(Pilot.SystemId, Now);
+        using var timing = SessionPerformance.SlowPhase("miner danger");
+        IReadOnlyList<NpcSimulationContact> contacts;
+        using (SessionPerformance.SlowPhase("miner NPC simulation"))
+        {
+            contacts = encounters.Advance(Pilot.SystemId, Now);
+        }
         var position = Pilot.Position;
         bool InSight(NpcSimulationContact npc) => !npc.Warping && npc.Position.DistanceTo(position) <= AsteroidDefinitions.VisibilityRange;
         combat.Acquire([new(Pilot.PilotId, Pilot.ShipId)], Now);
@@ -625,6 +632,7 @@ internal sealed partial class CapsuleerMiner(
 
     private void Load()
     {
+        using var timing = SessionPerformance.SlowPhase("miner load");
         using var transaction = new WorldActionScope(database, new(pilots: [pilotId]));
         var world = transaction.World;
         var row = world.Set<SavedCapsuleerCommunity>().AsNoTracking().SingleOrDefault(c => c.PilotId == pilotId);
@@ -713,8 +721,8 @@ internal sealed partial class CapsuleerMiner(
     {
         // A demoted system discards its read views. Known-absent hostility is still valid
         // until either owning table commits a change; exact active effects keep their normal reads.
-        var incoming = tackle.Incoming(Pilot.ShipId).ToArray();
-        if (_incoming.SequenceEqual(incoming))
+        var incoming = tackle.Incoming(Pilot.ShipId);
+        if (_incoming.Count == 0 && incoming.Count == 0 || _incoming.SequenceEqual(incoming))
         {
             return;
         }
@@ -740,6 +748,7 @@ internal sealed partial class CapsuleerMiner(
 
     private void Step(bool background)
     {
+        using var timing = SessionPerformance.SlowPhase("miner movement and activity");
         switch (Work.Activity)
         {
             case MinerActivity.Docked:

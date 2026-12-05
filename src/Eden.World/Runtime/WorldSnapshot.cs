@@ -33,7 +33,10 @@ internal sealed class WorldSnapshot(
     int copySteps = 1,
     MapStatisticsCheckpoint? mapStatistics = null,
     string? captureFile = null,
-    FleetStateCapture? fleets = null
+    FleetStateCapture? fleets = null,
+    TimeSpan maximumSqliteStep = default,
+    TimeSpan maximumResidentCapture = default,
+    TimeSpan residentWait = default
 ) : IDisposable
 {
     private const int SqliteConstraintForeignKey = 787;
@@ -50,6 +53,9 @@ internal sealed class WorldSnapshot(
     internal long CopyAllocatedBytes => copyAllocatedBytes;
     internal long CopyBytes => copyBytes;
     internal TimeSpan MaximumCopyPause => maximumCopyPause;
+    internal TimeSpan MaximumSqliteStep => maximumSqliteStep;
+    internal TimeSpan MaximumResidentCapture => maximumResidentCapture;
+    internal TimeSpan ResidentWait => residentWait;
     internal int CopySteps => copySteps;
     internal long ProjectionAllocatedBytes { get; private set; }
     internal IReadOnlyList<WorldTableProjection>? ProjectionTables { get; private set; }

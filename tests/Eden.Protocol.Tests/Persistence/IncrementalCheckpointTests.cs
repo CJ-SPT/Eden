@@ -81,6 +81,7 @@ public sealed class IncrementalCheckpointTests
         using var snapshot = Assert.IsType<WorldSnapshot>(await capturing.WaitAsync(TimeSpan.FromSeconds(20)));
         Assert.True(snapshot.CopySteps > 1);
         Assert.True(snapshot.MaximumCopyPause > TimeSpan.Zero);
+        Assert.Equal(snapshot.Capture + snapshot.ResidentWait, snapshot.MaximumResidentCapture);
         snapshot.Project();
         using (WorldDbContext saved = new(snapshot.Database))
         {

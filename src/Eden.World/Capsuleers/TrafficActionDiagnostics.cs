@@ -42,6 +42,7 @@ internal sealed class TrafficActionDiagnostics
             || reportedTrade
             || _lastSlow.TryGetValue(job.Action, out long last) && Stopwatch.GetElapsedTime(last) < TimeSpan.FromMinutes(1);
         List<PerformanceSample>? phases = detail ? [] : null;
+        List<(string Name, TimeSpan Elapsed)>? slowPhases = null;
         return SessionPerformance.Capture(
             "traffic.measuredAction",
             sample =>
@@ -91,15 +92,19 @@ internal sealed class TrafficActionDiagnostics
                 string wait = ownerReacquire?.Invoke() is { } elapsed
                     ? $"ownerReacquire={elapsed.TotalMilliseconds:F2} ms, "
                     : string.Empty;
+                string arrivalBreakdown = slowPhases is null
+                    ? string.Empty
+                    : " Slow phases: " + string.Join(", ", slowPhases.Select(p => $"{p.Name}={p.Elapsed.TotalMilliseconds:F2} ms"));
                 ServerLog.Console.Warning(
                     $"Slow traffic action {job.Action} pilot={job.PilotId}: "
                         + $"total={sample.Elapsed.TotalMilliseconds:F2} ms, SQL={sample.Commands}, connections={sample.Connections}, "
                         + $"fits={sample.Fittings}, allocated={sample.AllocatedBytes}, "
                         + $"{wait}gcPause={gcPause:F2} ms, checkpointOverlap={timing.CheckpointOverlap}, "
-                        + $"sqlElapsed={sample.SqlMilliseconds:F2} ms. {breakdown}"
+                        + $"sqlElapsed={sample.SqlMilliseconds:F2} ms. {breakdown}{arrivalBreakdown}"
                 );
             },
-            includePhases: detail
+            includePhases: detail,
+            slowPhase: job.Action == CapsuleerAction.Arrival ? (name, elapsed) => (slowPhases ??= []).Add((name, elapsed)) : null
         );
     }
 

@@ -46,7 +46,7 @@ internal sealed partial class CapsuleerMiner
                     MoonExtractionId: null,
                 }
             || _warpBlocked
-            || _incoming.Length != 0
+            || _incoming.Count != 0
             || Volatile.Read(ref _threatenedShip) != 0
             || TrafficRules.SecurityBand(database.Catalog.Definition(CapsuleerProvisioningCatalog.Security, Pilot.SystemId))
                 != TrafficSecurityBand.High

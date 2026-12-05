@@ -6,6 +6,51 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Arrival and checkpoint latency at higher bot populations
+
+A slow capsuleer arrival records slow sections of worker load, danger assessment, movement and commit on its first
+occurrence. The trace also reports GC pause and checkpoint overlap. The resident tackle read skips opening an economic
+inspection when the committed hostility index has no outgoing entry for the ship and the persistence owner excludes
+writes. Reads inside a private action and ships with an outgoing hostility entry use the full calculation.
+
+Incremental SQLite backup reports zero remaining pages before its first step. A dirty world whose relational image
+exceeds one batch now defers resident capture to the final batch. The final resident and relational state still belong
+to the same generation, including when a source write restarts the backup. The clean-world check still settles
+due resident work before deciding whether a copy is needed. Checkpoints report the longest SQLite step, longest resident
+capture, total resident-owner wait, and the longest complete page-batch hold.
+
+### Automated validation
+
+The exact Debug filter passed 11 cases in 11.76 seconds after a 14.46-second feature build. It selected
+`WritersRunBetweenPageBatchesAndFinalImageMatchesResidentGeneration`,
+`CheckpointCaptureAndCopyAreMeasuredSeparatelyAfterExecutionContextIsDetached`,
+`SkyhookAggressionRefreshesPinnedWarpDisruptionThroughTheExactDeadline`, and
+`OffscreenPaidMinerWakesForAggressionBeforeSettlement`. The Release solution built without warnings in 17.71 seconds.
+The expanded Release filter passed 44 of 51 cases. The seven injected-copy timeouts reproduced at the same waits on
+`eb821eab`. The Python policy checks, changed-file formatting, and Linux replay smoke test passed. Repository-wide
+formatting reported existing findings outside the changed files.
+
+An isolated HostCram replay used the same November 22 frozen Standard-market save and load settings as the dedicated
+bot replay below. The current roster policy required 245.72 seconds of admission before 6,000 scheduled pilots.
+Over 600 timed seconds, the candidate completed 902,723 actions, 50,843 paid mining collections, 65 deliveries, and
+73 returned sorties. All due pilots advanced, 335 had a future deadline, and there were two timed native checkpoints
+and zero scheduler failures or kernel OOM kills. Warm frame and market p99 were 429.07 and 88.45 ms, with zero warm SQL,
+connections, and fitting rebuilds. Peak sampled container memory was 6.71 GiB and peak anonymous memory was 4.61 GiB.
+
+The maximum page batch took 121.64 ms in the first timed checkpoint, of which SQLite spent 121.63 ms. The second
+checkpoint had a 74.83 ms maximum page batch and a 70.46 ms maximum resident capture. Total resident-owner wait
+remained below one millisecond for each. The replay failed the final-window queue limit in 48 of 301 samples,
+peaking at 8.28 seconds. The longest measured traffic owner hold was 3.49 seconds. Separate detached arrival
+preparations spent 1.82 and 2.63 seconds in catalog SQL during this period. A startup arrival recorded 660.91 ms of
+GC pause in a 662.15 ms action. The local Windows control on `eb821eab` reached 6,000 and held the final queue below
+one second but failed market p99 at 466.91 ms. It ran on different hardware.
+Reports are under ignored `artifacts/bot-capacity-20k/`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled. The public container was restarted after the isolated replay,
+and the frozen world's checksum matched the local input.
+
 ## Bot admission and sustained useful work
 
 The throughput replay measures admission separately from steady-state activity. Admission reports the scheduled
