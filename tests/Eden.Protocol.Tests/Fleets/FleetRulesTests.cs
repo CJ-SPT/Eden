@@ -222,7 +222,7 @@ public sealed partial class FleetRulesTests
     }
 
     [Fact]
-    public void DormantFleetReactivatesAndLastExplicitDepartureDestroysTheFleet()
+    public void DormantFleetExpiresEachSlotAtItsOwnDeadline()
     {
         FleetWorld world = new(1000);
         Guid first = Guid.NewGuid(),
@@ -235,15 +235,19 @@ public sealed partial class FleetRulesTests
         world.Update(first, null);
         Assert.Null(world.ActiveIdentity(1));
         Assert.Equal(FleetRules.BossJob, world.Identity(1)!.Job);
-        world.Update(second, null);
+        world.Update(second, null, now: 2);
         long deadline = FleetRules.ReconnectGrace.Ticks;
+        world.ExpireDisconnects(deadline - 1);
+        Assert.Equal(FleetRules.BossJob, world.Identity(1)?.Job);
+        Assert.Equal(0, world.Identity(2)?.Job);
         world.ExpireDisconnects(deadline);
+        Assert.Null(world.Identity(1));
         Assert.False(world.CanBind(2, fleet, deadline));
         Assert.Throws<InvalidDataException>(() => world.Read(2, fleet));
         Assert.Equal(fleet, world.Identity(2)?.FleetId);
 
-        world.Update(second, Pilot(2), deadline);
-        Assert.Null(world.Identity(1));
+        world.Update(second, Pilot(2), deadline + 1);
+        world.ExpireDisconnects(deadline + 2);
         Assert.Equal(FleetRules.BossJob, world.Identity(2)!.Job);
         var resumed = Assert.IsType<FleetEvent.Joined>(Assert.Single(world.Drain(2)).Event);
         Assert.Equal(FleetRules.BossJob, resumed.Member.Job);

@@ -14,23 +14,47 @@ admitting sessions. Transient state includes live ship presence, travel orders, 
 The pinned client's `fleetSvc.ProcessShutdown` records a fleet ID and wall-clock timestamp. `AttemptReconnectLazy` waits ten
 simulated seconds before calling the bound `Reconnect()` if the session has no fleet. The client's `evefleet.RECONNECT_TIMEOUT`
 is two minutes. Eden attaches retained membership on selection and sends the session change and a single self-join refresh.
-A bound `Reconnect()` for the current member acknowledges the restored session. Normal departure, kick and disband revoke the
-slot and its binding immediately. A replacement session takes ownership from the previous connection.
+A bound `Reconnect()` for the current member acknowledges the restored session. Leaving the fleet, being kicked or disbanding
+revokes the slot and its binding immediately. A replacement session takes ownership from the previous connection.
 
-In an active fleet, a disconnected pilot has two minutes to return to the same role and opt-outs. The disconnected pilot
-releases live travel, loot and reward eligibility immediately. At the deadline the slot is removed, and boss succession
-prefers online members by command rank, then character ID. Adverts honor their boss-change setting. A fleet with no online
-members keeps its hierarchy, roster and advert dormant. The first returning member reactivates it and overdue slots for
-other members are settled. Slots that were connected in the loaded checkpoint receive two minutes from startup. Existing
-disconnect and invitation deadlines use the saved wall clock. A fleet still disappears after its last member explicitly
-leaves or the boss disbands it.
+A disconnected pilot has two minutes to return to the same role and opt-outs. The disconnected pilot releases live travel,
+loot and reward eligibility immediately. Each slot expires at its own deadline, including when every fleet member has
+logged off. Boss succession prefers online members by command rank, then character ID. Adverts honor their boss-change
+setting. The last expired slot removes the fleet and its remaining advert and invitations. Slots saved as connected
+receive two minutes from startup. Existing disconnect and invitation deadlines use the saved wall clock.
+
+The pinned client clears its fleet moniker on session reset. Its self-join handler calls `InitFleet`, which otherwise skips
+the roster fetch when the moniker is missing. The Eden client package uses the native `GetFleet(session.fleetid)` in
+`InitFleet` to restore the moniker and read the roster, wings, options and MOTD through `GetInitState`. The client
+composition version was advanced to 10 so rebuilding an existing package includes the fix.
 
 Pinned build **3662168**, original `code.ccp` SHA-256
 `37fb2af4fa0ec5c8fa320f34cd28c8b7dbf4917418336b38cba20a7860db0368`, `fleetSvc.pyj` `AttemptReconnectLazy`, and
-`evefleet/const.pyj` `RECONNECT_TIMEOUT` establish the wire and time window. EVE.js **261130.2** `fleetObjectHandlerService.js`
+`evefleet/const.pyj` `RECONNECT_TIMEOUT` establish the wire and time window. Inert inspection of `fleetSvc.pyj` member
+SHA-256 `2a6923c0ae6aa7872e03b15eee3c8010954440f088ee7ff6f5b9b97b9f1329c6` confirms the reset and initialization
+paths at `Clear` (186), `InitFleet` (298) and `OnFleetJoin` (1358). EVE.js **261130.2** `fleetObjectHandlerService.js`
 forwards argument-free `Reconnect` to `fleetRuntime.reconnectCharacter` (SHA-256
 `ba51d3e7513477c93659e67b8584d855c7115c45b7571131395e070a02b61bd4` for `fleetRuntime.js`), which reapplies member session fields.
-The dormant lifetime and checkpoint behavior are Eden's hosting policy. [Fleet interface](https://wiki.eveuniversity.org/Fleet_interface)
+EVE.js removes membership immediately on disconnect. Eden reserves each slot through its reconnect window and checkpoints
+that deadline. [Fleet interface](https://wiki.eveuniversity.org/Fleet_interface)
+
+**Automated validation**
+
+On `042e0a16`, the three-pilot logout reproduction restored an expired member as boss both before and after restarting.
+On `3605fbc6` with the fleet fix, the exact filter for `FullyLoggedOffFleetExpiresWithoutResurrectingOnSelection`,
+`DormantFleetExpiresEachSlotAtItsOwnDeadline`, and `VentureStoresAndBoardsTheSameHullAtSharedRorqualAfterRestart`
+passed all four cases. The build took 7.44 seconds and the tests took 10.18 seconds. The restart case spends half the
+reconnect window offline and still expires at the saved deadline. Both inert pinned fleet replays passed in 0.55 seconds.
+The self-join replay confirmed that stock bytecode skipped initialization and the rebuilt package loaded all three pilots,
+the wing and squad hierarchy, fleet options and MOTD.
+
+The filter for `CooperativeFleetTests`, `FleetRulesTests`, character logoff, and fleet hangar and maintenance-bay access
+passed all 95 cases in 27.76 seconds. Changed C# files passed CSharpier. Repository-wide formatting and line-width checks
+reported existing issues in untouched files.
+
+**Live acceptance**
+
+Not performed; agent client testing is disabled.
 
 ## Saved fleet setups
 

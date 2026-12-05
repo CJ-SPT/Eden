@@ -305,6 +305,7 @@ public sealed partial class CapitalTravelTests
         miner.Dispose();
         host.Dispose();
         await fixture.Live.FlushAsync();
+        fixture.Clock.AdvanceWallTime(FleetRules.ReconnectGrace);
         fixture.Reopen(restart: true);
         Assert.Equal((owner.ShipId, guest.PilotId, false), StoredHull());
 

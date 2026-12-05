@@ -51,39 +51,25 @@ public sealed partial class FleetWorld
         var fleet = _fleets[identity.FleetId];
         var member = fleet.Members[actor];
         fleet.Members[actor] = member with { Pilot = WithoutPresence(member.Pilot) };
-        fleet.OnlineMembers--;
         _memberships.Remove(actor);
-        long until = checked(now + FleetRules.ReconnectGrace.Ticks);
-        _disconnected.Add(actor, until);
-        _disconnectDeadlines.Add((until, actor));
+        ReserveDisconnectedMember(actor, checked(now + FleetRules.ReconnectGrace.Ticks));
         MarkPersistentChange();
     }
 
-    private void ResumeMembership(Fleet fleet, long actor, long now)
+    private void ResumeMembership(Fleet fleet, long actor)
     {
         ClearDisconnect(actor);
         var membership = new FleetMembership(fleet.Id, checked(++_membershipVersion));
         _memberships.Add(actor, membership);
-        ActivateFleet(fleet, now);
         MarkPersistentChange();
         _events[actor].Clear();
         Queue(actor, fleet.Id, new FleetEvent.Joined(fleet.Members[actor]));
     }
 
-    private void ActivateFleet(Fleet fleet, long now)
+    private void ReserveDisconnectedMember(long actor, long until)
     {
-        if (fleet.OnlineMembers++ != 0)
-        {
-            return;
-        }
-        foreach (long id in fleet.Members.Keys)
-        {
-            if (_disconnected.TryGetValue(id, out long until))
-            {
-                _disconnectDeadlines.Add((until, id));
-            }
-        }
-        ExpireDisconnects(now);
+        _disconnected.Add(actor, until);
+        _disconnectDeadlines.Add((until, actor));
     }
 
     private void ClearDisconnect(long actor)
@@ -103,11 +89,7 @@ public sealed partial class FleetWorld
             {
                 return;
             }
-            _disconnectDeadlines.Remove(expired);
-            if (Identity(expired.Pilot) is { } identity && _fleets[identity.FleetId] is { OnlineMembers: > 0 } fleet)
-            {
-                RemoveMember(fleet, expired.Pilot);
-            }
+            RemoveMember(_fleets[_identities[expired.Pilot].FleetId], expired.Pilot);
         }
     }
 
@@ -175,7 +157,7 @@ public sealed partial class FleetWorld
                 fleet.Members.Add(id, member);
                 SaveIdentity(fleet, member);
                 _joinMemberships.Add(id, new(fleet.Id, checked(++_membershipVersion)));
-                _disconnected.Add(id, entry.DisconnectedUntil ?? checked(now + FleetRules.ReconnectGrace.Ticks));
+                ReserveDisconnectedMember(id, entry.DisconnectedUntil ?? checked(now + FleetRules.ReconnectGrace.Ticks));
             }
             foreach (var applicant in saved.JoinRequests)
             {

@@ -1,4 +1,4 @@
-"""Replay the pinned fleet panel's roster refresh with inert UI objects."""
+"""Replay the pinned fleet service and roster panel with inert UI objects."""
 import importlib.util
 import json
 import os
@@ -12,35 +12,46 @@ import zlib
 CLIENT = os.environ.get('EDEN_TEST_CLIENT_ROOT')
 REPOSITORY = Path(__file__).resolve().parents[3]
 FLEET = 'eve/client/script/ui/shared/fleet/fleet.pyj'
+FLEET_SERVICE = 'eve/client/script/parklife/fleetSvc.pyj'
 SCROLL = 'carbonui/control/scroll.pyj'
 
 
 @unittest.skipUnless(CLIENT, 'Set EDEN_TEST_CLIENT_ROOT for pinned native fleet checks')
 class FleetClientTests(unittest.TestCase):
-    def test_join_notification_during_roster_rebuild_defers_nested_wing_refresh(self):
+    @classmethod
+    def setUpClass(cls):
         spec = importlib.util.spec_from_file_location('eden_builder', REPOSITORY / 'tools/Build-SkillClient.py')
         builder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(builder)
-        root = Path(CLIENT)
-        original = root / '.eden-original-code.ccp'
+        cls.root = Path(CLIENT)
+        cls.run_compiler = staticmethod(builder.run_compiler)
+        cls.python2 = os.environ.get('EDEN_PYTHON2') or ('python2.7' if os.name != 'nt' else None)
+        original = cls.root / '.eden-original-code.ccp'
         if not original.is_file():
-            original = root / 'tq/code.ccp'
-        with tempfile.TemporaryDirectory(prefix='eden-fleet-native-') as directory:
-            work = Path(directory)
-            overlay = work / 'overlay.json'
-            overlay.write_text(json.dumps({'datasets': {}, 'messages': {}, 'alpha': {}}), encoding='utf-8')
-            package = work / 'code.ccp'
-            builder.build(root, overlay, package)
-            with zipfile.ZipFile(original) as stock, zipfile.ZipFile(package) as patched:
-                (work / 'stock.pyc').write_bytes(zlib.decompress(stock.read(FLEET)))
-                (work / 'patched.pyc').write_bytes(zlib.decompress(patched.read(FLEET)))
-                (work / 'scroll.pyc').write_bytes(zlib.decompress(stock.read(SCROLL)))
-                self.assertEqual(stock.read(SCROLL), patched.read(SCROLL))
-            python2 = os.environ.get('EDEN_PYTHON2') or ('python2.7' if os.name != 'nt' else None)
-            builder.run_compiler(root, work, REPLAY, python2)
+            original = cls.root / 'tq/code.ccp'
+        scratch = tempfile.TemporaryDirectory(prefix='eden-fleet-native-')
+        cls.addClassCleanup(scratch.cleanup)
+        cls.work = Path(scratch.name)
+        overlay = cls.work / 'overlay.json'
+        overlay.write_text(json.dumps({'datasets': {}, 'messages': {}, 'alpha': {}}), encoding='utf-8')
+        package = cls.work / 'code.ccp'
+        builder.build(cls.root, overlay, package)
+        with zipfile.ZipFile(original) as stock, zipfile.ZipFile(package) as patched:
+            for variant, archive in [('stock', stock), ('patched', patched)]:
+                (cls.work / f'{variant}-panel.pyc').write_bytes(zlib.decompress(archive.read(FLEET)))
+                (cls.work / f'{variant}-service.pyc').write_bytes(zlib.decompress(archive.read(FLEET_SERVICE)))
+            (cls.work / 'scroll.pyc').write_bytes(zlib.decompress(stock.read(SCROLL)))
+            cls.scroll_unchanged = stock.read(SCROLL) == patched.read(SCROLL)
+
+    def test_join_notification_during_roster_rebuild_defers_nested_wing_refresh(self):
+        self.assertTrue(self.scroll_unchanged)
+        self.run_compiler(self.root, self.work, REPLAY_HELPERS + PANEL_REPLAY, self.python2)
+
+    def test_self_join_initializes_the_restored_fleet_after_character_selection(self):
+        self.run_compiler(self.root, self.work, REPLAY_HELPERS + RECONNECT_REPLAY, self.python2)
 
 
-REPLAY = r'''
+REPLAY_HELPERS = r'''
 import marshal
 
 def read_method(path, class_name, method, globals_, defaults=()):
@@ -58,7 +69,10 @@ class Node(dict):
 
     def __setattr__(self, field, value):
         self[field] = value
+'''
 
+
+PANEL_REPLAY = r'''
 def replay(path, assert_first_pass):
     scheduled = []
     roster = {1: Node(charID=1), 2: Node(charID=2)}
@@ -121,12 +135,69 @@ def stock_first_pass(members, scheduled):
 def patched_first_pass(members, scheduled):
     assert members == [[1, 2]] and scheduled == ['refresh'], (members, scheduled)
 
-replay('stock.pyc', stock_first_pass)
-members, reload_entry, root = replay('patched.pyc', patched_first_pass)
+replay('stock-panel.pyc', stock_first_pass)
+members, reload_entry, root = replay('patched-panel.pyc', patched_first_pass)
 assert members == [[1, 2, 3]], members
 # Once the rebuild has finished, a normal incremental refresh still runs.
 reload_entry(root)
 assert [node.members for node in root.scroll.nodes[1:]] == [[1, 2, 3]]
+'''
+
+
+RECONNECT_REPLAY = r'''
+def replay_reconnect(path, restores_roster):
+    fleet_id = 100
+    member = Node(charID=2)
+    state = Node(fleetID=fleet_id, members={1: Node(charID=1), 2: member, 3: Node(charID=3)},
+                 wings={11: Node(squads={12: Node()})}, options=Node(isFreeMove=True), motd='Rally')
+    bound_ids = []
+    reads = []
+    events = []
+    primed = []
+    session = Node(charid=member.charID, fleetid=None)
+    service = Node(fleet=None, members={}, wings={}, options=Node(isFreeMove=False), motd=None)
+
+    def read_state():
+        reads.append(fleet_id)
+        return state
+
+    moniker = Node(GetInitState=read_state)
+
+    def get_fleet(requested_id):
+        bound_ids.append(requested_id)
+        return moniker
+
+    globals_ = {
+        'session': session,
+        'GetFleet': get_fleet,
+        'cfg': Node(eveowners=Node(Prime=lambda ids: primed.append(sorted(ids)))),
+        'sm': Node(ScatterEvent=lambda *args: events.append(args[0]),
+                   GetService=lambda name: Node(InvalidateFlags=lambda: None)),
+        'uthread2': Node(StartTasklet=lambda task: None),
+    }
+    service.InitFleet = read_method(path, 'FleetSvc', 'InitFleet', globals_).__get__(service)
+    joined = read_method(path, 'FleetSvc', 'OnFleetJoin', globals_).__get__(service)
+
+    service.InitFleet()
+    assert bound_ids == [] and reads == [], (bound_ids, reads)
+    session.fleetid = fleet_id
+    joined(member)
+    if not restores_roster:
+        assert service.fleet is None and service.members == {} and bound_ids == [] and reads == []
+        return
+
+    assert bound_ids == [fleet_id] and reads == [fleet_id], (bound_ids, reads)
+    assert service.fleet is moniker and service.fleetID == fleet_id
+    assert service.members == state.members and service.wings == state.wings
+    assert service.options == state.options and service.motd == state.motd
+    assert primed == [[1, 2, 3]] and 'OnMyFleetInited' in events, (primed, events)
+    # A later refresh uses the same moniker instead of allocating another one.
+    service.InitFleet()
+    assert bound_ids == [fleet_id] and reads == [fleet_id, fleet_id], (bound_ids, reads)
+
+
+replay_reconnect('stock-service.pyc', False)
+replay_reconnect('patched-service.pyc', True)
 '''
 
 

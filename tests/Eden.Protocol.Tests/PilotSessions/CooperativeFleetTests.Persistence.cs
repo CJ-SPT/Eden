@@ -10,6 +10,66 @@ namespace Eden.Protocol.Tests.PilotSessions;
 
 public sealed partial class CooperativeFleetTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FullyLoggedOffFleetExpiresWithoutResurrectingOnSelection(bool reopen)
+    {
+        TestClock clock = new();
+        using TestWorld world = new(liveWorld: true, clock: clock);
+        TestCatalog.AddSchool(new WorldDatabase(world.Path).CatalogPath, 18, 1, 1, 30001392, 60015159, 601);
+        long recruitAccount = AddFleetRecruit(world, "Fleet Reconnect Recruit");
+        long observerAccount = AddFleetRecruit(world, "Fleet Reconnect Observer");
+        long fleetId;
+        using (FleetClient leader = new(world, 1000001))
+        using (FleetClient member = new(world, 1000002))
+        using (FleetClient recruit = new(world, recruitAccount))
+        {
+            fleetId = Join(leader, member);
+            leader.Reply("Invite", [recruit.PilotId, null, null, (long)FleetRole.Member]);
+            AcceptInvitation(leader, recruit, fleetId);
+            var fleets = world.Services.GetRequiredService<ICooperativeFleets>();
+            FleetAdvertAccess access = new(null, null, [], []);
+            fleets.SetAdvert(
+                leader.PilotId,
+                new("Reconnect Fleet", "", FleetInviteScope.Public, null, false, true, access, access, true, false, true, 10)
+            );
+            Assert.True(Assert.IsType<bool>(leader.ServiceReply("userSvc", "UserLogOffCharacter", [])));
+            Assert.True(Assert.IsType<bool>(member.ServiceReply("userSvc", "UserLogOffCharacter", [])));
+            Assert.True(Assert.IsType<bool>(recruit.ServiceReply("userSvc", "UserLogOffCharacter", [])));
+        }
+        if (reopen)
+        {
+            await world.Services.GetRequiredService<LiveWorld>().FlushAsync();
+            world.Services.Dispose();
+            WorldInitialization.Initialize(new(world.Path));
+        }
+        TimeSpan restartDelay = reopen ? FleetRules.ReconnectGrace / 2 : TimeSpan.Zero;
+        clock.AdvanceWallTime(restartDelay);
+        using var restarted = reopen ? ServerServices.Build(new(world.Path), clock, liveWorld: true) : null;
+        var services = restarted ?? world.Services;
+        clock.AdvanceWallTime(FleetRules.ReconnectGrace - restartDelay - TimeSpan.FromTicks(1));
+        using FleetClient observer = new(services, observerAccount);
+        var retained = services.GetRequiredService<ICooperativeFleets>();
+        Assert.Equal(fleetId, Assert.Single(retained.AvailableAdverts(observer.PilotId, 0)).FleetId);
+        Assert.Empty(observer.Context.Notifications.OfType<FleetAdvertInvalidatedNotification>());
+        clock.AdvanceWallTime(TimeSpan.FromTicks(1));
+
+        using FleetClient formerMember = new(services, 1000002);
+        using FleetClient formerRecruit = new(services, recruitAccount);
+        using FleetClient formerLeader = new(services, 1000001);
+        foreach (var pilot in new[] { formerMember, formerRecruit, formerLeader })
+        {
+            Assert.Null(pilot.Context.Pilot.Identity.Fleet);
+            Assert.Empty(pilot.Context.Notifications.OfType<FleetJoinNotification>());
+            Assert.IsType<PilotCallResult.Failure>(pilot.CallService("fleetObjectHandler", "MachoBindObject", [fleetId, null]));
+        }
+        observer.Advance();
+        Assert.Single(observer.Context.Notifications.OfType<FleetAdvertInvalidatedNotification>());
+        Assert.Empty(retained.AvailableAdverts(observer.PilotId, 0));
+        Assert.True(Join(formerLeader, formerMember) > fleetId);
+    }
+
     [Fact]
     public async Task FleetRosterAdvertAndApplicationsSurviveCheckpointAndExplicitDisbandStaysRemoved()
     {
@@ -47,7 +107,7 @@ public sealed partial class CooperativeFleetTests
         }
         world.Services.Dispose();
         WorldInitialization.Initialize(new(world.Path));
-        // The fleet is dormant until a member connects. An overdue dormant slot is settled when the fleet reactivates.
+        // Slots saved as online retain their roles for the startup reconnect window.
         using (var reopened = ServerServices.Build(new(world.Path), clock, liveWorld: true))
         {
             var fleets = reopened.GetRequiredService<ICooperativeFleets>();

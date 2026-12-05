@@ -304,8 +304,9 @@ Commanders can move a selection of permitted fleet members into a squad with one
 
 Fleet Finder supports corporation, alliance, militia and public adverts, with standings filters and open or approval-based
 applications. Fleet bosses can cap the roster and choose a default squad for open applications. Fleets and adverts survive
-checkpoints and restart. A two-minute reconnect grace reserves fleet roles and preferences in active fleets. Pilots can save
-hierarchies and settings through Store Fleet Setup and apply them to a new or existing fleet.
+checkpoints and restart. A two-minute reconnect grace reserves fleet roles and preferences, including when all members log
+off. The fleet closes when its last slot expires. Pilots can save hierarchies and settings through Store Fleet Setup and
+apply them to a new or existing fleet.
 [Fleet persistence and reconnect](protocol/fleets.md#fleet-persistence-and-reconnect) ·
 [Saved fleet setups](protocol/fleets.md#saved-fleet-setups) ·
 [Fleet recruitment controls](protocol/fleets.md#fleet-recruitment-limits-and-default-squads) ·

@@ -9,7 +9,6 @@ public sealed partial class FleetWorld(long seed)
     {
         public long Id { get; } = id;
         public Dictionary<long, FleetMember> Members { get; } = [];
-        public int OnlineMembers { get; set; }
         public Dictionary<long, FleetWing> Wings { get; } = [];
         public bool FreeMove { get; set; }
         public int MaximumSize { get; set; } = FleetRules.MaximumMembers;
@@ -91,7 +90,7 @@ public sealed partial class FleetWorld(long seed)
             fleet.Members[pilot.Id] = fleet.Members[pilot.Id] with { Pilot = pilot };
             if (!wasOnline)
             {
-                ResumeMembership(fleet, pilot.Id, now);
+                ResumeMembership(fleet, pilot.Id);
             }
             else if (newOwner)
             {
@@ -273,7 +272,7 @@ public sealed partial class FleetWorld(long seed)
         return Snapshot(fleet);
     }
 
-    private void Add(Fleet fleet, FleetMember member, long now = 0)
+    private void Add(Fleet fleet, FleetMember member)
     {
         // Joining initializes the whole roster. Pending events from a previous membership
         // must not clear or populate that new client cache, even when rejoining the same fleet.
@@ -289,7 +288,6 @@ public sealed partial class FleetWorld(long seed)
         _memberships[member.Pilot.Id] = membership;
         _joinMemberships[member.Pilot.Id] = membership;
         SaveIdentity(fleet, member);
-        ActivateFleet(fleet, now);
         Publish(fleet, new FleetEvent.Joined(fleet.Members[member.Pilot.Id]));
     }
 
@@ -502,7 +500,7 @@ public sealed partial class FleetWorld(long seed)
         var placement = Placement(fleet, invitation.Placement);
         AuthorizePlacement(fleet, invitation.InviterId, actor, placement);
         CheckSlot(fleet, actor, placement);
-        Add(fleet, new(pilot, placement, 0), now);
+        Add(fleet, new(pilot, placement, 0));
     }
 
     public void Reject(long actor, long fleetId, bool alreadyInFleet = false)
@@ -524,10 +522,6 @@ public sealed partial class FleetWorld(long seed)
         }
         bool boss = !disbanding && Boss(fleet, actor);
         fleet.Members.Remove(actor);
-        if (_online.ContainsKey(actor))
-        {
-            fleet.OnlineMembers--;
-        }
         ClearDisconnect(actor);
         _identities.Remove(actor);
         _memberships.Remove(actor);

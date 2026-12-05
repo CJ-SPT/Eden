@@ -100,6 +100,15 @@ def CloneGradeStorage():
         pass
     return eden_skill_overlay.alpha_storage(_eden_original())
 '''),
+    'eve/client/script/parklife/fleetSvc.pyj': ('<module>.FleetSvc.InitFleet', '''
+def InitFleet(self):
+    # A restored session receives its fleet ID without a CreateFleet or AcceptInvite reply.
+    if self.fleet is None and session.fleetid is not None:
+        self.fleet = GetFleet(session.fleetid)
+    def _eden_original(self):
+        pass
+    return _eden_original(self)
+'''),
     'eve/client/script/ui/shared/fleet/fleet.pyj': ('ReloadScrollEntry', '''
 def ReloadScrollEntry(self, headerNode):
     # The full refresh already schedules another pass when an event arrives
