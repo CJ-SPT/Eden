@@ -138,6 +138,10 @@
                 <div><dt>Leadership</dt><dd>@(corporation.BotLed ? "Bot-led" : "Player-led")</dd></div>
                 <div><dt>CEO</dt><dd>@Member(corporation.Members.FirstOrDefault(member => member.Id == corporation.CeoId))</dd></div>
                 <div><dt>Headquarters</dt><dd>@Location(corporation.HeadquartersStationId) · @SystemName(corporation.HeadquartersSystemId)</dd></div>
+                @if (corporation.ForwardDepot is { } depot)
+                {
+                    <div><dt>Forward depot</dt><dd>@Location(depot.StationId) · @Member(corporation.Members.FirstOrDefault(member => member.Id == depot.PilotId))</dd></div>
+                }
                 <div><dt>Founding system</dt><dd>@SystemName(corporation.OriginSystemId)</dd></div>
                 <div><dt>Master wallet</dt><dd>@Isk(corporation.BalanceCents)</dd></div>
                 <div><dt>Alliance</dt><dd>@Organization(corporation.Alliance, CapsuleerDirectory.Alliances)</dd></div>

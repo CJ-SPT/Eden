@@ -90,7 +90,10 @@ public sealed record CapsuleerCorporationInspection(
     IReadOnlyList<CapsuleerMemberInspection> Members,
     IReadOnlyList<CapsuleerIndustryInspection> IndustryJobs,
     IReadOnlyList<CapsuleerSovereigntyInspection> Expeditions
-);
+)
+{
+    public CapsuleerForwardDepot? ForwardDepot { get; init; }
+}
 
 public sealed record CapsuleerAllianceInspection(
     CapsuleerOrganizationLink Alliance,

@@ -193,6 +193,7 @@ internal sealed partial class CapsuleerInspection(
                 }
                 var members = Members(world, id);
                 var alliance = MemberAlliance(world, id);
+                var forward = CapsuleerCorporations.Organization(world, row.CeoId).ForwardDepot;
                 return new(
                     CorporationLink(row),
                     CorporationMembershipStore.BotLed(world, row),
@@ -223,7 +224,10 @@ internal sealed partial class CapsuleerInspection(
                         .Select(job => new CapsuleerIndustryInspection(job.Id, job.ProductTypeId, job.Activity, job.Status, job.Runs))
                         .ToArray(),
                     Expeditions(live, world, id, members).Select(expedition => expedition.Work).ToArray()
-                );
+                )
+                {
+                    ForwardDepot = forward?.CorporationId == id && members.Any(member => member.Id == forward.PilotId) ? forward : null,
+                };
             }
         );
 

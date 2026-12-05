@@ -82,9 +82,16 @@ internal sealed partial class CapsuleerIndustry
             .Distinct()
             .Order()
             .Select(station => (int)station);
-        var destinations = reagentsOnly ? [buyer.StationId] : recoveryStations.Append(buyer.StationId);
+        var organization = CapsuleerCorporations.Organization(world, buyer.CeoId);
+        var forward = reagentsOnly
+            ? null
+            : FindForwardDepot(world, catalog, live, courier, buyer, members, avoided, organization.ForwardDepot);
+        var destinations = reagentsOnly
+            ? [buyer.StationId]
+            : recoveryStations.Append(forward?.StationId ?? buyer.StationId).Append(buyer.StationId).Distinct();
         foreach (int destination in destinations)
         {
+            var forwardAtDestination = forward?.StationId == destination ? forward : null;
             if (
                 catalog.Definitions.Stations.TryGetValue(destination, out var station)
                 && PlanRegionalDelivery(
@@ -99,11 +106,16 @@ internal sealed partial class CapsuleerIndustry
                     now,
                     emptySupplier,
                     reagentsOnly,
+                    forwardAtDestination,
                     ref priceBlock
                 )
                     is { } pickup
             )
             {
+                if (forwardAtDestination is not null && forwardAtDestination != organization.ForwardDepot)
+                {
+                    CapsuleerCorporations.SaveOrganization(world, buyer.CeoId, organization with { ForwardDepot = forwardAtDestination });
+                }
                 return pickup;
             }
         }
@@ -122,11 +134,20 @@ internal sealed partial class CapsuleerIndustry
         long now,
         int emptySupplier,
         bool reagentsOnly,
+        CapsuleerForwardDepot? forward,
         ref RegionalStockPriceBlock? priceBlock
     )
     {
         bool headquarters = delivery.Id == buyer.StationId;
         var targets = reagentsOnly ? [] : FleetStockTargets(world, catalog, buyer.Id, delivery.Id, headquarters, members, now);
+        if (forward is not null && world.Pilots.Find(forward.PilotId) is { } anchor)
+        {
+            targets = targets
+                .Concat(ForwardDepotParts(world, catalog, anchor))
+                .GroupBy(part => part.TypeId)
+                .Select(group => group.MaxBy(part => part.Quantity)!)
+                .ToArray();
+        }
         if (headquarters && CapsuleerAlliances.SovereigntyExecutorAlliance(world, buyer.Id) is int alliance)
         {
             targets = targets

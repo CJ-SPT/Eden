@@ -14,7 +14,7 @@ and use **Refresh population** to update the current view.
   personal income and PvP redeparture after the latest earned PvP ship loss. If an action is waiting
   to retry after an error, the inspector shows the action and its error message.
 - **Corporations** show the CEO, headquarters, wallet, roster, pending applications, relocating bots, open
-  industry jobs, and sovereignty assignments for bot-founded corporations.
+  industry jobs, the forward depot when one is assigned, and sovereignty assignments for bot-founded corporations.
 - **Alliances** show the executor, member corporations, due bills, claimed systems, and bot sovereignty assignments
   for alliances founded by a bot or containing a bot-founded corporation.
 

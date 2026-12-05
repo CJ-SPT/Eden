@@ -251,19 +251,22 @@ internal sealed partial class CapsuleerIndustry
         {
             return null;
         }
+        return HuntKit(world, catalog, pilot.PilotId, ship);
+    }
+
+    private static ReplacementPart[]? HuntKit(EconomyTransaction world, CatalogDbContext catalog, long pilot, Ship ship)
+    {
         var kit = ActiveKit(
             world,
             catalog,
             new Pilot
             {
-                Id = pilot.PilotId,
+                Id = pilot,
                 ActiveShipId = ship.Id,
                 ActiveShip = ship,
             }
         );
         var parts = kit.Parts();
-        return kit.OnlineSlots.Count > 0 && CanReplaceKit(world, catalog, pilot.PilotId, CapsuleerCareer.Hauling, kit, parts)
-            ? parts
-            : null;
+        return kit.OnlineSlots.Count > 0 && CanReplaceKit(world, catalog, pilot, CapsuleerCareer.Hauling, kit, parts) ? parts : null;
     }
 }

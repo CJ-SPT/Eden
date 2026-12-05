@@ -136,6 +136,44 @@ Not performed; agent client testing is disabled.
 
 Compare ship losses, replacement orders and staged fleet composition at two adjacent corporate depots.
 
+## One forward depot for a bot corporation
+
+With earned PvP enabled, a headquarters courier can stage a corporate patrol at one other NPC station within three
+reciprocal lowsec or nullsec jumps. The station needs a viable paid supply run and an eligible combat bot docked at its
+regular operating station. The assignment stores that pilot and station in the corporation's CEO record. The corporation's
+Population detail shows the selected depot.
+
+The courier orders one complete replacement for the pilot's current fit, including its ammunition, through the regional
+procurement owner. The purchase uses the corporation's treasury and ordinary supplier prices, escrow and hold limits.
+The forward pilot can lead an elective patrol from that station once its corporate Market Deliveries hold a complete kit.
+The corporate depot keeps the spare available when the pilot restocks its active ship.
+
+A carrier loss leaves the replacement shortage open. Another headquarters courier can take up the work using the
+remaining treasury and supplier stock. Corporate inventory is credited when the surviving owned cargo reaches the depot.
+The existing regional freight and checkpoint records retain the paid orders, cargo and destination across restart.
+
+The EVE.js 261130.2 reference `server/src/services/market/marketProxyService.js` records corporate ownership and escrow
+custody. The forward staging decision uses the build 3662168 stargate graph and Eden's existing market and inventory owners.
+[EVE University corporation orders](https://wiki.eveuniversity.org/Corporation_logistics#Corporation_orders)
+
+### Automated validation
+
+The exact `PaidForwardDepotRestocksAfterCourierLossAndPersistsReadiness` replay passed in 37.27 seconds including build.
+It reopened with the first paid load aboard, destroyed that carrier, and dispatched a backup courier for another paid
+load. The backup crossed the gates and delivered the kit. After another reopen, the designated pilot undocked on an
+elective roam while a complete spare remained in the forward depot. Wallet debits, fees, outstanding escrow and stock
+at both stations reconciled with the actual fills.
+The final selection of the forward-depot, regional trade, manufactured supply, escort and Population inspector methods
+passed 11 cases in 27.24 seconds after a 12.73-second build. The build reported zero warnings or errors.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
+### Optional maintainer checks
+
+None.
+
 ## Earned replacements on the Standard market
 
 When a bot boards a replacement assembled from its saved loss fitting, it retains the PvP assignment of the lost

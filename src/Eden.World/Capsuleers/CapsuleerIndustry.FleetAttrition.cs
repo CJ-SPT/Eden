@@ -55,14 +55,14 @@ internal sealed partial class CapsuleerIndustry
         Ship? candidate = null
     )
     {
-        var parts = OffensiveFleetReserve(world, catalog, pilot, now, candidate);
+        var parts = OffensiveFleetReserve(world, catalog, pilot, now, candidate, out bool forward);
         if (parts.Length == 0)
         {
-            return true;
+            return !forward;
         }
-        var personal = Hangar(world, pilot.PilotId, pilot.StationId).ToLookup(item => item.TypeId);
         var depot = DepotStacks(world, pilot.CorpId, pilot.StationId).ToLookup(item => item.TypeId);
-        return MissingParts(MissingParts(parts, personal), depot).Length == 0;
+        var required = forward ? parts : MissingParts(parts, Hangar(world, pilot.PilotId, pilot.StationId).ToLookup(item => item.TypeId));
+        return MissingParts(required, depot).Length == 0;
     }
 
     internal static ReplacementPart[] OffensiveFleetReserve(
@@ -71,22 +71,45 @@ internal sealed partial class CapsuleerIndustry
         DockedPilot pilot,
         long now,
         Ship? candidate = null
+    ) => OffensiveFleetReserve(world, catalog, pilot, now, candidate, out _);
+
+    private static ReplacementPart[] OffensiveFleetReserve(
+        EconomyTransaction world,
+        CatalogDbContext catalog,
+        DockedPilot pilot,
+        long now,
+        Ship? candidate,
+        out bool forward
     )
     {
+        forward = false;
         int hull = candidate?.TypeId ?? pilot.ShipTypeId;
+        if (!CapsuleerPatrolFit.CombatHull(catalog, hull) || Employer(world, pilot.PilotId, pilot.CorpId) is not { } employer)
+        {
+            return [];
+        }
+        forward =
+            employer.StationId != pilot.StationId
+            && ForwardDepotsEnabled(world)
+            && CapsuleerCorporations.Organization(world, employer.CeoId).ForwardDepot is { } depot
+            && depot.CorporationId == employer.Id
+            && depot.StationId == pilot.StationId
+            && depot.PilotId == pilot.PilotId
+            && ForwardOperatingBase(world, pilot.PilotId) == depot.StationId;
         if (
-            !CapsuleerPatrolFit.CombatHull(catalog, hull)
-            || Employer(world, pilot.PilotId, pilot.CorpId) is not { } employer
-            || employer.StationId != pilot.StationId
-            || !RecentFleetLosses(world, employer.Id, world.Filter<Pilot>(member => member.CorporationId == employer.Id), now)
-                .Any(loss => loss.TypeId == hull)
-            || HuntKit(world, catalog, pilot, candidate) is not { } parts
-            || parts.Any(part => !IsMarketSupply(catalog, part.TypeId))
+            !forward
+            && (
+                employer.StationId != pilot.StationId
+                || !RecentFleetLosses(world, employer.Id, world.Filter<Pilot>(member => member.CorporationId == employer.Id), now)
+                    .Any(loss => loss.TypeId == hull)
+            )
         )
         {
             return [];
         }
-        return parts;
+        return HuntKit(world, catalog, pilot, candidate) is { } parts && parts.All(part => IsMarketSupply(catalog, part.TypeId))
+            ? parts
+            : [];
     }
 
     internal static long DepotStockQuantity(WorldAction world, int corporation, int station, int type) =>

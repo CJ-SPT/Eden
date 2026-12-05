@@ -275,6 +275,10 @@ internal sealed partial class CapsuleerResupply
             availableOrders = purchaseTypes.Length == 0 ? [] : market.SupplyOrders(world, catalog, ship.StationId, purchaseTypes);
         }
         var supply = availableOrders.ToLookup(order => order.TypeId);
+        if (needs.Length > 0 && fleetReserve is null or { Count: 0 })
+        {
+            fleetReserve = CapsuleerIndustry.ForwardResupplyReserve(world, catalog, pilot);
+        }
         IReadOnlyDictionary<DogmaAttributeId, double>? attributes = null;
         // Stock purchases and transfers only touch the hangar and holds until Reload.
         IReadOnlyDictionary<DogmaAttributeId, double> CapacityAttributes() =>
