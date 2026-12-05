@@ -154,6 +154,7 @@ public sealed partial class ServerPerformanceReplayTests
             ? int.Parse(minimum)
             : null;
         int admissionTimeout = int.Parse(Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_ADMISSION_SECONDS") ?? "0");
+        string? fixtureOutput = ThroughputFixtureOutput(requiredPilots, admissionTimeout, observers, admissionOnly);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(systems);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(observers);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(seconds);
@@ -241,6 +242,31 @@ public sealed partial class ServerPerformanceReplayTests
                     File.AppendAllText(progress, $"Additional saved ship systems to visit: {string.Join(", ", outsideCommunities)}.\n");
                 }
             }
+            if (fixtureOutput is not null)
+            {
+                using (var fixtureHost = ServerServices.Build(database, clock, liveWorld: true))
+                {
+                    var fixtureWorld = fixtureHost.GetRequiredService<LiveWorld>();
+                    using var explorer = fixtureHost.GetRequiredService<IHumanPresence>().Select(1_900_009_999, communities[0]);
+                    await PrefillThroughputRoster(
+                        fixtureHost.GetRequiredService<ICapsuleerBackgroundPreparation>(),
+                        fixtureWorld,
+                        requiredPilots!.Value,
+                        admissionTimeout,
+                        progress
+                    );
+                    await fixtureWorld.FlushAsync();
+                }
+                PublishThroughputFixture(
+                    directory,
+                    fixtureOutput,
+                    source,
+                    clock.GetUtcNow(),
+                    database.Settings.Capsuleers.TrafficMultiplier,
+                    requiredPilots!.Value
+                );
+                return;
+            }
             var seededObservers = PrepareThroughputObservers(database, observerPilot, observerAccount, observers - 1, populatedSystems);
             using var host = ServerServices.Build(database, clock, liveWorld: true);
             if (verifyGameplaySql)
@@ -271,6 +297,7 @@ public sealed partial class ServerPerformanceReplayTests
                 AdmissionTimeoutSeconds = admissionTimeout,
                 MinimumPilots = requiredPilots,
                 database.Settings.Capsuleers.ActivePilotCap,
+                database.Settings.Capsuleers.TrafficMultiplier,
                 database.Settings.Capsuleers.EarnedPvpShips,
                 database.Settings.Capsuleers.FundRefits,
                 database.Settings.Economy.StandardMarket,
@@ -477,6 +504,7 @@ public sealed partial class ServerPerformanceReplayTests
             long timedAllocations = 0;
             bool allocationSamplesMonotonic = true;
             long arrivalsStarted = Stopwatch.GetTimestamp();
+            DateTimeOffset measurementWallStartedAtUtc = DateTimeOffset.UtcNow;
             DateTimeOffset measurementStartedAt = clock.GetUtcNow();
             Stopwatch elapsed = Stopwatch.StartNew();
             ConcurrentQueue<ThroughputRequest> requests = new();
@@ -616,6 +644,7 @@ public sealed partial class ServerPerformanceReplayTests
             }
             roaming?.Sample(live, database, replayPresence.Read().ElapsedTicks, force: true);
             DateTimeOffset measurementEndedAt = clock.GetUtcNow();
+            DateTimeOffset measurementWallEndedAtUtc = DateTimeOffset.UtcNow;
             double cpuMilliseconds = (process.TotalProcessorTime - startedCpu).TotalMilliseconds;
             long completedDuringReplay = previousCompleted - completedAtStart;
             long paidDuringReplay = scheduler.PaidCollections - paidAtStart;
@@ -705,6 +734,8 @@ public sealed partial class ServerPerformanceReplayTests
                         MeasurementEndedAt = measurementEndedAt,
                         NpcPopulation = live.NpcPopulationCounts.ToArray(),
                         MeasurementTimestamp = arrivalsStarted,
+                        MeasurementWallStartedAtUtc = measurementWallStartedAtUtc,
+                        MeasurementWallEndedAtUtc = measurementWallEndedAtUtc,
                         TimestampFrequency = Stopwatch.Frequency,
                         ServerGC = System.Runtime.GCSettings.IsServerGC,
                         TraceWorkerPhases = traceWorker,
@@ -846,7 +877,10 @@ public sealed partial class ServerPerformanceReplayTests
             }
             finally
             {
-                Directory.Delete(directory, recursive: true);
+                if (Directory.Exists(directory))
+                {
+                    Directory.Delete(directory, recursive: true);
+                }
             }
         }
     }

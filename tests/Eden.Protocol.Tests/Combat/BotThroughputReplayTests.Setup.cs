@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text.Json;
 using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Docking;
@@ -9,6 +11,7 @@ using Eden.World.Capsuleers;
 using Eden.World.Configuration;
 using Eden.World.Runtime;
 using Eden.World.Storage;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -16,6 +19,100 @@ namespace Eden.Protocol.Tests.Combat;
 
 public sealed partial class ServerPerformanceReplayTests
 {
+    private sealed record FixtureCareer(string Career, int Saved, int Admitted, int AdmittedWithJobs);
+
+    private static string? ThroughputFixtureOutput(int? target, int timeout, int observers, bool admissionOnly)
+    {
+        if (Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_FIXTURE_OUTPUT") is not { } output)
+        {
+            return null;
+        }
+        if (target is not > 0 || timeout <= 0 || observers != 1 || admissionOnly)
+        {
+            throw new InvalidOperationException("Fixture preparation requires a positive roster target and timeout, and one observer.");
+        }
+        string path = Path.GetFullPath(output);
+        if (Path.Exists(path))
+        {
+            throw new IOException($"The fixture output already exists: {path}");
+        }
+        return path;
+    }
+
+    private static void PublishThroughputFixture(
+        string directory,
+        string destination,
+        string source,
+        DateTimeOffset replayClock,
+        decimal trafficMultiplier,
+        int target
+    )
+    {
+        string worldFile = Path.Combine(directory, "world.sqlite");
+        List<FixtureCareer> careers = [];
+        int communities;
+        using (
+            SqliteConnection database = new(
+                new SqliteConnectionStringBuilder
+                {
+                    DataSource = worldFile,
+                    Mode = SqliteOpenMode.ReadOnly,
+                    Pooling = false,
+                }.ToString()
+            )
+        )
+        {
+            database.Open();
+            using var query = database.CreateCommand();
+            query.CommandText = """
+                SELECT a.Career, count(*), count(*) FILTER (WHERE s.PilotId IS NULL),
+                       count(j.PilotId) FILTER (WHERE s.PilotId IS NULL)
+                FROM WorldCapsuleerAgent a
+                LEFT JOIN WorldCapsuleerSuspension s ON s.PilotId = a.PilotId
+                LEFT JOIN WorldCapsuleerJob j ON j.PilotId = a.PilotId
+                GROUP BY a.Career
+                ORDER BY a.Career
+                """;
+            using (var rows = query.ExecuteReader())
+            {
+                while (rows.Read())
+                {
+                    careers.Add(new(((CapsuleerCareer)rows.GetInt32(0)).ToString(), rows.GetInt32(1), rows.GetInt32(2), rows.GetInt32(3)));
+                }
+            }
+            query.CommandText = "SELECT count(DISTINCT CommunitySystemId) FROM WorldCapsuleerAgent";
+            communities = Convert.ToInt32(query.ExecuteScalar(), CultureInfo.InvariantCulture);
+        }
+        int admitted = careers.Sum(career => career.Admitted);
+        Assert.True(admitted >= target, $"Reopened fixture has only {admitted} of {target} admitted pilots.");
+        Assert.Equal(admitted, careers.Sum(career => career.AdmittedWithJobs));
+        string checksum;
+        using (var data = File.OpenRead(worldFile))
+        {
+            checksum = Convert.ToHexString(SHA256.HashData(data));
+        }
+        File.WriteAllText(
+            Path.Combine(directory, "fixture.json"),
+            JsonSerializer.Serialize(
+                new
+                {
+                    Source = Path.GetFullPath(source),
+                    ReplayClock = replayClock,
+                    CreatedAtUtc = DateTimeOffset.UtcNow,
+                    Target = target,
+                    Admitted = admitted,
+                    Communities = communities,
+                    TrafficMultiplier = trafficMultiplier,
+                    WorldBytes = new FileInfo(worldFile).Length,
+                    WorldSha256 = checksum,
+                    Careers = careers,
+                }
+            )
+        );
+        Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
+        Directory.Move(directory, destination);
+    }
+
     private sealed record ThroughputObserver(long PilotId, long AccountId);
 
     private sealed class ThroughputRoaming
@@ -73,9 +170,10 @@ public sealed partial class ServerPerformanceReplayTests
     {
         string? cap = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_ACTIVE_PILOT_CAP");
         string? checkpoint = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_CHECKPOINT_SECONDS");
+        string? density = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_TRAFFIC_MULTIPLIER");
         bool? earnedPvpShips = ThroughputSwitch("EDEN_BOT_REPLAY_EARNED_PVP");
         bool? fundRefits = ThroughputSwitch("EDEN_BOT_REPLAY_FUND_REFITS");
-        if (cap is null && checkpoint is null && earnedPvpShips is null && fundRefits is null)
+        if (cap is null && checkpoint is null && density is null && earnedPvpShips is null && fundRefits is null)
         {
             return;
         }
@@ -90,6 +188,9 @@ public sealed partial class ServerPerformanceReplayTests
         var capsuleers = draft.Settings.Capsuleers with
         {
             ActivePilotCap = activePilotCap,
+            TrafficMultiplier = density is null
+                ? draft.Settings.Capsuleers.TrafficMultiplier
+                : decimal.Parse(density, CultureInfo.InvariantCulture),
             EarnedPvpShips = earnedPvpShips ?? draft.Settings.Capsuleers.EarnedPvpShips,
             FundRefits = fundRefits ?? draft.Settings.Capsuleers.FundRefits,
         };
@@ -100,11 +201,12 @@ public sealed partial class ServerPerformanceReplayTests
         };
         store.Save(state.Generation, draft with { Settings = settings }, "Throughput replay");
         WorldConfigurationStore.Activate(database, clock);
-        if (cap is not null)
+        if (cap is not null || density is not null)
         {
             CapsuleerPopulationActivation.Apply(database, clock);
         }
         Assert.Equal(activePilotCap, database.Settings.Capsuleers.ActivePilotCap);
+        Assert.Equal(capsuleers.TrafficMultiplier, database.Settings.Capsuleers.TrafficMultiplier);
         Assert.Equal(capsuleers.EarnedPvpShips, database.Settings.Capsuleers.EarnedPvpShips);
         Assert.Equal(capsuleers.FundRefits, database.Settings.Capsuleers.FundRefits);
         Assert.Equal(checkpointSeconds, database.Settings.Simulation.CheckpointSeconds);

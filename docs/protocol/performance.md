@@ -6,6 +6,50 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Saved bot rosters and capacity memory
+
+The sustained replay can prepare a reusable fixture on a private copy of an existing Standard-market world.
+Set `EDEN_BOT_REPLAY_FIXTURE_OUTPUT` to the absolute path of a new directory on the replay scratch filesystem
+and select one observer.
+Set a positive `EDEN_BOT_REPLAY_MINIMUM_PILOTS` and `EDEN_BOT_REPLAY_ADMISSION_SECONDS` for the preparation budget.
+Use `EDEN_BOT_REPLAY_ACTIVE_PILOT_CAP` for the copy's cap and `EDEN_BOT_REPLAY_TRAFFIC_MULTIPLIER` for the desired
+founder density. Use ordinary file copies to make the fixture portable, or keep the immutable catalog source mounted
+when using catalog links. The replay provisions through the background population service, flushes, reopens the durable
+save read-only, and verifies that every admitted pilot has a job. `fixture.json` records the resulting career mix,
+community count, replay clock and world checksum.
+
+Use the published fixture as `EDEN_BOT_REPLAY_SOURCE` in a subsequent run. Set `EDEN_BOT_REPLAY_START_UTC` from
+`fixture.json`, clear `EDEN_BOT_REPLAY_FIXTURE_OUTPUT` and use three observers and the native 300-second checkpoint
+interval. To cover all saved home systems, set `EDEN_BOT_REPLAY_SYSTEMS` at or above the community count, with
+`EDEN_BOT_REPLAY_RESUME_OCCUPIED=1`. The capacity gate checks actual scheduled population, settled work, request
+latency and native checkpoints. The report includes due-job progress. Cold admission uses a separate run with one visited system
+and `EDEN_BOT_REPLAY_ADMISSION_ONLY=1`. Compare caps on the same frozen roster to measure active worker cost.
+When comparing different saved rosters, include the dormant saved population and career mix.
+
+`tools/Measure-BotCapacityMemory.py` can sample a Linux replay container's cgroup while running outside that
+cgroup. Its `report` command combines the samples with the replay's wall-clock timestamps, process working set,
+GC commit and live bytes after the most recent full collection. It reports warmup and steady state separately
+and shows native checkpoint completion times. File cache and anonymous memory are separate cgroup measurements.
+
+```text
+python tools/Measure-BotCapacityMemory.py sample /sys/fs/cgroup/<replay> memory.jsonl --seconds 1500
+python tools/Measure-BotCapacityMemory.py report throughput.json capacity-memory.json --resources memory.jsonl
+```
+
+### Automated validation
+
+The exact percentile smoke passed in 2.77 seconds after a 17.99-second feature build. The focused Release filter
+passed all 18 cases in 21 seconds, covering frozen catalog links, global population admission, and percentile
+calculation. The Release solution built without warnings in 18.08 seconds. Both Python policy suites and the
+changed-file CSharpier check passed. The sampler read three timestamped cgroup v2 samples on HostCram, and its
+offline report ingested both historical HostCram formats.
+
+The local Release preparation copied the November 22 Standard-market save and applied an 8× traffic multiplier
+to the copy. The existing 1× home-slot rules cannot supply 20,000 pilots. Background provisioning took 238.9 seconds
+and the complete test took 398.47 seconds. The reopened fixture held 20,000 admitted pilots with a job for every
+one, including 1,871 miners and 18,129 haulers across 1,371 saved communities. The density override makes this a
+hauling-heavy workload. The published save is under ignored `artifacts/bot-capacity-20k/fixture-20000/`.
+
 ## Quiet mining safety check costs
 
 The safety queue stores immutable entries inline. Each new check still uses the original pilot, due tick and
