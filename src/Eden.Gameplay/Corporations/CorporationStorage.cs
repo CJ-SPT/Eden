@@ -89,6 +89,7 @@ public interface ICorporationStorage
     bool CanObserve(long actorId, long officeId, int flag);
     IReadOnlyList<InventoryItem> Deliveries(long actorId, CorporationDeliveryBucket bucket = CorporationDeliveryBucket.Market);
     IReadOnlyList<InventoryChange>? TryWithdrawCapsuleerDeliveries(long actorId, long destination, InventoryMoveRequest request);
+    IReadOnlyList<InventoryChange>? TryWithdrawMarketDeliveries(long actorId, long destination, InventoryMoveRequest request);
     IReadOnlyList<InventoryChange> DeliverToMember(long actorId, CorporationMemberDelivery request);
     IReadOnlyList<InventoryChange> DeliverToHangar(long actorId, CorporationHangarDelivery request);
 }

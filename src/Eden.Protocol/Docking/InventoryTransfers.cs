@@ -64,10 +64,19 @@ internal sealed class InventoryTransfers(
             if (
                 context.Pilot.Position is null
                 && source == context.Pilot.DockedLocationId
-                && corporationStorage.TryWithdrawCapsuleerDeliveries(context.Pilot.PilotId, destination, request) is { } deliveries
+                && corporationStorage.TryWithdrawCapsuleerDeliveries(context.Pilot.PilotId, destination, request) is { } capsuleerDeliveries
             )
             {
-                CorporationStorageHandler.NotifyItems(context, deliveries);
+                CorporationStorageHandler.NotifyItems(context, capsuleerDeliveries);
+                return PilotCallResult.None;
+            }
+            if (
+                context.Pilot.Position is null
+                && source == context.Pilot.DockedLocationId
+                && corporationStorage.TryWithdrawMarketDeliveries(context.Pilot.PilotId, destination, request) is { } marketDeliveries
+            )
+            {
+                CorporationStorageHandler.NotifyItems(context, marketDeliveries);
                 return PilotCallResult.None;
             }
             if (
@@ -258,7 +267,10 @@ internal sealed class InventoryTransfers(
             {
                 InventoryChangesWire.NotifyItemChange(
                     context,
-                    relocated.TryGetValue(change.Item.Id, out var detached) ? change with { Previous = detached } : change,
+                    relocated.TryGetValue(change.Item.Id, out var detached) ? change with
+                    {
+                        Previous = detached
+                    } : change,
                     qaVoidCargo: qaVoidCargo
                 );
             }
