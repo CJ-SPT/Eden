@@ -1151,6 +1151,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Star map statistics](protocol/navigation.md#star-map-statistics-november-20-2026)
 - [Disk backing for the live SQLite image](protocol/performance.md#disk-backing-for-the-live-sqlite-image)
 - [Concurrent subwarp sampling across systems](protocol/performance.md#concurrent-subwarp-sampling-across-systems)
+- [Quiet mining safety check costs](protocol/performance.md#quiet-mining-safety-check-costs)
 - [Arrival and checkpoint latency at higher bot populations](protocol/performance.md#arrival-and-checkpoint-latency-at-higher-bot-populations)
 - [Bot admission and sustained useful work](protocol/performance.md#bot-admission-and-sustained-useful-work)
 - [Dedicated bot admission and paid work replay](protocol/performance.md#dedicated-bot-admission-and-paid-work-replay)

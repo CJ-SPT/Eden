@@ -465,6 +465,8 @@ public sealed partial class ServerPerformanceReplayTests
             roaming?.Sample(live, database, replayPresence.Read().ElapsedTicks);
             var workAtStart = live.CapsuleerReplayWork;
             var encountersAtStart = live.CapsuleerReplayEncounters;
+            long earlyMiningChecksAtStart = scheduler.EarlyMiningChecks;
+            long quietMiningChecksAtStart = scheduler.QuietMiningChecks;
             long parallelBatchesAtStart = scheduler.ParallelSubwarpBatches;
             long parallelSamplesAtStart = scheduler.ParallelSubwarpSamples;
             int generation2AtStart = GC.CollectionCount(2);
@@ -617,6 +619,11 @@ public sealed partial class ServerPerformanceReplayTests
             double cpuMilliseconds = (process.TotalProcessorTime - startedCpu).TotalMilliseconds;
             long completedDuringReplay = previousCompleted - completedAtStart;
             long paidDuringReplay = scheduler.PaidCollections - paidAtStart;
+            var miningChecks = new
+            {
+                Early = scheduler.EarlyMiningChecks - earlyMiningChecksAtStart,
+                Quiet = scheduler.QuietMiningChecks - quietMiningChecksAtStart,
+            };
             var workAtEnd = live.CapsuleerReplayWork;
             var productiveWork = new
             {
@@ -717,6 +724,7 @@ public sealed partial class ServerPerformanceReplayTests
                         scheduler.PreparedArrivals,
                         scheduler.EarlyMiningChecks,
                         scheduler.QuietMiningChecks,
+                        MiningChecksDuringReplay = miningChecks,
                         ParallelSubwarpBatches = scheduler.ParallelSubwarpBatches - parallelBatchesAtStart,
                         ParallelSubwarpSamples = scheduler.ParallelSubwarpSamples - parallelSamplesAtStart,
                         scheduler.PaidCollections,

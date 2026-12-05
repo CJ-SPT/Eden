@@ -7,6 +7,7 @@ using Eden.Data.World.Inventory;
 using Eden.Data.World.Loot;
 using Eden.Data.World.Mining;
 using Eden.Data.World.Skills;
+using Eden.Gameplay.Characters;
 using Eden.Gameplay.Combat;
 using Eden.Gameplay.Dogma;
 using Eden.Gameplay.Flight;
@@ -28,6 +29,7 @@ using Eden.World.Inventory;
 using Eden.World.Loot;
 using Eden.World.Mining;
 using Eden.World.Runtime;
+using Eden.World.Runtime.Combat;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -202,6 +204,109 @@ public sealed partial class NpcMiningTests
             Assert.False(runtime.QuietMiningBelt(SystemId, ShipId, position, 10, due, out bool populationDue));
             Assert.True(populationDue);
         }
+    }
+
+    [Fact]
+    public void QuietBeltSeesTargetEffectsAcrossCommitAndRollback()
+    {
+        var clock = Clock();
+        using TestWorld db = new(clock: clock, regionalNpcs: true, liveWorld: true);
+        Prepare(db);
+        var live = db.Services.GetRequiredService<LiveWorld>();
+        var runtime = live.CombatForSystem(SystemId)!;
+        var presence = db.Services.GetRequiredService<IPilotCombatPresence>();
+        long npc = Read(db, clock.Now)[0].Id;
+        SpacePosition position = new(1e14, 0, 0);
+        db.Store.SetPosition(ShipId, position, SystemId);
+        Assert.Empty(runtime.DefenseAttackers(db.Store.FindPilot(1000001)!, presence, clock.Now));
+        long now = MiningDue(db) - 1;
+        long other = live.Economy.Read(world => world.Ships.Where(ship => ship.Id != ShipId).Select(ship => ship.Id).First());
+
+        using (var setup = live.Economy.Begin(new(systems: [SystemId])))
+        {
+            setup.Add(NpcAggression.Start(npc, other, 0, clock.Now));
+            setup.Add(
+                new WorldNpcEwar
+                {
+                    NpcId = npc,
+                    Kind = NpcEwarKind.Jamming,
+                    TargetShipId = other,
+                }
+            );
+            setup.Commit();
+        }
+        Assert.True(Quiet());
+
+        using (var rolledBack = live.Economy.Begin(new(systems: [SystemId])))
+        {
+            rolledBack.Set<WorldNpcEwar>().Find(npc, (long)NpcEwarKind.Jamming)!.TargetShipId = ShipId;
+            Assert.False(Quiet());
+        }
+        Assert.True(Quiet());
+
+        using (var committed = live.Economy.Begin(new(systems: [SystemId])))
+        {
+            committed.Set<WorldNpcEwar>().Find(npc, (long)NpcEwarKind.Jamming)!.TargetShipId = ShipId;
+            committed.Commit();
+        }
+        Assert.False(Quiet());
+
+        using (var removed = live.Economy.Begin(new(systems: [SystemId])))
+        {
+            removed.Remove(removed.Set<WorldNpcEwar>().Find(npc, (long)NpcEwarKind.Jamming)!);
+            removed.Commit();
+        }
+        Assert.True(Quiet());
+
+        bool Quiet()
+        {
+            using var ownership = live.EnterShared();
+            using var context = live.UseSystem(SystemId);
+            bool quiet = runtime.QuietMiningBelt(SystemId, ShipId, position, 10, now, out bool populationDue);
+            Assert.False(populationDue);
+            return quiet;
+        }
+    }
+
+    [Fact]
+    public void BeltClearanceKeepsAmbientMotionAndInvalidatesRelevantNpcChanges()
+    {
+        DamageVector resonance = new(1, 1, 1, 1);
+        HullDefense defense = new(1, 1, 1, 1000, resonance, resonance, resonance);
+        LiveCombatNpc ambient = new(
+            Id: 1,
+            TypeId: 1,
+            SystemId,
+            SpacePosition.Zero,
+            SpacePosition.Zero,
+            Radius: 10,
+            SignatureRadius: 10,
+            new(defense, defense.Undamaged, 0),
+            Available: true,
+            new Dictionary<long, CombatParty>(),
+            NpcRole.MiningHauler,
+            EncounterId: 1,
+            ReactionMilliseconds: 0,
+            CorporationId: 1,
+            FactionId: 1,
+            SpacePosition.Zero,
+            new Dictionary<DogmaAttributeId, double>()
+        )
+        {
+            Navigation = NpcNavigationState.Travelling,
+        };
+        SpacePosition moved = new(100, 0, 0);
+        var pirate = ambient with { Role = NpcRole.Pirate };
+
+        Assert.False(LiveCombatRuntime.ChangesMiningClearance(ambient, ambient with { Position = moved, Radius = 20 }));
+        Assert.True(LiveCombatRuntime.ChangesMiningClearance(ambient, pirate));
+        Assert.True(LiveCombatRuntime.ChangesMiningClearance(pirate, pirate with { Position = moved }));
+        Assert.True(LiveCombatRuntime.ChangesMiningClearance(pirate, pirate with { Radius = 20 }));
+        Assert.True(LiveCombatRuntime.ChangesMiningClearance(ambient, ambient with { Navigation = NpcNavigationState.Orbiting }));
+        Assert.True(
+            LiveCombatRuntime.ChangesMiningClearance(ambient, ambient with { Transit = new(SpacePosition.Zero, moved, 0, 100, 1) })
+        );
+        Assert.True(LiveCombatRuntime.ChangesMiningClearance(ambient, ambient with { SystemId = SystemId + 1 }));
     }
 
     [Fact]

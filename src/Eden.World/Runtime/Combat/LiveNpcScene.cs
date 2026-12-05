@@ -59,20 +59,22 @@ internal sealed partial class LiveCombatRuntime
             }
             _npcSceneIndices.Remove(npc.SystemId);
         }
-        if (
-            previous is null
-            || previous.Position != npc.Position
-            || previous.Radius != npc.Radius
-            || previous.SystemId != npc.SystemId
-            || previous.Role != npc.Role
-            || previous.Navigation != npc.Navigation
-            || previous.Transit != npc.Transit
-        )
+        if (ChangesMiningClearance(previous, npc))
         {
             _miningGeometry++;
         }
         _npcs[npc.Id] = npc;
     }
+
+    // Only pirates contribute distance to the clearance. Other contacts still
+    // affect eligibility when they change role, navigation, or transit state.
+    internal static bool ChangesMiningClearance(LiveCombatNpc? previous, LiveCombatNpc npc) =>
+        previous is null
+        || previous.SystemId != npc.SystemId
+        || previous.Role != npc.Role
+        || previous.Navigation != npc.Navigation
+        || (previous.Transit is null) != (npc.Transit is null)
+        || npc.Role == NpcRole.Pirate && (previous.Position != npc.Position || previous.Radius != npc.Radius);
 
     private void RemoveNpc(long id)
     {

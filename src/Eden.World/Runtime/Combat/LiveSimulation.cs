@@ -669,8 +669,7 @@ internal sealed partial class LiveCombatRuntime
             || _residentAttackers.TryGetValue(ship, out var pending) && pending.Count != 0
             || DroneControllers().ContainsKey(ship)
             || owner.Reads is not { } reads
-            || reads.HasNpcEwar(ship)
-            || reads.Incoming(ship).Count != 0
+            || !owner.Economy.CanSkipMiningEffectReads(ship) && (reads.HasNpcEwar(ship) || reads.Incoming(ship).Count != 0)
         )
         {
             return false;
@@ -683,10 +682,13 @@ internal sealed partial class LiveCombatRuntime
             {
                 return false;
             }
-        }
-        if (aggressions.Values.Any(aggression => aggression.ShipId == ship))
-        {
-            return false;
+            foreach (var aggression in aggressions.Values)
+            {
+                if (aggression.ShipId == ship)
+                {
+                    return false;
+                }
+            }
         }
         long area = belt.GetValueOrDefault();
         _beltClearances.TryGetValue(system, out var clearances);

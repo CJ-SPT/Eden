@@ -39,7 +39,7 @@ public sealed class CapsuleerJobQueue
     public static readonly TimeSpan WakeInterval = TimeSpan.FromMilliseconds(50);
     public static readonly TimeSpan ExecutionBudget = TimeSpan.FromMilliseconds(10);
 
-    private sealed record ScheduledJob(CapsuleerJob Job, CapsuleerRetry? Retry = null, long? CheckAt = null)
+    private readonly record struct ScheduledJob(CapsuleerJob Job, CapsuleerRetry? Retry = null, long? CheckAt = null)
     {
         internal long DueTicks => Retry?.DueTicks is long retry ? Math.Max(CheckAt ?? Job.DueTicks, retry) : CheckAt ?? Job.DueTicks;
     }
@@ -52,9 +52,9 @@ public sealed class CapsuleerJobQueue
     );
     private Dictionary<long, ScheduledJob> _jobs = [];
 
-    public long? NextDueTicks => _queue.Min?.DueTicks;
-    public CapsuleerJob? NextJob => _queue.Min?.Job;
-    public bool NextIsSafetyCheck => _queue.Min?.CheckAt is not null;
+    public long? NextDueTicks => _queue.Count == 0 ? null : _queue.Min.DueTicks;
+    public CapsuleerJob? NextJob => _queue.Count == 0 ? null : _queue.Min.Job;
+    public bool NextIsSafetyCheck => _queue.Count != 0 && _queue.Min.CheckAt is not null;
 
     // These checks can be prepared together before the next authoritative action or retry.
     public IEnumerable<(CapsuleerJob Job, long At)> DueSafetyChecks(long throughTicks)
@@ -114,12 +114,12 @@ public sealed class CapsuleerJobQueue
     public bool Publish(CapsuleerJob job)
     {
         Validate(job);
-        if (_jobs.TryGetValue(job.PilotId, out var current) && job.Revision <= current.Job.Revision)
+        if (_jobs.TryGetValue(job.PilotId, out var current))
         {
-            return false;
-        }
-        if (current is not null)
-        {
+            if (job.Revision <= current.Job.Revision)
+            {
+                return false;
+            }
             _queue.Remove(current);
         }
         var scheduled = new ScheduledJob(job);
@@ -180,7 +180,7 @@ public sealed class CapsuleerJobQueue
         ArgumentOutOfRangeException.ThrowIfGreaterThan(maximumActions, ActionsPerTurn);
         long started = clock.GetTimestamp();
         int completed = 0;
-        if (_queue.Min is not { } first || first.DueTicks > throughTicks)
+        if (!TryPeekDue(_queue, throughTicks, out var first))
         {
             return new(0, _jobs.Count, null, false);
         }
@@ -191,7 +191,7 @@ public sealed class CapsuleerJobQueue
                 ? _queue
                 : new SortedSet<ScheduledJob>(pilots.Where(_jobs.ContainsKey).Select(p => _jobs[p]), _queue.Comparer);
         int checks = 0;
-        while (candidates.Min is { } scheduled && scheduled.DueTicks <= throughTicks && completed < maximumActions)
+        while (completed < maximumActions && TryPeekDue(candidates, throughTicks, out var scheduled))
         {
             if ((completed + checks > 0 && clock.GetElapsedTime(started) >= ExecutionBudget) || checks >= ActionsPerTurn)
             {
@@ -253,16 +253,22 @@ public sealed class CapsuleerJobQueue
             }
             completed++;
         }
-        long? oldest = candidates.Min is { } pending && pending.DueTicks <= throughTicks ? pending.DueTicks : null;
+        long? oldest = TryPeekDue(candidates, throughTicks, out var pending) ? pending.DueTicks : null;
         return new(completed, _jobs.Count, oldest, clock.GetElapsedTime(started) > ExecutionBudget) { SafetyChecks = checks };
     }
 
     public CapsuleerQueueStatus Inspect(long throughTicks) =>
-        new(DueJobs(throughTicks).Count(), _queue.Min is { } first && first.DueTicks <= throughTicks ? first.DueTicks : null);
+        new(DueJobs(throughTicks).Count(), TryPeekDue(_queue, throughTicks, out var first) ? first.DueTicks : null);
 
     public IEnumerable<CapsuleerJob> DueJobs(long throughTicks) => _queue.TakeWhile(j => j.DueTicks <= throughTicks).Select(j => j.Job);
 
     private void Enqueue(ScheduledJob job) => _queue.Add(job);
+
+    private static bool TryPeekDue(SortedSet<ScheduledJob> queue, long throughTicks, out ScheduledJob job)
+    {
+        job = queue.Min;
+        return queue.Count != 0 && job.DueTicks <= throughTicks;
+    }
 
     private static void Validate(CapsuleerJob job)
     {

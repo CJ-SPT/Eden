@@ -6,6 +6,34 @@ Diagnostics, replay benchmarks, resident caches, combat objects and checkpoints.
 
 These records preserve milestone evidence and historical observations. Dates, schema versions, test results and live acceptance apply to the recorded change; they do not establish acceptance of later changes.
 
+## Quiet mining safety check costs
+
+The safety queue stores immutable entries inline. Each new check still uses the original pilot, due tick and
+sequence ordering, including when a retry or a paid collection is due at the same time. The replay reports
+timed-window mining check counts separately from lifetime counters.
+
+A quiet-belt check uses the resident effect indexes to skip two read views when the persistence owner can establish
+that there are no committed NPC electronic warfare or tackle rows for the ship. A private transaction or a matching
+effect takes the full read path. Ambient non-pirate motion no longer invalidates a shared clearance when only its
+position or radius changes. Pirate movement, membership, navigation and transit changes can invalidate the proof.
+
+### Automated validation
+
+The exact queue selection passed all three cases in 2.73 seconds. It covered a failed safety check before a paid
+deadline, the end of safety preparation at an action or retry, and two pilots becoming due at the same tick.
+The exact NPC mining selection passed three cases in 10.96 seconds, including target effects across commit and
+rollback, ambient motion and pirate clearance, and population deadlines. The Release build took 17.29 seconds with
+zero warnings or errors. All 90 focused Release cases passed in 57 seconds. Both Python policy suites and
+changed-file CSharpier checks passed.
+
+A synthetic Release queue probe scheduled 6,000 pilots for 200 rounds. After ten warmup rounds, the control
+allocated 110.30 MB for 1.14 million checks and the candidate allocated 82.94 MB. Both processed the same
+check sequence without reaching a payment deadline. This probe isolates queue allocations.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled.
+
 ## Arrival and checkpoint latency at higher bot populations
 
 A slow capsuleer arrival records slow sections of worker load, danger assessment, movement and commit on its first

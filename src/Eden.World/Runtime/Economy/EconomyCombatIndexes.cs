@@ -171,6 +171,15 @@ internal sealed partial class ResidentEconomy
     internal bool HasTackleRows => Volatile.Read(ref _tackleRows) != 0;
     internal bool HasPlayerEwarRows => Volatile.Read(ref _playerEwarRows) != 0;
 
+    // Both version maps have an entry only while a committed row targets this ship.
+    internal bool CanSkipMiningEffectReads(long ship) =>
+        _owner.HasPersistenceOwnership
+        && _loaded
+        && !_transaction
+        && _owner.SqlConnections == 0
+        && !_npcEwarTargets.ContainsKey(ship)
+        && !_tackleTargets.ContainsKey(ship);
+
     internal long NpcEwarTargetVersion(long ship) => _npcEwarTargets.GetValueOrDefault(ship);
 
     internal long NpcEwarSourceVersion(long npc) => _npcEwarSources.GetValueOrDefault(npc);
