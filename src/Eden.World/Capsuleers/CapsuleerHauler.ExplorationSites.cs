@@ -75,7 +75,7 @@ internal sealed partial class CapsuleerHauler
         if (attempt is not null)
         {
             if (
-                attempt.Board.Turn >= CapsuleerExplorationRules.MaximumHackTurns
+                attempt.Board.Turn >= database.Settings.Capsuleers.Pve.ExplorationMaximumHackTurns
                 || CapsuleerExplorationRules.Hack(attempt.Board) is not { } move
             )
             {
@@ -210,6 +210,7 @@ internal sealed partial class CapsuleerHauler
             );
             _operation.MarketChanged |= ammunitionSupply.SellRecoveredExplorationLoot(world, catalog, Pilot, unloaded, Now);
         }
-        _work = Work with { Exploration = null, ExplorationRetryAt = checked(Work.ActiveTicks + CapsuleerExplorationRules.RetryTicks) };
+        long retry = database.Settings.Capsuleers.Pve.ExplorationRetrySeconds * TimeSpan.TicksPerSecond;
+        _work = Work with { Exploration = null, ExplorationRetryAt = checked(Work.ActiveTicks + retry) };
     }
 }

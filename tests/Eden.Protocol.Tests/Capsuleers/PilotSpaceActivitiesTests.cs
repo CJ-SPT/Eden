@@ -18,6 +18,7 @@ using Eden.Server;
 using Eden.Server.Maintenance;
 using Eden.World.Capsuleers;
 using Eden.World.Catalog;
+using Eden.World.Configuration;
 using Eden.World.Inventory;
 using Eden.World.Market;
 using Eden.World.Mining;
@@ -370,12 +371,37 @@ public sealed partial class PilotSpaceActivitiesTests
         Assert.Equal(balance, wallet.Balance(pilot.PilotId));
     }
 
-    [Fact]
-    public void DockedTravelerScoutsAColdCombatAnomalyAndUndocksOnTheSameTradeJob()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DockedTravelerScoutsAColdCombatAnomalyAndUndocksOnTheSameTradeJob(bool configured)
     {
         using CapsuleerHaulerTests.Fixture f = new();
         PassiveCatalogFixture.LoadCombatAnomalies(f.Database.CatalogPath);
-        long pilot = PrepareDockedRatter(f, anomaly: true);
+        CapsuleerPvePolicy? pve = null;
+        if (configured)
+        {
+            pve = new()
+            {
+                BeltDepartureDivisor = 100,
+                AnomalyDepartureDivisor = 1,
+                AnomalyDepartureInterval = 1,
+                RattingSortieSeconds = 345,
+            };
+            var configuration = new WorldConfigurationStore(f.Database, f.Clock);
+            var state = configuration.Read();
+            var draft = state.Active.Draft;
+            configuration.Save(
+                state.Generation,
+                draft with
+                {
+                    Settings = draft.Settings with { Capsuleers = draft.Settings.Capsuleers with { Pve = pve } },
+                },
+                "test"
+            );
+            WorldConfigurationStore.Activate(f.Database);
+        }
+        long pilot = PrepareDockedRatter(f, anomaly: true, pve);
         using var host = ServerServices.Build(f.Database, f.Clock, liveWorld: true);
         using var observer = host.GetRequiredService<IHumanPresence>().Select(90000001, SystemId);
         var scheduler = host.GetRequiredService<CapsuleerScheduler>();
@@ -387,11 +413,12 @@ public sealed partial class PilotSpaceActivitiesTests
         Assert.NotNull(observation.Pilot.Position);
         var sortie = Assert.IsType<RattingProgress>(observation.Work.Ratting);
         Assert.NotNull(sortie.AnomalyPosition);
+        Assert.Equal((pve ?? CapsuleerPvePolicy.Default).RattingSortieSeconds * TimeSpan.TicksPerSecond, sortie.RemainingTicks);
         var sites = host.GetRequiredService<ICombatAnomalies>().List(SystemId, f.Clock.Now);
         Assert.Contains(sites, site => site.Id == observation.Work.TargetId && site.Position == sortie.AnomalyPosition);
     }
 
-    private static long PrepareDockedRatter(CapsuleerHaulerTests.Fixture f, bool anomaly = false)
+    private static long PrepareDockedRatter(CapsuleerHaulerTests.Fixture f, bool anomaly = false, CapsuleerPvePolicy? pve = null)
     {
         long pilot = FitTraveler(f);
         using (WorldDbContext world = new(f.Database.Path))
@@ -410,7 +437,13 @@ public sealed partial class PilotSpaceActivitiesTests
             );
             long choice = Enumerable
                 .Range(1, 100)
-                .First(i => RattingRules.Choose(pilot, i) && (i % RattingRules.AnomalyDepartureInterval == 0) == anomaly);
+                .First(i =>
+                    pve is null
+                        ? RattingRules.Choose(pilot, i) && (i % RattingRules.AnomalyDepartureInterval == 0) == anomaly
+                        : !RattingRules.ChooseAnomaly(pilot, i, true, CapsuleerPvePolicy.Default)
+                            && !RattingRules.Choose(pilot, i, pve.BeltDepartureDivisor)
+                            && RattingRules.ChooseAnomaly(pilot, i, true, pve)
+                );
             var progress = new HaulerProgress(
                 HaulerActivity.Docked,
                 0,

@@ -14,7 +14,8 @@ and JSON import/export. Keep the current defaults for older saves and retain the
 
 ### Routine inventory
 
-The settings described as **planned** below are still fixed in the runtime. The values are current baselines.
+The values below record the baseline used when each routine gains an editor. See the administrator guide for
+the controls available in the current server. [Player bot settings](world-configuration.md#autonomous-population)
 
 - **Population and access.** The existing settings cover the master switch, active cap (0 means unlimited),
   unattended work and preparation in unvisited systems (both on), and work access. System overrides take

@@ -106,6 +106,54 @@ internal static class ConfigurationDisplay
         ["capsuleers.anomalyRatting"] = "Run ordinary combat anomalies",
         ["capsuleers.exploration"] = "Explore data and relic sites",
         ["capsuleers.wreckSalvage"] = "Salvage NPC wrecks",
+        ["capsuleers.civilianTravel.busyLocalWeight"] = "Local trips from busy systems",
+        ["capsuleers.civilianTravel.busyRegionalWeight"] = "Regional trips from busy systems",
+        ["capsuleers.civilianTravel.busyLongDistanceWeight"] = "Long-distance trips from busy systems",
+        ["capsuleers.civilianTravel.quietLocalWeight"] = "Local trips from quieter systems",
+        ["capsuleers.civilianTravel.quietRegionalWeight"] = "Regional trips from quieter systems",
+        ["capsuleers.civilianTravel.quietLongDistanceWeight"] = "Long-distance trips from quieter systems",
+        ["capsuleers.civilianTravel.localMaximumJumps"] = "Local trip maximum (jumps)",
+        ["capsuleers.civilianTravel.regionalMinimumJumps"] = "Regional trip minimum (jumps)",
+        ["capsuleers.civilianTravel.regionalMaximumJumps"] = "Regional trip maximum (jumps)",
+        ["capsuleers.civilianTravel.longDistanceMinimumJumps"] = "Long-distance trip minimum (jumps)",
+        ["capsuleers.civilianTravel.longDistanceMaximumJumps"] = "Long-distance trip maximum (jumps)",
+        ["capsuleers.civilianTravel.gateVisitorMaximumJumps"] = "Gate visitor trip maximum (jumps)",
+        ["capsuleers.civilianTravel.localLayoverSeconds"] = "Local layover (seconds)",
+        ["capsuleers.civilianTravel.visitorLayoverSeconds"] = "Gate visitor layover (seconds)",
+        ["capsuleers.civilianTravel.gateVisitorCadencePercent"] = "Time between gate visitors (%)",
+        ["capsuleers.civilianTravel.threatMemorySeconds"] = "Remember traveler threats (seconds)",
+        ["capsuleers.civilianTravel.shelterMinimumSeconds"] = "Minimum time in shelter (seconds)",
+        ["capsuleers.civilianTravel.shelterMaximumSeconds"] = "Maximum time in shelter (seconds)",
+        ["capsuleers.civilianTravel.shipmentMaximumStacks"] = "Cargo stacks per shipment",
+        ["capsuleers.miningRoutine.crewSize"] = "Dedicated miners per system",
+        ["capsuleers.miningRoutine.largerCrewMinimumBelts"] = "Belts required for a third miner",
+        ["capsuleers.miningRoutine.useExhumers"] = "Use exhumers in new mining crews",
+        ["capsuleers.miningRoutine.preferCrewBelt"] = "Prefer belts with crew members",
+        ["capsuleers.miningRoutine.beltDangerMemorySeconds"] = "Remember dangerous belts (seconds)",
+        ["capsuleers.miningRoutine.depletedBeltCooldownSeconds"] = "Avoid depleted belts (seconds)",
+        ["capsuleers.miningRoutine.unavailableRetrySeconds"] = "Mining retry (seconds)",
+        ["capsuleers.miningRoutine.mineOre"] = "Mine ordinary asteroid belts",
+        ["capsuleers.miningRoutine.visitNeighboringBelts"] = "Visit neighboring ore belts",
+        ["capsuleers.miningRoutine.mineIce"] = "Mine refinery ice",
+        ["capsuleers.miningRoutine.mineMoonOre"] = "Mine moon ore",
+        ["capsuleers.miningRoutine.mineMercoxit"] = "Mine Mercoxit",
+        ["capsuleers.miningRoutine.mercoxitMaximumJumps"] = "Mercoxit search radius (jumps)",
+        ["capsuleers.pve.beltDepartureDivisor"] = "Belt ratting departure interval",
+        ["capsuleers.pve.anomalyDepartureDivisor"] = "Anomaly departure interval",
+        ["capsuleers.pve.anomalyDepartureInterval"] = "Anomaly sequence interval",
+        ["capsuleers.pve.maximumBelts"] = "Belts per sortie",
+        ["capsuleers.pve.rattingSortieSeconds"] = "Ratting sortie (seconds)",
+        ["capsuleers.pve.maximumClearSeconds"] = "Maximum assessed clear time (seconds)",
+        ["capsuleers.pve.supplyBudgetPercent"] = "Exploration and salvage budget (% of wallet)",
+        ["capsuleers.pve.supplyShoppingJumps"] = "Ordinary supply search (jumps)",
+        ["capsuleers.pve.salvageMaximumCycles"] = "Salvage attempts per wreck",
+        ["capsuleers.pve.explorationSlotsPerStation"] = "Explorers per station roster",
+        ["capsuleers.pve.explorationSortieSeconds"] = "Exploration sortie (seconds)",
+        ["capsuleers.pve.explorationRetrySeconds"] = "Exploration retry (seconds)",
+        ["capsuleers.pve.explorationProbeRetrySeconds"] = "Missing probes retry (seconds)",
+        ["capsuleers.pve.explorationMaximumScans"] = "Scans per exploration sortie",
+        ["capsuleers.pve.explorationMaximumHackTurns"] = "Turns per hack",
+        ["capsuleers.pve.explorationSites"] = "Exploration site preference",
         ["capsuleers.earnedPvpShips"] = "Buy dedicated PvP fits from the market",
         ["capsuleers.fundRefits"] = "Fund bot refits",
         ["capsuleers.roamingPvp"] = "Lowsec and nullsec PvP roams",
@@ -182,6 +230,18 @@ internal static class ConfigurationDisplay
             .ToArray();
     }
 
+    internal static IEnumerable<(string Label, string Value)> ActiveBotRoutines(CapsuleerPopulationPolicy policy)
+    {
+        var values = Values(new() { Capsuleers = policy });
+        return s_labels
+            .Where(label =>
+                label.Key.StartsWith("capsuleers.civilianTravel.", StringComparison.Ordinal)
+                || label.Key.StartsWith("capsuleers.miningRoutine.", StringComparison.Ordinal)
+                || label.Key.StartsWith("capsuleers.pve.", StringComparison.Ordinal)
+            )
+            .Select(label => (label.Value, values[label.Key]));
+    }
+
     internal static IReadOnlyList<RevisionDifference> Compare(WorldConfigurationDraft before, WorldConfigurationDraft after)
     {
         var left = Values(before.Settings);
@@ -244,6 +304,12 @@ internal static class ConfigurationDisplay
         values["capsuleers.defaultRegionAccess"] = CapsuleerPopulationRules.Describe(settings.Capsuleers.DefaultRegionAccess);
         values["capsuleers.regionAccess"] = DescribeAccess(settings.Capsuleers.RegionAccess);
         values["capsuleers.systemAccess"] = DescribeAccess(settings.Capsuleers.SystemAccess);
+        values["capsuleers.pve.explorationSites"] = settings.Capsuleers.Pve.ExplorationSites switch
+        {
+            CapsuleerExplorationSites.DataOnly => "Data sites",
+            CapsuleerExplorationSites.RelicOnly => "Relic sites",
+            _ => "Data and relic sites",
+        };
         return values;
 
         void Add(JsonElement group, string prefix)

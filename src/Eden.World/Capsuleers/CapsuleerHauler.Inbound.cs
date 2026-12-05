@@ -59,7 +59,13 @@ internal sealed partial class CapsuleerHauler
         long delay = Math.Max(0, elapsed - Work.ActiveTicks);
         var leg = HaulingRouteRules.Crossing(_route.Systems, gate.SourceSystemId, gate.ObserverSystemId);
         var cadence = _inboundDwells[gate.ObserverSystemId];
-        int dwell = HaulingRules.InboundDwellSeconds(cadence.Gates, cadence.Stations, pilotId, Work.DwellSequence);
+        int dwell = HaulingRules.InboundDwellSeconds(
+            cadence.Gates,
+            cadence.Stations,
+            pilotId,
+            Work.DwellSequence,
+            database.Settings.Capsuleers.CivilianTravel
+        );
         long due = Work.Activity == HaulerActivity.Inbound ? Work.DueTicks + delay : elapsed + TimeSpan.FromSeconds(dwell).Ticks;
         NavigationState navigation = new();
         var work = Work with

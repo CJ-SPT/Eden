@@ -18,7 +18,8 @@ internal sealed partial class CapsuleerMiner
     {
         var catalog = _operation.Catalog;
         if (
-            _operation.World is not EconomyTransaction world
+            !MiningPolicy.MineMercoxit
+            || _operation.World is not EconomyTransaction world
             || Live is not { } live
             || !world.Settings.Capsuleers.Miners
             || Pilot.ShipTypeId != (int)CapsuleerMiningHull.Venture
@@ -39,7 +40,8 @@ internal sealed partial class CapsuleerMiner
             return null;
         }
         var route = routes.FirstOrDefault(path =>
-            world.Settings.Capsuleers.CanWork(catalog.Definitions, path[^1])
+            path.Length - 1 <= MiningPolicy.MercoxitMaximumJumps
+            && world.Settings.Capsuleers.CanWork(catalog.Definitions, path[^1])
             && live.MercoxitDepartureAvailable(pilotId, path[^1])
             && CanMineMercoxit(world, path[^1])
         );

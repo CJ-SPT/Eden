@@ -24,6 +24,21 @@ public sealed class FreightTests
 {
     private const int Home = 30000141;
 
+    [Fact]
+    public void ShipmentStackLimitChangesNewManifests()
+    {
+        var goods = Enumerable.Range(1, 20).Select(type => new FreightCommodity(type, 1, 100)).ToArray();
+        int[] defaults = Enumerable
+            .Range(1, 32)
+            .Select(seed => FreightRules.Load((ulong)seed, 0, FreightKind.Ore, goods, 1000).Length)
+            .ToArray();
+        Assert.Contains(4, defaults);
+        foreach (int seed in Enumerable.Range(1, 32))
+        {
+            Assert.Single(FreightRules.Load((ulong)seed, 0, FreightKind.Ore, goods, 1000, maximumStacks: 1));
+        }
+    }
+
     internal static void SetLegacyCargo(WorldDbContext world, WorldDatabase database, long pilot, long ship)
     {
         using CatalogDbContext catalog = new(database.CatalogPath);

@@ -101,7 +101,6 @@ internal sealed partial class CapsuleerMiner(
         "capsuleer-usable-mining-belt",
         CapsuleerProvisioningCatalog.UsableOre
     );
-    private const int RetrySeconds = 60;
     private const double ApproachRange = 500;
     private const double MiningApproachFraction = 0.9;
     private bool _loaded;
@@ -111,6 +110,8 @@ internal sealed partial class CapsuleerMiner(
     private long _threatenedShip;
     private long _nextLook;
     private long _resumedAt;
+
+    private CapsuleerMiningPolicy MiningPolicy => database.Settings.Capsuleers.MiningRoutine;
 
     private bool WatchBelt(long elapsed)
     {
@@ -347,7 +348,7 @@ internal sealed partial class CapsuleerMiner(
                 LeaveAfterCycle = false,
                 AvoidedBelts =
                     Work.WorkingBelt > 0 && database.Settings.Capsuleers.SituationalAwareness
-                        ? PilotAwareness.Remember(Work.AvoidedBelts, Work.WorkingBelt, job.DueTicks)
+                        ? RememberBeltDanger(job.DueTicks)
                         : Work.AvoidedBelts,
             };
         }
@@ -406,13 +407,14 @@ internal sealed partial class CapsuleerMiner(
             _miningReach = beforeReach;
             _operation = new(database, job, marketSignal);
             _navigation.AdoptHull();
+            int retrySeconds = MiningPolicy.UnavailableRetrySeconds;
             _work = Work with
             {
                 ActiveTicks = stepTicks,
                 Stamp = CapsuleerScheduleRules.Stamp(stepTicks, Work.ClockOffsetTicks),
                 Activity = MinerActivity.Waiting,
-                DueStamp = CapsuleerScheduleRules.Stamp(stepTicks, Work.ClockOffsetTicks) + RetrySeconds,
-                DueTicks = checked(stepTicks + TimeSpan.FromSeconds(RetrySeconds).Ticks),
+                DueStamp = CapsuleerScheduleRules.Stamp(stepTicks, Work.ClockOffsetTicks) + retrySeconds,
+                DueTicks = checked(stepTicks + TimeSpan.FromSeconds(retrySeconds).Ticks),
                 WaitingReason = error.Message,
             };
             try
@@ -920,7 +922,10 @@ internal sealed partial class CapsuleerMiner(
                     return;
                 }
             }
-            moon = CapsuleerIndustry.PlanMoonMining(supplyWorld, _operation.Catalog, Pilot, Now, moonSupply);
+            if (MiningPolicy.MineMoonOre)
+            {
+                moon = CapsuleerIndustry.PlanMoonMining(supplyWorld, _operation.Catalog, Pilot, Now, moonSupply);
+            }
         }
         _work = Work with { FactorySupply = supply };
         if (
@@ -958,6 +963,11 @@ internal sealed partial class CapsuleerMiner(
         }
         using var equipment = Eden.Infrastructure.Diagnostics.SessionPerformance.Phase("traffic.minerEquipment");
         var expedition = moon is null ? PrepareMercoxitExpedition() : null;
+        if (moon is null && expedition is null && !MiningPolicy.MineOre)
+        {
+            WaitForMining(MiningRetryAt(), "Ordinary asteroid belt mining is disabled.");
+            return;
+        }
         var laserType =
             expedition is not null ? MiningLaserType.DeepCoreMiningLaserI
             : Pilot.ShipGroupId == (int)HullClass.Corvette ? MiningLaserType.Civilian
@@ -986,21 +996,28 @@ internal sealed partial class CapsuleerMiner(
             {
                 return;
             }
-            _work = Work with
-            {
-                Activity = MinerActivity.Waiting,
-                DueTicks = retryAt,
-                DueStamp = CapsuleerScheduleRules.Stamp(retryAt, Work.ClockOffsetTicks),
-                WaitingReason =
-                    !knownBelts ? "Waiting for a known asteroid belt."
+            WaitForMining(
+                retryAt,
+                !knownBelts ? "Waiting for a known asteroid belt."
                     : Work.StrippedBelts.Length == 0 ? "Sheltering until the belt is clear."
-                    : "Waiting to revisit stripped belts.",
-            };
+                    : "Waiting to revisit stripped belts."
+            );
             return;
         }
         LaunchMiningShip(field.Id);
         StartCourse(field, MinerActivity.FlyingToBelt);
     }
+
+    private long MiningRetryAt() => checked(Work.ActiveTicks + TimeSpan.FromSeconds(MiningPolicy.UnavailableRetrySeconds).Ticks);
+
+    private void WaitForMining(long retryAt, string reason) =>
+        _work = Work with
+        {
+            Activity = MinerActivity.Waiting,
+            DueTicks = retryAt,
+            DueStamp = CapsuleerScheduleRules.Stamp(retryAt, Work.ClockOffsetTicks),
+            WaitingReason = reason,
+        };
 
     private void LaunchMiningShip(long belt)
     {
@@ -1035,23 +1052,26 @@ internal sealed partial class CapsuleerMiner(
         if (!knownBelts)
         {
             // The docked industry action can commit while there is no mining trip available.
-            retryAt = checked(Work.ActiveTicks + TimeSpan.FromSeconds(RetrySeconds).Ticks);
+            retryAt = MiningRetryAt();
             return null;
         }
         var peers = Crewmates().ToArray();
         long elapsed = Work.ActiveTicks;
         var (stripped, avoided) = BeltMemories(peers);
-        var occupied = peers
-            .Where(CapsuleerMiningRules.WorkingField)
-            .Select(work => (long?)work.WorkingBelt)
-            .Where(belt =>
-                !stripped.Any(b => b.BeltId == belt && b.Until > elapsed) && !avoided.Any(b => b.BeltId == belt && b.Until > elapsed)
-            )
-            .Min();
-        if (occupied is long belt && fields.FirstOrDefault(field => field.Id == belt) is { } shared)
+        if (MiningPolicy.PreferCrewBelt)
         {
-            retryAt = 0;
-            return shared;
+            var occupied = peers
+                .Where(CapsuleerMiningRules.WorkingField)
+                .Select(work => (long?)work.WorkingBelt)
+                .Where(belt =>
+                    !stripped.Any(b => b.BeltId == belt && b.Until > elapsed) && !avoided.Any(b => b.BeltId == belt && b.Until > elapsed)
+                )
+                .Min();
+            if (occupied is long belt && fields.FirstOrDefault(field => field.Id == belt) is { } shared)
+            {
+                retryAt = 0;
+                return shared;
+            }
         }
         return PilotAwareness.NextMiningBelt(fields, unchecked(_seed + Work.Trips), stripped, avoided, elapsed, out retryAt);
     }
@@ -1229,7 +1249,10 @@ internal sealed partial class CapsuleerMiner(
                     StrippedBelts =
                     [
                         .. Work.StrippedBelts.Where(b => b.BeltId != Work.WorkingBelt),
-                        new(Work.WorkingBelt, checked(Work.ActiveTicks + PilotAwareness.MemoryTicks)),
+                        new(
+                            Work.WorkingBelt,
+                            checked(Work.ActiveTicks + TimeSpan.FromSeconds(MiningPolicy.DepletedBeltCooldownSeconds).Ticks)
+                        ),
                     ],
                 };
             }
@@ -1391,8 +1414,16 @@ internal sealed partial class CapsuleerMiner(
         {
             Activity = MinerActivity.ReadyToReturn,
             LeaveAfterCycle = false,
-            AvoidedBelts = PilotAwareness.Remember(Work.AvoidedBelts, Work.WorkingBelt, Work.ActiveTicks),
+            AvoidedBelts = RememberBeltDanger(Work.ActiveTicks),
         };
+
+    private BeltMemory[] RememberBeltDanger(long elapsed) =>
+        PilotAwareness.Remember(
+            Work.AvoidedBelts,
+            Work.WorkingBelt,
+            elapsed,
+            TimeSpan.FromSeconds(MiningPolicy.BeltDangerMemorySeconds).Ticks
+        );
 
     private void StopPaidCycle()
     {

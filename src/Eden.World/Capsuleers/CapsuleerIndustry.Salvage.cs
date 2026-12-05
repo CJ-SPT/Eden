@@ -1,6 +1,5 @@
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Market;
-using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Docking;
 using Eden.Gameplay.Information;
 using Eden.Gameplay.Inventory;
@@ -15,7 +14,7 @@ internal sealed partial class CapsuleerIndustry
 {
     internal MarketOrder? AffordableSalvager(EconomyTransaction world, CatalogDbContext catalog, DockedPilot pilot, int type)
     {
-        long budget = (world.Set<PilotWallet>().Find(pilot.PilotId)?.Cents ?? 0) / RattingRules.BudgetDivisor;
+        long budget = world.Settings.Capsuleers.Pve.SupplyBudget(world.Set<PilotWallet>().Find(pilot.PilotId)?.Cents ?? 0);
         return budget <= 0
             ? null
             : market

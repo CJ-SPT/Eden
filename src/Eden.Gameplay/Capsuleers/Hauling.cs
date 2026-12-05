@@ -198,7 +198,13 @@ public static class HaulingRules
     public const decimal DestinationMultiplier = 1.25m;
     public const long MaximumLoadCents = 100000 * MarketDefinitions.CentsPerIsk;
 
-    public static int InboundDwellSeconds(int gates, int stations, long pilotId, long dwellSequence = 0)
+    public static int InboundDwellSeconds(
+        int gates,
+        int stations,
+        long pilotId,
+        long dwellSequence = 0,
+        CapsuleerTravelRoutinePolicy? policy = null
+    )
     {
         const int busyMinimumSeconds = 35;
         const int mediumMinimumSeconds = 65;
@@ -208,7 +214,8 @@ public static class HaulingRules
             gates >= 4 || stations >= 3 ? busyMinimumSeconds
             : gates >= 2 ? mediumMinimumSeconds
             : quietMinimumSeconds;
-        return minimum + DwellVariation(pilotId, dwellSequence, cadenceSpreadSeconds);
+        int seconds = minimum + DwellVariation(pilotId, dwellSequence, cadenceSpreadSeconds);
+        return (seconds * (policy?.GateVisitorCadencePercent ?? 100) + 99) / 100;
     }
 
     public static int StationDwellSeconds(long pilotId, long dwellSequence)

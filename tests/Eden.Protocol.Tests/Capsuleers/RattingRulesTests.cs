@@ -67,6 +67,16 @@ public sealed class RattingRulesTests
     }
 
     [Fact]
+    public void ConfiguredClearWindowLimitsCombatAndReloadWaiting()
+    {
+        var weapon = Weapon with { LoadedShots = 1, MagazineShots = 100, ReloadSeconds = 10 };
+        Assert.True(RattingRules.Assess(Pilot, 1000, [weapon], [Enemy]).Capable);
+        Assert.False(RattingRules.Assess(Pilot, 1000, [weapon], [Enemy], maximumClearSeconds: 10).Capable);
+        Assert.True(RattingRules.CanWaitForReload(Pilot, [Enemy], 10, 1000, 0, maximumClearSeconds: 10));
+        Assert.False(RattingRules.CanWaitForReload(Pilot, [Enemy], 11, 1000, 0, maximumClearSeconds: 10));
+    }
+
+    [Fact]
     public void ChoiceAndOptionalProgressSurviveSerializationWithoutRerolling()
     {
         var choices = Enumerable.Range(1, 300).Select(i => RattingRules.Choose(123, i)).ToArray();
@@ -77,11 +87,13 @@ public sealed class RattingRulesTests
             Phase = RattingPhase.Fighting,
             TargetId = 123,
             LootIds = [456],
+            Salvage = new(456, 5, 100, 101) { CompletedCycles = 1 },
         };
         var restored = System.Text.Json.JsonSerializer.Deserialize<RattingProgress>(System.Text.Json.JsonSerializer.Serialize(progress))!;
         Assert.Equal(progress.TargetId, restored.TargetId);
         Assert.Equal(progress.Belts, restored.Belts);
         Assert.Equal(progress.LootIds, restored.LootIds);
+        Assert.Equal(progress.Salvage, restored.Salvage);
         Assert.Equal(progress.RemainingTicks, restored.RemainingTicks);
     }
 }

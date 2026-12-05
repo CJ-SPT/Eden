@@ -34,7 +34,7 @@ public enum CivilianDanger
 
 public static class PilotAwareness
 {
-    public static readonly long MemoryTicks = TimeSpan.FromMinutes(12).Ticks;
+    public const long MemoryTicks = 12 * TimeSpan.TicksPerMinute;
 
     public static bool Cautious(long pilot) => TravelerRoutineRules.Mix((ulong)pilot) % 3 != 0;
 
@@ -127,8 +127,10 @@ public static class PilotAwareness
         return null;
     }
 
-    public static BeltMemory[] Remember(BeltMemory[] memory, long belt, long elapsed) =>
-        memory.Where(m => m.Until > elapsed && m.BeltId != belt).Prepend(new(belt, checked(elapsed + MemoryTicks))).Take(6).ToArray();
+    public static BeltMemory[] Remember(BeltMemory[] memory, long belt, long elapsed, long memoryTicks = MemoryTicks) =>
+        memoryTicks == 0
+            ? memory
+            : memory.Where(m => m.Until > elapsed && m.BeltId != belt).Prepend(new(belt, checked(elapsed + memoryTicks))).Take(6).ToArray();
 
     public static IEnumerable<long> Circuit(
         IEnumerable<long> belts,

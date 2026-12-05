@@ -216,6 +216,39 @@ public sealed partial class AdministrationTests
         });
     }
 
+    [Theory]
+    [InlineData(nameof(SettingsForm.BotTravelLocalLayoverSeconds), "Local layover (seconds)", "120", "20")]
+    [InlineData(nameof(SettingsForm.MiningCrewSize), "Dedicated miners per system", "3", "2")]
+    [InlineData(nameof(SettingsForm.BotPveMaximumBelts), "Belts per sortie", "3", "1")]
+    public async Task AStandaloneBotRoutineEditStagesAndReportsThePendingChange(string field, string label, string previous, string entered)
+    {
+        await using var fixture = await Fixture.Start();
+        using var scope = fixture.App.Services.CreateScope();
+        using var services = new ServiceCollection()
+            .AddLogging()
+            .AddSingleton(scope.ServiceProvider.GetRequiredService<AdministrationOperations>())
+            .AddSingleton<AuthenticationStateProvider>(new AdministratorAuthentication(fixture.Accounts.Authenticate("Corey", Password)!))
+            .BuildServiceProvider();
+        await using InteractionRenderer renderer = new(services);
+        await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            await renderer.Mount<SettingsPage>();
+            await renderer.Click("Player bots");
+            Assert.True(renderer.Button("Save for restart").Disabled);
+            await renderer.Change(field, entered);
+            Assert.Contains("Unsaved changes", renderer.Text);
+            Assert.False(renderer.Button("Save for restart").Disabled);
+            await renderer.Submit();
+            Assert.Contains("Revision 2 saved · pending restart.", renderer.Text);
+
+            var state = fixture.World.Services.GetRequiredService<IWorldConfiguration>().Read();
+            var active = state.Active.Draft;
+            var baseline = active with { Settings = SettingsForm.From(active.Settings).Build() };
+            var change = Assert.Single(ConfigurationDisplay.Compare(baseline, state.Pending!.Draft));
+            Assert.Equal(new(label, previous, entered), change);
+        });
+    }
+
     [Fact]
     public async Task ProgressionBaseRatesAndPresetsUpdatePreviewsValidateAndSaveForRestart()
     {

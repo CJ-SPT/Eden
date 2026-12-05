@@ -161,15 +161,18 @@ internal sealed partial class CapsuleerHauler
                 return true;
             }
             var result = information.Complete(world, catalog, pilotId, module.ItemId, progress.CycleReadyAt, Now).Salvage!;
+            int maximum = database.Settings.Capsuleers.Pve.SalvageMaximumCycles;
+            int completed = checked(progress.CompletedCycles + 1);
+            bool retry = !result.Success && (maximum == 0 || completed < maximum);
             _work = Work with
             {
                 Ratting = activity with
                 {
                     LootIds = activity.LootIds.Concat(result.Cargo.Select(change => change.Item.Id)).Distinct().ToArray(),
-                    Salvage = result.Success ? null : progress with { CycleReadyAt = 0 },
+                    Salvage = retry ? progress with { CycleReadyAt = 0, CompletedCycles = completed } : null,
                 },
             };
-            return !result.Success;
+            return retry;
         }
         catch (Exception error) when (error is InvalidDataException or CargoCapacityException)
         {

@@ -78,10 +78,8 @@ internal sealed partial class CapsuleerProvisioner
         var origins = CapsuleerProvisioningCatalog.Origins(catalog);
         var mining = CapsuleerProvisioningCatalog.Mining(catalog, system);
         var miningRoster =
-            database.Settings.Capsuleers is { Enabled: true, Miners: true }
-            && origins.Length > 0
-            && mining.Eligibility == CapsuleerEligibility.Eligible
-                ? CapsuleerProvisioningCatalog.MiningRoster(catalog, mining, seed)
+            policy is { Enabled: true, Miners: true } && origins.Length > 0 && mining.Eligibility == CapsuleerEligibility.Eligible
+                ? CapsuleerProvisioningCatalog.MiningRoster(catalog, mining, seed, policy.MiningRoutine)
                 : [];
         int minerCount = LiveWorld.Find(database.Path) is null ? Math.Min(1, miningRoster.Length) : miningRoster.Length;
         int minerSlot = Enumerable

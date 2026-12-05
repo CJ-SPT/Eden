@@ -20,9 +20,7 @@ public static class TravelerRoutineRules
 {
     public const int RememberedStations = 3;
     public const int RememberedThreats = 4;
-    public static readonly TimeSpan ThreatMemory = TimeSpan.FromMinutes(30);
-    private const int MinimumShelterSeconds = 300;
-    private const int ShelterSpreadSeconds = 601;
+    public static readonly TimeSpan ThreatMemory = TimeSpan.FromSeconds(CapsuleerTravelRoutinePolicy.Default.ThreatMemorySeconds);
 
     public static ulong Mix(ulong value)
     {
@@ -49,16 +47,18 @@ public static class TravelerRoutineRules
             RecentStations = routine.RecentStations.Prepend(station).Distinct().Take(RememberedStations).ToArray(),
         };
 
-    public static TravelerRoutine Threatened(TravelerRoutine routine, int system, long elapsed) =>
-        routine with
+    public static TravelerRoutine Threatened(TravelerRoutine routine, int system, long elapsed, CapsuleerTravelRoutinePolicy? policy = null)
+    {
+        long duration = policy is null ? ThreatMemory.Ticks : TimeSpan.FromSeconds(policy.ThreatMemorySeconds).Ticks;
+        var threats = routine.Threats.Where(threat => threat.ExpiresAt > elapsed && (duration == 0 || threat.SystemId != system));
+        return routine with
         {
-            Threats = routine
-                .Threats.Where(threat => threat.ExpiresAt > elapsed && threat.SystemId != system)
-                .Prepend(new(system, checked(elapsed + ThreatMemory.Ticks)))
+            Threats = (duration > 0 ? threats.Prepend(new(system, checked(elapsed + duration))) : threats)
                 .Take(RememberedThreats)
                 .ToArray(),
             ShelterPending = true,
         };
+    }
 
     public static int DestinationWeight(TravelerRoutine routine, int station, int geographicWeight)
     {
@@ -70,7 +70,13 @@ public static class TravelerRoutineRules
 
     public static ulong Draw(TravelerRoutine routine, long sequence) => Mix(unchecked(routine.Seed + (ulong)sequence));
 
-    public static int LayoverSeconds(TravelerRoutine routine, TrafficJourneyKind kind, long pilot, long sequence)
+    public static int LayoverSeconds(
+        TravelerRoutine routine,
+        TrafficJourneyKind kind,
+        long pilot,
+        long sequence,
+        CapsuleerTravelRoutinePolicy? policy = null
+    )
     {
         double pace = routine.Pace switch
         {
@@ -79,9 +85,13 @@ public static class TravelerRoutineRules
             _ => 1,
         };
         double variation = .8 + (Draw(routine, sequence) % 401) / 1000d;
-        return Math.Max(1, (int)Math.Round(TrafficJourneyRules.LayoverSeconds(kind, pilot, sequence) * pace * variation));
+        return Math.Max(1, (int)Math.Round(TrafficJourneyRules.LayoverSeconds(kind, pilot, sequence, policy) * pace * variation));
     }
 
-    public static int ShelterSeconds(TravelerRoutine routine, long sequence) =>
-        MinimumShelterSeconds + (int)(Draw(routine, sequence) % ShelterSpreadSeconds);
+    public static int ShelterSeconds(TravelerRoutine routine, long sequence, CapsuleerTravelRoutinePolicy? policy = null)
+    {
+        policy ??= CapsuleerTravelRoutinePolicy.Default;
+        int spread = policy.ShelterMaximumSeconds - policy.ShelterMinimumSeconds + 1;
+        return policy.ShelterMinimumSeconds + (int)(Draw(routine, sequence) % (uint)spread);
+    }
 }

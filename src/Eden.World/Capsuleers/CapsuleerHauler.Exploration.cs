@@ -15,8 +15,6 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerHauler
 {
-    private const int ExplorerSlot = 0;
-
     private bool ExplorationEnabled => database.Settings.Capsuleers.Exploration && database.Settings.NpcPopulation.Pirates;
 
     private bool TryLaunchExploration(EconomyTransaction world)
@@ -33,10 +31,15 @@ internal sealed partial class CapsuleerHauler
         {
             return false;
         }
+        var pve = database.Settings.Capsuleers.Pve;
         bool explorer = Pilot.ShipTypeId == CapsuleerIndustry.ExplorerHull;
         if (
             !explorer
-            && (world.Set<SavedCapsuleerAgent>().Find(pilotId)?.Slot != ExplorerSlot || Work.ActiveTicks < Work.ExplorationRetryAt)
+            && (
+                world.Set<SavedCapsuleerAgent>().Find(pilotId) is not { Slot: >= 0 } agent
+                || agent.Slot >= pve.ExplorationSlotsPerStation
+                || Work.ActiveTicks < Work.ExplorationRetryAt
+            )
         )
         {
             return false;
@@ -58,7 +61,7 @@ internal sealed partial class CapsuleerHauler
         }
         if (!kit.Slots.All(slot => modules.Any(item => item.TypeId == slot.TypeId)))
         {
-            _work = Work with { ExplorationRetryAt = checked(Work.ActiveTicks + CapsuleerExplorationRules.RetryTicks) };
+            _work = Work with { ExplorationRetryAt = checked(Work.ActiveTicks + pve.ExplorationRetrySeconds * TimeSpan.TicksPerSecond) };
             int[] types = kit.Parts().Select(part => part.TypeId).ToArray();
             if (PilotSkillReader.UsableTypes(world, catalog, pilotId, types).Count != types.Length)
             {
@@ -86,15 +89,15 @@ internal sealed partial class CapsuleerHauler
         _operation.MarketChanged |= probes.MarketChanged;
         if (!probes.Loaded)
         {
-            Wait("Waiting for core scanner probes.");
+            Wait("Waiting for core scanner probes.", pve.ExplorationProbeRetrySeconds);
             return true;
         }
         _background = false;
-        LauncherUndock(new(anchor.X, anchor.Y, anchor.Z));
+        LauncherUndock(new(anchor.X, anchor.Y, anchor.Z), pve.ExplorationSortieSeconds);
         return true;
     }
 
-    private void LauncherUndock(SpacePosition center)
+    private void LauncherUndock(SpacePosition center, int sortieSeconds)
     {
         LaunchActivity();
         _navigation.SetAtRest();
@@ -104,7 +107,7 @@ internal sealed partial class CapsuleerHauler
             Activity = HaulerActivity.Flying,
             TargetId = 0,
             ExplorationRetryAt = 0,
-            Exploration = new(Pilot.StationId, center, checked(Work.ActiveTicks + CapsuleerExplorationRules.SortieTicks)),
+            Exploration = new(Pilot.StationId, center, checked(Work.ActiveTicks + sortieSeconds * TimeSpan.TicksPerSecond)),
         };
     }
 
@@ -199,10 +202,11 @@ internal sealed partial class CapsuleerHauler
     {
         var world = _operation.World;
         var catalog = _operation.Catalog;
+        var pve = database.Settings.Capsuleers.Pve;
         if (!exploration.ScanInFlight)
         {
             var probes = PilotProbeScanningStore.List(world, pilotId, Pilot.SystemId, Now);
-            if (probes.Length < ProbeScanRules.MaximumProbes)
+            if (probes.Length < ProbeScanRules.MaximumProbes || exploration.Scans >= pve.ExplorationMaximumScans)
             {
                 ReturnFromExploration(exploration);
                 return;
@@ -235,10 +239,14 @@ internal sealed partial class CapsuleerHauler
             .Where(result =>
                 (exploration.SignalId == 0 || result.Site.Id == exploration.SignalId)
                 && !Work.VisitedBelts.Any(memory => memory.BeltId == result.Site.Id && memory.Until > Work.ActiveTicks)
+                && (
+                    pve.ExplorationSites == CapsuleerExplorationSites.DataAndRelic
+                    || result.Certainty < ProbeScanRules.GroupThreshold
+                    || pve.AllowsExplorationSite(result.Site.Exploration)
+                )
             )
             .OrderByDescending(result =>
-                result.Certainty >= ProbeScanRules.GroupThreshold
-                && result.Site.Exploration is ExplorationKind.Data or ExplorationKind.Relic
+                result.Certainty >= ProbeScanRules.GroupThreshold && pve.AllowsExplorationSite(result.Site.Exploration)
             )
             .ThenByDescending(result => result.Certainty)
             .ThenBy(result => result.Site.Id)
@@ -249,10 +257,7 @@ internal sealed partial class CapsuleerHauler
             return;
         }
         exploration = exploration with { SignalId = candidate.Site.Id, Center = candidate.Position, ScanInFlight = false, ReadyTicks = 0 };
-        if (
-            candidate.Certainty >= ProbeScanRules.GroupThreshold
-            && candidate.Site.Exploration is not (ExplorationKind.Data or ExplorationKind.Relic)
-        )
+        if (candidate.Certainty >= ProbeScanRules.GroupThreshold && !pve.AllowsExplorationSite(candidate.Site.Exploration))
         {
             ReturnFromExploration(exploration);
             return;
@@ -266,7 +271,7 @@ internal sealed partial class CapsuleerHauler
             StartActivityWarp();
             return;
         }
-        if (exploration.Scans >= CapsuleerExplorationRules.MaximumScans || candidate.Certainty >= 1)
+        if (exploration.Scans >= pve.ExplorationMaximumScans || candidate.Certainty >= 1)
         {
             ReturnFromExploration(exploration);
             return;

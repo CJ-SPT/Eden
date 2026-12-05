@@ -73,9 +73,8 @@ internal sealed partial class CapsuleerHauler
             );
         int homeSystem = input.OperatingStation.HasValue ? catalog.RequireStation(home).SolarSystemId : input.CommunityId;
         var plan = CapsuleerTrafficRoutes.Geography(catalog, homeRoster ? homeSystem : input.SystemId);
-        bool busy = plan.GateCount >= 4 || plan.StationCount >= 4;
         var kind =
-            homeRoster ? TrafficJourneyRules.Kind(input.Slot, busy)
+            homeRoster ? TrafficJourneyRules.HomeKind(input.Slot, plan.GateCount, plan.StationCount, policy?.CivilianTravel)
             : previous is { Kind: not TrafficJourneyKind.PvpShopping } ? previous.Kind
             : TrafficJourneyKind.Regional;
         if (kind == TrafficJourneyKind.Local && plan.StationCount == 0)

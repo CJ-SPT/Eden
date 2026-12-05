@@ -140,8 +140,10 @@ internal static partial class CapsuleerTrafficRoutes
         {
             return null;
         }
-        var anchor = FindStationPath(graph, gate.SourceSystemId, gate.ObserverSystemId, CanStop);
-        if (anchor is null || anchor.Systems.Length > TrafficJourneyRules.MaximumJumps)
+        var travel = policy?.CivilianTravel;
+        int visitorLimit = travel?.GateVisitorMaximumJumps ?? TrafficJourneyRules.MaximumJumps;
+        var anchor = FindStationPath(graph, gate.SourceSystemId, gate.ObserverSystemId, CanStop, visitorLimit - 1);
+        if (anchor is null)
         {
             return null;
         }
@@ -150,8 +152,8 @@ internal static partial class CapsuleerTrafficRoutes
         Dictionary<int, int> parents = new() { [gate.ObserverSystemId] = gate.ObserverSystemId };
         pending.Enqueue((gate.ObserverSystemId, anchor.Systems.Length));
         var kind = visitor % 2 == 0 ? TrafficJourneyKind.Regional : TrafficJourneyKind.LongDistance;
-        int minimum = TrafficJourneyRules.MinimumDistance(kind);
-        int maximum = TrafficJourneyRules.MaximumDistance(kind);
+        int minimum = TrafficJourneyRules.MinimumDistance(kind, travel);
+        int maximum = TrafficJourneyRules.MaximumDistance(kind, travel);
         List<int> destinations = [];
         List<int> preferred = [];
         while (pending.TryDequeue(out var stop))
@@ -164,7 +166,7 @@ internal static partial class CapsuleerTrafficRoutes
                     preferred.Add(stop.System);
                 }
             }
-            if (stop.Jumps >= TrafficJourneyRules.MaximumJumps)
+            if (stop.Jumps >= visitorLimit)
             {
                 continue;
             }
@@ -192,26 +194,36 @@ internal static partial class CapsuleerTrafficRoutes
         return new(anchor.StationId, stationId, [.. anchor.Systems.Reverse(), .. PathTo(destination, parents)]);
     }
 
-    private static StationPath? FindStationPath(TrafficGraph graph, int root, int? blockedNeighbor = null, Predicate<int>? canStop = null)
+    private static StationPath? FindStationPath(
+        TrafficGraph graph,
+        int root,
+        int? blockedNeighbor = null,
+        Predicate<int>? canStop = null,
+        int maximumJumps = int.MaxValue
+    )
     {
-        Queue<int> pending = new();
+        Queue<(int System, int Jumps)> pending = new();
         Dictionary<int, int> parents = new() { [root] = root };
-        pending.Enqueue(root);
-        while (pending.TryDequeue(out int current))
+        pending.Enqueue((root, 0));
+        while (pending.TryDequeue(out var stop))
         {
-            if (graph.Stations.TryGetValue(current, out var stations) && stations.Length > 0 && canStop?.Invoke(current) != false)
+            if (graph.Stations.TryGetValue(stop.System, out var stations) && stations.Length > 0 && canStop?.Invoke(stop.System) != false)
             {
-                return new(stations[0], PathTo(current, parents));
+                return new(stations[0], PathTo(stop.System, parents));
             }
-            foreach (int next in graph.Links.GetValueOrDefault(current) ?? [])
+            if (stop.Jumps >= maximumJumps)
+            {
+                continue;
+            }
+            foreach (int next in graph.Links.GetValueOrDefault(stop.System) ?? [])
             {
                 if (next == blockedNeighbor)
                 {
                     continue;
                 }
-                if (parents.TryAdd(next, current))
+                if (parents.TryAdd(next, stop.System))
                 {
-                    pending.Enqueue(next);
+                    pending.Enqueue((next, stop.Jumps + 1));
                 }
             }
         }

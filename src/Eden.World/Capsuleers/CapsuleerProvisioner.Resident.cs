@@ -73,7 +73,7 @@ internal sealed partial class CapsuleerProvisioner
             .ToArray();
         var miningRoster =
             policy.Enabled && policy.Miners && origins.Length > 0 && mining.Eligibility == CapsuleerEligibility.Eligible
-                ? CapsuleerProvisioningCatalog.MiningRoster(catalog, mining, seed)
+                ? CapsuleerProvisioningCatalog.MiningRoster(catalog, mining, seed, policy.MiningRoutine)
                 : [];
         var newMiners = Enumerable
             .Range(0, miningRoster.Length)
@@ -154,7 +154,7 @@ internal sealed partial class CapsuleerProvisioner
                 slot,
                 null,
                 HaulerEncounterOpening.Docked,
-                startDocked: maximumFounders != int.MaxValue || slot != 0,
+                startDocked: maximumFounders != int.MaxValue || slot != 0 || !policy.MiningRoutine.MineOre,
                 miningHull: miningRoster[slot]
             );
             created |= added is not null;
@@ -174,7 +174,7 @@ internal sealed partial class CapsuleerProvisioner
             var site = mining with { HomeStationId = route.SourceStationId, DestinationStationId = route.DestinationStationId };
             TrafficJourney? journey = globalStartup
                 ? new(
-                    TrafficJourneyRules.HomeKind(slot, traffic.GateCount, traffic.StationCount),
+                    TrafficJourneyRules.HomeKind(slot, traffic.GateCount, traffic.StationCount, policy.CivilianTravel),
                     route.SourceStationId,
                     route.SourceStationId,
                     route.DestinationStationId,

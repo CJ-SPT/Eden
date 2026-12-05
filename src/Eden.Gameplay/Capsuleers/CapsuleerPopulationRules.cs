@@ -24,6 +24,13 @@ public static class CapsuleerPopulationRules
     {
         ValidateTraffic(policy);
         policy.Freight.Validate();
+        if (policy.CivilianTravel is null || policy.MiningRoutine is null || policy.Pve is null)
+        {
+            throw new InvalidDataException("Civilian travel, mining and PvE bot settings are required.");
+        }
+        policy.CivilianTravel.Validate();
+        policy.MiningRoutine.Validate();
+        policy.Pve.Validate();
         if (policy.RatDamageReductionPercent is < 0 or > 100)
         {
             throw new InvalidDataException("Bot rat damage reduction must be between 0 and 100 percent.");

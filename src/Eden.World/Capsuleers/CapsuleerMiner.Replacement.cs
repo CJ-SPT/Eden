@@ -9,7 +9,7 @@ internal sealed partial class CapsuleerMiner
 {
     private void AttemptShipReplacement()
     {
-        int seconds = RetrySeconds;
+        int seconds = MiningPolicy.UnavailableRetrySeconds;
         string waiting = "Waiting for a replacement mining ship.";
         if (_operation.World is EconomyTransaction world)
         {

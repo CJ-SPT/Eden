@@ -10,7 +10,6 @@ namespace Eden.World.Capsuleers;
 
 internal static partial class CapsuleerTrafficRoutes
 {
-    private const int MaximumExpeditionJumps = 8;
     private const int MaximumMercoxitDestinations = 4;
     private static readonly CatalogDefinition<IReadOnlyDictionary<int, int[][]>> s_mercoxitRoutes = new(
         "capsuleers/mercoxit-routes",
@@ -65,7 +64,7 @@ internal static partial class CapsuleerTrafficRoutes
         var reached = starts.ToDictionary(path => path.System, path => new List<MercoxitPath> { path });
         while (pending.TryDequeue(out var next))
         {
-            if (next.Depth == MaximumExpeditionJumps)
+            if (next.Depth == CapsuleerMiningPolicy.MaximumMercoxitRouteJumps)
             {
                 continue;
             }

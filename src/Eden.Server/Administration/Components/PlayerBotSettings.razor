@@ -10,6 +10,7 @@
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.SituationalAwareness" aria-describedby="@field.Help" /></Control>
         </SettingField>
     </div>
+    <CivilianBotRoutineSettings Form="Form" Group="CivilianBotRoutineSettings.Section.Mining" />
 </section>
 <section class="card settings-group">
     <h3>Hauling &amp; deliveries</h3>
@@ -56,6 +57,7 @@
             <Control Context="field"><InputText id="@field.Input" @bind-Value="Form.FreightCargoTypeIds" aria-describedby="@field.Help" /></Control>
         </SettingField>
     </div>
+    <CivilianBotRoutineSettings Form="Form" Group="CivilianBotRoutineSettings.Section.Freight" />
 </section>
 <section class="card settings-group">
     <h3>PvE combat &amp; salvage</h3>
@@ -77,15 +79,17 @@
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.BotWreckSalvage" aria-describedby="@field.Help" /></Control>
         </SettingField>
     </div>
+    <CivilianBotRoutineSettings Form="Form" Group="CivilianBotRoutineSettings.Section.Ratting" />
 </section>
 <section class="card settings-group">
     <h3>Exploration</h3>
     <div class="settings-fields">
         <SettingField Label="Explore data and relic sites"
-                      Help="Allows eligible bots to fit exploration ships, scan and hack high-security pirate sites. An explorer already in flight returns to its departure station after this is turned off.">
+                      Help="Allows eligible bots to fit exploration ships, scan and hack high-security pirate sites. Requires the pirate NPC population. An explorer in flight returns to its departure station after this is turned off.">
             <Control Context="field"><InputCheckbox id="@field.Input" @bind-Value="Form.BotExploration" aria-describedby="@field.Help" /></Control>
         </SettingField>
     </div>
+    <CivilianBotRoutineSettings Form="Form" Group="CivilianBotRoutineSettings.Section.Exploration" />
 </section>
 <section class="card settings-group">
     <h3>PvP gate camps</h3>
@@ -200,6 +204,7 @@
             <Control Context="field"><InputNumber id="@field.Input" @bind-Value="Form.GateVisitors" min="0" max="16" step="1" aria-describedby="@field.Help" /></Control>
         </SettingField>
     </div>
+    <CivilianBotRoutineSettings Form="Form" Group="CivilianBotRoutineSettings.Section.Travel" />
 </details>
 
 @code {

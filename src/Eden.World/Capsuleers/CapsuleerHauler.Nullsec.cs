@@ -362,6 +362,7 @@ internal sealed partial class CapsuleerHauler
             return false;
         }
 
+        var pve = database.Settings.Capsuleers.Pve;
         var grids = roam
             ? HuntGrids(journey.Sequence)
             : PilotAwareness
@@ -372,7 +373,7 @@ internal sealed partial class CapsuleerHauler
                     Work.VisitedBelts,
                     Work.ActiveTicks
                 )
-                .Take(RattingRules.MaximumBelts)
+                .Take(pve.MaximumBelts)
                 .ToArray();
         if (grids.Length == 0)
         {
@@ -381,7 +382,7 @@ internal sealed partial class CapsuleerHauler
 
         _background = false;
         RefreshObjects();
-        long remaining = TimeSpan.FromMinutes(RattingRules.MaximumMinutes).Ticks;
+        long remaining = (roam ? RattingRules.MaximumMinutes * 60 : pve.RattingSortieSeconds) * TimeSpan.TicksPerSecond;
         if (roam)
         {
             long endsAt = journey.HuntEndsAt == 0 ? checked(Work.ActiveTicks + remaining) : journey.HuntEndsAt;

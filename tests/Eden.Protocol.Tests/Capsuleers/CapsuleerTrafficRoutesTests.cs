@@ -590,6 +590,42 @@ public sealed class CapsuleerTrafficRoutesTests
     }
 
     [Fact]
+    public void CivilianRangesConstrainNewStationAndWatchedGateRoutes()
+    {
+        using Fixture fixture = new();
+        fixture.AddStation(FirstStation, FirstSystem);
+        fixture.AddStation(FirstStation + 1, FirstSystem + 3);
+        for (int offset = 0; offset < 3; offset++)
+        {
+            fixture.Connect(FirstSystem + offset, FirstSystem + offset + 1);
+        }
+        using CatalogDbContext catalog = new(fixture.Path);
+        var gate = catalog.Definitions.GatesInSystem(FirstSystem + 1).Single(g => g.DestinationSystemId == FirstSystem + 2);
+        WatchedTrafficGate watch = new(FirstSystem + 2, FirstSystem + 1, gate.DestinationId, gate.Id);
+
+        var travel = new CapsuleerTravelRoutinePolicy { LocalMaximumJumps = 3, GateVisitorMaximumJumps = 2 };
+        var policy = new CapsuleerPopulationPolicy { CivilianTravel = travel };
+        Assert.Null(CapsuleerTrafficRoutes.Journey(catalog, FirstStation, TrafficJourneyKind.Local, 1, 0, HullClass.Hauler));
+        var extended = CapsuleerTrafficRoutes.Journey(
+            catalog,
+            FirstStation,
+            TrafficJourneyKind.Local,
+            1,
+            0,
+            HullClass.Hauler,
+            policy: policy
+        );
+        Assert.Equal(FirstStation + 1, extended!.DestinationStationId);
+        Assert.Equal(4, extended.Systems.Length);
+        Assert.NotNull(CapsuleerTrafficRoutes.Inbound(catalog, watch));
+        Assert.Null(CapsuleerTrafficRoutes.Inbound(catalog, watch, policy: policy));
+        var shorter = policy with { CivilianTravel = travel with { RegionalMinimumJumps = 1, RegionalMaximumJumps = 2 } };
+        Assert.Null(
+            CapsuleerTrafficRoutes.Journey(catalog, FirstStation, TrafficJourneyKind.Regional, 1, 0, HullClass.Hauler, policy: shorter)
+        );
+    }
+
+    [Fact]
     public void InstalledVattuolenGateHasAnOnwardStationDestination()
     {
         string? path = Environment.GetEnvironmentVariable("EDEN_ENCOUNTER_CATALOG");

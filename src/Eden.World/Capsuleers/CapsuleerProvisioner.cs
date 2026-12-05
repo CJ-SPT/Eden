@@ -265,7 +265,7 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
                 0,
                 null,
                 HaulerEncounterOpening.Docked,
-                startDocked: maximumFounders != int.MaxValue
+                startDocked: maximumFounders != int.MaxValue || !policy.MiningRoutine.MineOre
             );
             created |= added is not null;
             pending |= added is null;
@@ -284,7 +284,7 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
             var site = mining with { HomeStationId = route.SourceStationId, DestinationStationId = route.DestinationStationId };
             TrafficJourney? journey = globalStartup
                 ? new(
-                    TrafficJourneyRules.HomeKind(slot, traffic.GateCount, traffic.StationCount),
+                    TrafficJourneyRules.HomeKind(slot, traffic.GateCount, traffic.StationCount, policy.CivilianTravel),
                     route.SourceStationId,
                     route.SourceStationId,
                     route.DestinationStationId,
@@ -335,6 +335,21 @@ internal sealed partial class CapsuleerProvisioner(WorldDatabase database, TimeP
         );
         string trafficIdentity = database.Traffic.Manifest?.Identity ?? "fallback";
         string miningIdentity = resident && policy.Miners && CapsuleerProvisioningCatalog.HasMiningFleets(catalog) ? "|mining-crews-1" : "";
+        var mining = policy.MiningRoutine;
+        var defaultMining = CapsuleerMiningPolicy.Default;
+        if (
+            miningIdentity.Length > 0
+            && (
+                mining.CrewSize != defaultMining.CrewSize
+                || mining.LargerCrewMinimumBelts != defaultMining.LargerCrewMinimumBelts
+                || mining.UseExhumers != defaultMining.UseExhumers
+            )
+        )
+        {
+            miningIdentity += FormattableString.Invariant(
+                $"|mining-roster={mining.CrewSize},{mining.LargerCrewMinimumBelts},{mining.UseExhumers}"
+            );
+        }
         string regionIdentity =
             policy.DefaultRegionAccess == CapsuleerRegionAccess.WorkAndTransit && policy.RegionAccess.Count == 0
                 ? ""

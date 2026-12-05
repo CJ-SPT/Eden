@@ -27,10 +27,12 @@ internal static partial class CapsuleerTrafficFlight
     )
     {
         NavigationState navigation = new();
+        var travel = world.Settings.Capsuleers.CivilianTravel;
         int cadence = HaulingRules.InboundDwellSeconds(
             catalog.Definitions.GatesInSystem(gate.ObserverSystemId).Length,
             catalog.Definitions.StationsInSystem(gate.ObserverSystemId).Length,
-            Math.Min(gate.ArrivalGateId, gate.DepartureGateId)
+            Math.Min(gate.ArrivalGateId, gate.DepartureGateId),
+            policy: travel
         );
         int delay = HaulingRules.StationDwellSeconds(pilot.PilotId, 0) + visitor * cadence;
         HaulerProgress work = new(
@@ -46,9 +48,7 @@ internal static partial class CapsuleerTrafficFlight
             ClockOffsetTicks: elapsed,
             TrafficLane: gate,
             Journey: new(
-                route.Systems.Length - 1 >= TrafficJourneyRules.LongDistanceMinimumJumps
-                    ? TrafficJourneyKind.LongDistance
-                    : TrafficJourneyKind.Regional,
+                route.Systems.Length - 1 >= travel.LongDistanceMinimumJumps ? TrafficJourneyKind.LongDistance : TrafficJourneyKind.Regional,
                 route.SourceStationId,
                 route.SourceStationId,
                 route.DestinationStationId,

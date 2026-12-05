@@ -184,16 +184,21 @@ internal static partial class CapsuleerTrafficRoutes
         var avoided = routine?.Threats.Where(threat => threat.ExpiresAt > elapsed).Select(threat => threat.SystemId).ToHashSet();
         var recentSystems = routine?.RecentStations.Select(id => catalog.Definitions.FindStation(id)?.SolarSystemId ?? 0).ToArray() ?? [];
         ulong draw = routine is null ? TravelerRoutineRules.Mix(unchecked((ulong)sequence)) : TravelerRoutineRules.Draw(routine, sequence);
-        int maximum = TrafficJourneyRules.MaximumDistance(kind);
+        var travel = policy?.CivilianTravel;
+        int maximum = TrafficJourneyRules.MaximumDistance(kind, travel);
         var maps = unrestricted ? s_journeyMaps : s_capitalJourneyMaps;
+        var mapDefinition =
+            maximum <= TrafficJourneyRules.MaximumDistance(kind) ? maps.For(kind)
+            : maximum <= NearbySearchDepth ? maps.Nearby
+            : maps.LongDistance;
         Predicate<int> onwardStation = candidate => candidate != stationId && candidate != previousStationId;
         var map = avoided is { Count: > 0 }
             ? LoadJourneyMap(catalog, source, unrestricted, maximum, avoided)
-            : catalog.Definition(maps.For(kind), source);
+            : catalog.Definition(mapDefinition, source);
         var (destination, onward) = ChooseDestination(map, avoided);
         if (destination == 0 && avoided is { Count: > 0 })
         {
-            map = catalog.Definition(maps.For(kind), source);
+            map = catalog.Definition(mapDefinition, source);
             (destination, onward) = ChooseDestination(map, null);
         }
         if (destination == 0)
@@ -224,9 +229,14 @@ internal static partial class CapsuleerTrafficRoutes
             int selected = 0;
             (bool PreferredBand, bool Onward) bestPriority = default;
             int totalWeight = 0;
-            int minimum = TrafficJourneyRules.MinimumDistance(kind);
+            int minimum = TrafficJourneyRules.MinimumDistance(kind, travel);
             foreach (var stop in reachable.StationSystems)
             {
+                // Breadth-first map construction orders station systems by their shortest route length.
+                if (stop.Jumps > maximum)
+                {
+                    break;
+                }
                 int system = stop.Id;
                 if (excluded?.Contains(system) == true || policy?.CanWork(catalog.Definitions, system) == false)
                 {

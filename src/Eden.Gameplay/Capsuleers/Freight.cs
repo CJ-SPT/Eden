@@ -42,6 +42,8 @@ public sealed record FreightCommodity(int TypeId, double Volume, double UnitValu
 public static class FreightRules
 {
     public const int LegacyOreUnits = 100;
+    public const int DefaultMaximumStacks = 4;
+    public const int MaximumStacks = 16;
 
     public static FreightKind Kind(FreightHull hull, ulong seed, int courierPercent = 8) =>
         hull switch
@@ -70,7 +72,8 @@ public static class FreightRules
         FreightKind kind,
         IReadOnlyList<FreightCommodity> goods,
         double free,
-        CapsuleerFreightPolicy? policy = null
+        CapsuleerFreightPolicy? policy = null,
+        int maximumStacks = DefaultMaximumStacks
     )
     {
         if (goods.Count == 0 || !double.IsFinite(free) || free <= 0)
@@ -88,7 +91,7 @@ public static class FreightRules
         long maximum = kind == FreightKind.Courier ? policy.CourierMaximumIsk : policy.OrdinaryMaximumIsk;
         double budget = minimum + (double)(TravelerRoutineRules.Mix(draw) % (ulong)(maximum - minimum + 1));
         double volume = free * (.08 + draw % 83 / 100d);
-        int lines = Math.Min(goods.Count, 1 + (int)(draw % 4));
+        int lines = Math.Min(goods.Count, 1 + (int)(draw % (uint)maximumStacks));
         int start = (int)(TravelerRoutineRules.Mix(draw) % (ulong)goods.Count);
         List<FreightItem> load = [];
         for (int offset = 0; offset < goods.Count && load.Count < lines; offset++)

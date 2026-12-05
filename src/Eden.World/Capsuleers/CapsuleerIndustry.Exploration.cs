@@ -147,7 +147,7 @@ internal sealed partial class CapsuleerIndustry
         {
             return false;
         }
-        long budget = WalletBalance(world, pilot.PilotId) / RattingRules.BudgetDivisor;
+        long budget = world.Settings.Capsuleers.Pve.SupplyBudget(WalletBalance(world, pilot.PilotId));
         if (budget <= 0)
         {
             return false;

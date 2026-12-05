@@ -500,7 +500,8 @@ internal sealed partial class CapsuleerHauler(
                 Routine = TravelerRoutineRules.Threatened(
                     Work.Routine ?? TravelerRoutineRules.Create(pilotId),
                     Pilot.SystemId,
-                    job.DueTicks
+                    job.DueTicks,
+                    database.Settings.Capsuleers.CivilianTravel
                 ),
             };
         }
@@ -516,7 +517,8 @@ internal sealed partial class CapsuleerHauler(
                 Routine = TravelerRoutineRules.Threatened(
                     Work.Routine ?? TravelerRoutineRules.Create(pilotId),
                     Pilot.SystemId,
-                    job.DueTicks
+                    job.DueTicks,
+                    database.Settings.Capsuleers.CivilianTravel
                 ),
             };
         }
@@ -1537,7 +1539,8 @@ internal sealed partial class CapsuleerHauler(
                     Routine = TravelerRoutineRules.Threatened(
                         Work.Routine ?? TravelerRoutineRules.Create(pilotId),
                         reported ? _target.DestinationSystemId!.Value : Pilot.SystemId,
-                        Work.ActiveTicks
+                        Work.ActiveTicks,
+                        database.Settings.Capsuleers.CivilianTravel
                     ),
                 };
                 BeginRetreat();
@@ -1584,8 +1587,9 @@ internal sealed partial class CapsuleerHauler(
             _navigation.Dock();
             _operation.TravelChanged = true;
             var routine = TravelerRoutineRules.Arrive(Work.Routine ?? TravelerRoutineRules.Create(pilotId), Pilot.StationId);
+            var travel = database.Settings.Capsuleers.CivilianTravel;
             int dwell = Work.Journey is { Kind: not TrafficJourneyKind.CapsuleEscape } journey
-                ? TravelerRoutineRules.LayoverSeconds(routine, journey.Kind, pilotId, Work.DwellSequence)
+                ? TravelerRoutineRules.LayoverSeconds(routine, journey.Kind, pilotId, Work.DwellSequence, travel)
                 : HaulingRules.StationDwellSeconds(Pilot.PilotId, Work.DwellSequence);
             if (
                 Work.Gang is { Phase: not RoamingGangPhase.Complete }
@@ -1600,7 +1604,7 @@ internal sealed partial class CapsuleerHauler(
             }
             if (routine.ShelterPending)
             {
-                dwell = Math.Max(dwell, TravelerRoutineRules.ShelterSeconds(routine, Work.DwellSequence));
+                dwell = Math.Max(dwell, TravelerRoutineRules.ShelterSeconds(routine, Work.DwellSequence, travel));
                 routine = routine with { ShelterPending = false };
             }
             _work = Work with

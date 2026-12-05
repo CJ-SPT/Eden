@@ -11,7 +11,8 @@ internal sealed partial class CapsuleerMiner
     {
         var catalog = _operation.Catalog;
         if (
-            _operation.World is not EconomyTransaction world
+            !MiningPolicy.VisitNeighboringBelts
+            || _operation.World is not EconomyTransaction world
             || Work is not { FactoryStage: null, FactorySupply: null, Mercoxit: null, RefineryIceType: null }
             || Pilot.InStructure
             || catalog.Definition(CapsuleerProvisioningCatalog.Security, Pilot.SystemId) < CapsuleerProvisioningRules.MinimumSecurity

@@ -5,6 +5,7 @@ using Eden.Data.World.Economy;
 using Eden.Data.World.Market;
 using Eden.Data.World.Mining;
 using Eden.Data.World.Skills;
+using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Characters;
 using Eden.Gameplay.Configuration;
 using Eden.Gameplay.Content;
@@ -286,6 +287,43 @@ public sealed class WorldConfigurationTests
             node["settings"]!.AsObject().Remove("navigation");
             return node.ToJsonString();
         }
+    }
+
+    [Fact]
+    public void BotRoutineSettingsUseLegacyDefaultsAndActivateAnImportedRevisionAfterRestart()
+    {
+        using TestWorld fixture = new();
+        WorldDatabase database = new(fixture.Path);
+        WorldConfigurationStore store = new(database, TimeProvider.System);
+        var original = store.Read();
+        var defaults = original.Active.Draft.Settings.Capsuleers;
+        var legacy = JsonNode.Parse(store.Export(original.Active.Id))!;
+        var capsuleers = legacy["settings"]!["capsuleers"]!.AsObject();
+        capsuleers.Remove("civilianTravel");
+        capsuleers.Remove("miningRoutine");
+        capsuleers.Remove("pve");
+        var imported = store.Import(original.Generation, legacy.ToJsonString(), "legacy bot settings");
+        Assert.Equal(defaults, imported.Pending!.Draft.Settings.Capsuleers);
+
+        var tuned = defaults with
+        {
+            CivilianTravel = defaults.CivilianTravel with { LocalLayoverSeconds = 45, QuietLongDistanceWeight = 1 },
+            MiningRoutine = defaults.MiningRoutine with { CrewSize = 2, MineIce = false },
+            Pve = defaults.Pve with { ExplorationSites = CapsuleerExplorationSites.RelicOnly, AnomalyDepartureInterval = 2 },
+        };
+        var draft = original.Active.Draft with { Settings = original.Active.Draft.Settings with { Capsuleers = tuned } };
+        var invalidPolicy = tuned with { Pve = tuned.Pve with { MaximumBelts = 0 } };
+        Assert.Throws<InvalidDataException>(() =>
+            store.Save(imported.Generation, draft with { Settings = draft.Settings with { Capsuleers = invalidPolicy } }, "invalid")
+        );
+        var saved = store.Save(imported.Generation, draft, "bot settings");
+        var roundTrip = store.Import(saved.Generation, store.Export(saved.Pending!.Id), "reimport bot settings");
+        Assert.Equal(tuned, roundTrip.Pending!.Draft.Settings.Capsuleers);
+        Assert.Equal(defaults, database.Settings.Capsuleers);
+
+        WorldInitialization.Initialize(database);
+        Assert.Equal(roundTrip.Pending.Id, store.Read().Active.Id);
+        Assert.Equal(tuned, database.Settings.Capsuleers);
     }
 
     [Fact]

@@ -1,0 +1,173 @@
+@using Eden.Gameplay.Capsuleers
+
+@switch (Group)
+{
+    case Section.Mining:
+        <details class="routine-settings">
+            <summary>Mining routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Dedicated miners per system" Help="Maximum admitted dedicated miners per system. Extra saved pilots pause after restart."
+                                      Min="1" Max="3" Default="@Defaults.MiningCrewSize" @bind-Value="Form.MiningCrewSize" />
+                <RoutineNumberSetting Label="Belts required for a third miner" Help="Minimum eligible belts to create a third miner in a crew."
+                                      Min="1" Max="100" Default="@Defaults.MiningLargerCrewMinimumBelts" @bind-Value="Form.MiningLargerCrewMinimumBelts" />
+                <SettingField Label="Use exhumers in new mining crews" Help="Allow the third crew member to start in a supported exhumer. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.MiningUseExhumers" aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Prefer belts with crew members" Help="Prefer an eligible belt already worked by a member of the crew. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.MiningPreferCrewBelt" aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <RoutineNumberSetting Label="Remember dangerous belts (seconds)" Help="Lifetime of newly recorded belt threat reports. Zero stops recording new threats."
+                                      Min="0" Max="86400" Default="@Defaults.MiningBeltDangerMemorySeconds" @bind-Value="Form.MiningBeltDangerMemorySeconds" />
+                <RoutineNumberSetting Label="Avoid depleted belts (seconds)" Help="How long miners avoid a belt newly marked as depleted."
+                                      Min="30" Max="86400" Default="@Defaults.MiningDepletedBeltCooldownSeconds" @bind-Value="Form.MiningDepletedBeltCooldownSeconds" />
+                <RoutineNumberSetting Label="Mining retry (seconds)" Help="Wait before retrying when suitable work is unavailable."
+                                      Min="1" Max="3600" Default="@Defaults.MiningUnavailableRetrySeconds" @bind-Value="Form.MiningUnavailableRetrySeconds" />
+                <SettingField Label="Mine ordinary asteroid belts" Help="Allow new ordinary belt trips. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.MiningMineOre" aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Visit neighboring ore belts" Help="Allow a miner to try an eligible belt one gate away when home belts are exhausted. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.MiningVisitNeighboringBelts" aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Mine refinery ice" Help="Allow new trips to collect ice for refinery work. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.MiningMineIce" aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Mine moon ore" Help="Allow new missions to collect ore from available moon rocks. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.MiningMineMoonOre" aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <SettingField Label="Mine Mercoxit" Help="Allow new trips for Mercoxit. On by default.">
+                    <Control Context="field">
+                        <InputCheckbox id="@field.Input" @bind-Value="Form.MiningMineMercoxit" aria-describedby="@field.Help" />
+                    </Control>
+                </SettingField>
+                <RoutineNumberSetting Label="Mercoxit search radius (jumps)" Help="Maximum route length when looking for a new Mercoxit destination."
+                                      Min="1" Max="8" Default="@Defaults.MiningMercoxitMaximumJumps" @bind-Value="Form.MiningMercoxitMaximumJumps" />
+            </div>
+        </details>
+        break;
+    case Section.Travel:
+        <details class="routine-settings">
+            <summary>Civilian travel routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Local trips from busy systems" Help="Relative share of local trips from busy systems."
+                                      Min="0" Max="10" Default="@Defaults.BotTravelBusyLocalWeight" @bind-Value="Form.BotTravelBusyLocalWeight" />
+                <RoutineNumberSetting Label="Regional trips from busy systems" Help="Relative share of regional trips from busy systems."
+                                      Min="0" Max="10" Default="@Defaults.BotTravelBusyRegionalWeight" @bind-Value="Form.BotTravelBusyRegionalWeight" />
+                <RoutineNumberSetting Label="Long-distance trips from busy systems" Help="Relative share of long-distance trips from busy systems."
+                                      Min="0" Max="10" Default="@Defaults.BotTravelBusyLongDistanceWeight" @bind-Value="Form.BotTravelBusyLongDistanceWeight" />
+                <RoutineNumberSetting Label="Local trips from quieter systems" Help="Relative share of local trips from quieter systems."
+                                      Min="0" Max="10" Default="@Defaults.BotTravelQuietLocalWeight" @bind-Value="Form.BotTravelQuietLocalWeight" />
+                <RoutineNumberSetting Label="Regional trips from quieter systems" Help="Relative share of regional trips from quieter systems."
+                                      Min="0" Max="10" Default="@Defaults.BotTravelQuietRegionalWeight" @bind-Value="Form.BotTravelQuietRegionalWeight" />
+                <RoutineNumberSetting Label="Long-distance trips from quieter systems" Help="Relative share of long-distance trips from quieter systems."
+                                      Min="0" Max="10" Default="@Defaults.BotTravelQuietLongDistanceWeight" @bind-Value="Form.BotTravelQuietLongDistanceWeight" />
+                <RoutineNumberSetting Label="Local trip maximum (jumps)" Help="Maximum stargate jumps on a new local trip."
+                                      Min="0" Max="20" Default="@Defaults.BotTravelLocalMaximumJumps" @bind-Value="Form.BotTravelLocalMaximumJumps" />
+                <RoutineNumberSetting Label="Regional trip minimum (jumps)" Help="Minimum stargate jumps for a new regional trip."
+                                      Min="0" Max="20" Default="@Defaults.BotTravelRegionalMinimumJumps" @bind-Value="Form.BotTravelRegionalMinimumJumps" />
+                <RoutineNumberSetting Label="Regional trip maximum (jumps)" Help="Maximum stargate jumps on a new regional trip."
+                                      Min="0" Max="20" Default="@Defaults.BotTravelRegionalMaximumJumps" @bind-Value="Form.BotTravelRegionalMaximumJumps" />
+                <RoutineNumberSetting Label="Long-distance trip minimum (jumps)" Help="Minimum stargate jumps for a new long-distance trip."
+                                      Min="0" Max="20" Default="@Defaults.BotTravelLongDistanceMinimumJumps" @bind-Value="Form.BotTravelLongDistanceMinimumJumps" />
+                <RoutineNumberSetting Label="Long-distance trip maximum (jumps)" Help="Maximum stargate jumps on a new long-distance trip."
+                                      Min="0" Max="20" Default="@Defaults.BotTravelLongDistanceMaximumJumps" @bind-Value="Form.BotTravelLongDistanceMaximumJumps" />
+                <RoutineNumberSetting Label="Gate visitor trip maximum (jumps)" Help="Maximum stargate jumps on a new gate visitor trip."
+                                      Min="1" Max="20" Default="@Defaults.BotTravelGateVisitorMaximumJumps" @bind-Value="Form.BotTravelGateVisitorMaximumJumps" />
+                <RoutineNumberSetting Label="Local layover (seconds)" Help="Base station layover for local travelers before pilot and station adjustments."
+                                      Min="0" Max="3600" Default="@Defaults.BotTravelLocalLayoverSeconds" @bind-Value="Form.BotTravelLocalLayoverSeconds" />
+                <RoutineNumberSetting Label="Gate visitor layover (seconds)" Help="Base station layover for gate visitors before pilot and station adjustments."
+                                      Min="0" Max="3600" Default="@Defaults.BotTravelVisitorLayoverSeconds" @bind-Value="Form.BotTravelVisitorLayoverSeconds" />
+                <RoutineNumberSetting Label="Time between gate visitors (%)" Help="Scales the time between watched-gate visitors. Lower values shorten the interval."
+                                      Min="10" Max="500" Default="@Defaults.BotTravelGateVisitorCadencePercent" @bind-Value="Form.BotTravelGateVisitorCadencePercent" />
+                <RoutineNumberSetting Label="Remember traveler threats (seconds)" Help="Lifetime of a new traveler threat memory. Zero gives new reports no lasting effect."
+                                      Min="0" Max="86400" Default="@Defaults.BotTravelThreatMemorySeconds" @bind-Value="Form.BotTravelThreatMemorySeconds" />
+                <RoutineNumberSetting Label="Minimum time in shelter (seconds)" Help="Lower end of the wait before a threatened traveler leaves shelter."
+                                      Min="0" Max="3600" Default="@Defaults.BotTravelShelterMinimumSeconds" @bind-Value="Form.BotTravelShelterMinimumSeconds" />
+                <RoutineNumberSetting Label="Maximum time in shelter (seconds)" Help="Upper end of the wait before a threatened traveler leaves shelter."
+                                      Min="0" Max="3600" Default="@Defaults.BotTravelShelterMaximumSeconds" @bind-Value="Form.BotTravelShelterMaximumSeconds" />
+            </div>
+        </details>
+        break;
+    case Section.Freight:
+        <details class="routine-settings">
+            <summary>Shipment limits</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Cargo stacks per shipment" Help="Maximum distinct freight stacks in a new trade-good shipment."
+                                      Min="1" Max="16" Default="@Defaults.BotTravelShipmentMaximumStacks" @bind-Value="Form.BotTravelShipmentMaximumStacks" />
+            </div>
+        </details>
+        break;
+    case Section.Ratting:
+        <details class="routine-settings">
+            <summary>Ratting and salvage routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Belt ratting departure interval" Help="On average, one in this many eligible departures attempts belt ratting. The draw is deterministic."
+                                      Min="1" Max="100" Default="@Defaults.BotPveBeltDepartureDivisor" @bind-Value="Form.BotPveBeltDepartureDivisor" />
+                <RoutineNumberSetting Label="Anomaly departure interval" Help="On average, one in this many eligible departures attempts an anomaly. The draw is deterministic."
+                                      Min="1" Max="100" Default="@Defaults.BotPveAnomalyDepartureDivisor" @bind-Value="Form.BotPveAnomalyDepartureDivisor" />
+                <RoutineNumberSetting Label="Anomaly sequence interval" Help="With belt ratting enabled, check an anomaly on every Nth departure sequence."
+                                      Min="1" Max="100" Default="@Defaults.BotPveAnomalyDepartureInterval" @bind-Value="Form.BotPveAnomalyDepartureInterval" />
+                <RoutineNumberSetting Label="Belts per sortie" Help="Maximum number of belts in a newly planned ratting sortie."
+                                      Min="1" Max="12" Default="@Defaults.BotPveMaximumBelts" @bind-Value="Form.BotPveMaximumBelts" />
+                <RoutineNumberSetting Label="Ratting sortie (seconds)" Help="Active time allowed for a new ratting sortie."
+                                      Min="30" Max="3600" Default="@Defaults.BotPveRattingSortieSeconds" @bind-Value="Form.BotPveRattingSortieSeconds" />
+                <RoutineNumberSetting Label="Maximum assessed clear time (seconds)" Help="Skip an encounter when the fitted ship is expected to take longer to clear it."
+                                      Min="10" Max="600" Default="@Defaults.BotPveMaximumClearSeconds" @bind-Value="Form.BotPveMaximumClearSeconds" />
+                <RoutineNumberSetting Label="Exploration and salvage budget (% of wallet)" Help="Maximum personal-wallet share for qualifying exploration supplies and salvagers."
+                                      Min="0" Max="100" Default="@Defaults.BotPveSupplyBudgetPercent" @bind-Value="Form.BotPveSupplyBudgetPercent" />
+                <RoutineNumberSetting Label="Ordinary supply search (jumps)" Help="Maximum route distance for a new ordinary supply trip. Zero keeps resupply at the current station."
+                                      Min="0" Max="10" Default="@Defaults.BotPveSupplyShoppingJumps" @bind-Value="Form.BotPveSupplyShoppingJumps" />
+                <RoutineNumberSetting Label="Salvage attempts per wreck" Help="Maximum salvage cycles to try on each wreck. Zero leaves the number unlimited."
+                                      Min="0" Max="100" Default="@Defaults.BotPveSalvageMaximumCycles" @bind-Value="Form.BotPveSalvageMaximumCycles" />
+            </div>
+        </details>
+        break;
+    case Section.Exploration:
+        <details class="routine-settings">
+            <summary>Exploration routine settings</summary>
+            <div class="settings-fields">
+                <RoutineNumberSetting Label="Explorers per station roster" Help="Number of roster slots eligible to acquire an exploration hull."
+                                      Min="0" Max="16" Default="@Defaults.BotPveExplorationSlotsPerStation" @bind-Value="Form.BotPveExplorationSlotsPerStation" />
+                <RoutineNumberSetting Label="Exploration sortie (seconds)" Help="Active time allowed for a new exploration sortie."
+                                      Min="30" Max="3600" Default="@Defaults.BotPveExplorationSortieSeconds" @bind-Value="Form.BotPveExplorationSortieSeconds" />
+                <RoutineNumberSetting Label="Exploration retry (seconds)" Help="Delay before another attempt after an unsuccessful exploration review."
+                                      Min="0" Max="3600" Default="@Defaults.BotPveExplorationRetrySeconds" @bind-Value="Form.BotPveExplorationRetrySeconds" />
+                <RoutineNumberSetting Label="Missing probes retry (seconds)" Help="Delay before checking the market again for probes."
+                                      Min="1" Max="3600" Default="@Defaults.BotPveExplorationProbeRetrySeconds" @bind-Value="Form.BotPveExplorationProbeRetrySeconds" />
+                <RoutineNumberSetting Label="Scans per exploration sortie" Help="Maximum scan attempts an explorer can make during a sortie."
+                                      Min="1" Max="30" Default="@Defaults.BotPveExplorationMaximumScans" @bind-Value="Form.BotPveExplorationMaximumScans" />
+                <RoutineNumberSetting Label="Turns per hack" Help="Maximum actions the explorer can take during a hack."
+                                      Min="1" Max="200" Default="@Defaults.BotPveExplorationMaximumHackTurns" @bind-Value="Form.BotPveExplorationMaximumHackTurns" />
+                <SettingField Label="Exploration site preference" Help="Site types that new exploration sorties may target. Data and relic sites are enabled by default.">
+                    <Control Context="field">
+                        <InputSelect id="@field.Input" @bind-Value="Form.BotPveExplorationSites" aria-describedby="@field.Help">
+                            <option value="@CapsuleerExplorationSites.DataAndRelic">Data and relic sites</option>
+                            <option value="@CapsuleerExplorationSites.DataOnly">Data sites</option>
+                            <option value="@CapsuleerExplorationSites.RelicOnly">Relic sites</option>
+                        </InputSelect>
+                    </Control>
+                </SettingField>
+            </div>
+        </details>
+        break;
+}
+
+@code {
+    public enum Section { Mining, Travel, Freight, Ratting, Exploration }
+
+    private static readonly SettingsForm Defaults = new();
+
+    [Parameter, EditorRequired] public SettingsForm Form { get; set; } = default!;
+    [Parameter, EditorRequired] public Section Group { get; set; }
+}

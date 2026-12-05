@@ -38,6 +38,10 @@ internal sealed partial class CapsuleerMiner
 
     private bool TryLaunchRefineryIce(EconomyTransaction world, int[] products)
     {
+        if (!MiningPolicy.MineIce)
+        {
+            return false;
+        }
         var catalog = _operation.Catalog;
         var harvester = PilotInventoryStore
             .List(world, catalog, pilotId, Pilot.ShipId)

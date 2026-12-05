@@ -41,6 +41,7 @@ internal sealed class CapsuleerRatting(
         RattingWeapon[] Weapons,
         RattingOpponent[] Enemies,
         double SupportCapacitor,
+        int MaximumClearSeconds,
         RattingAssessment Result
     );
 
@@ -292,13 +293,14 @@ internal sealed class CapsuleerRatting(
         ShipHealth health = new(ship.ShipId, ship.Health.Defense, ship.Health.At(now));
         var opponents = enemies.ToArray();
 
-        var result = CachedAssessment(pilot.PilotId, health, capacitor, weapons, opponents, support);
+        int maximumClearSeconds = database.Settings.Capsuleers.Pve.MaximumClearSeconds;
+        var result = CachedAssessment(pilot.PilotId, health, capacitor, weapons, opponents, support, maximumClearSeconds);
         if (!result.Capable && defenseState?.ShipId == ship.ShipId)
         {
             double reload = PendingReload(pilot, profile, ship, defenseState, now);
             if (
                 reload <= remainingTicks / (double)TimeSpan.TicksPerSecond
-                && RattingRules.CanWaitForReload(health, opponents, reload, capacitor, support)
+                && RattingRules.CanWaitForReload(health, opponents, reload, capacitor, support, maximumClearSeconds)
             )
             {
                 return result with { AwaitingReload = true, Reason = "Waiting for owned ammunition to reload." };
@@ -313,7 +315,8 @@ internal sealed class CapsuleerRatting(
         double capacitor,
         RattingWeapon[] weapons,
         RattingOpponent[] opponents,
-        double support
+        double support,
+        int maximumClearSeconds
     )
     {
         if (
@@ -321,13 +324,14 @@ internal sealed class CapsuleerRatting(
             && cached.Health == health
             && cached.Capacitor == capacitor
             && cached.SupportCapacitor == support
+            && cached.MaximumClearSeconds == maximumClearSeconds
             && cached.Weapons.SequenceEqual(weapons)
             && cached.Enemies.SequenceEqual(opponents)
         )
         {
             return cached.Result;
         }
-        var result = RattingRules.Assess(health, capacitor, weapons, opponents, support);
+        var result = RattingRules.Assess(health, capacitor, weapons, opponents, support, maximumClearSeconds);
         if (_assessments.Count >= MaximumCachedAssessments)
         {
             var live = LiveWorld.Find(database.Path);
@@ -344,7 +348,7 @@ internal sealed class CapsuleerRatting(
                 _assessments.Remove(cold[0]);
             }
         }
-        _assessments[pilot] = new(health, capacitor, weapons, opponents, support, result);
+        _assessments[pilot] = new(health, capacitor, weapons, opponents, support, maximumClearSeconds, result);
         return result;
     }
 

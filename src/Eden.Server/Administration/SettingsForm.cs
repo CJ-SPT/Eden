@@ -9,7 +9,7 @@ using Eden.Gameplay.Skills;
 
 namespace Eden.Server.Administration;
 
-public sealed class SettingsForm
+public sealed partial class SettingsForm
 {
     public bool ServiceCosts { get; set; }
     public bool StandardMarket { get; set; }
@@ -378,6 +378,9 @@ public sealed class SettingsForm
             FreightEmptyReturnPercent = settings.Capsuleers.Freight.EmptyReturnPercent,
             FreightWreckSurvivalPercent = settings.Capsuleers.Freight.WreckSurvivalPercent,
             FreightCargoTypeIds = settings.Capsuleers.Freight.CargoTypeIds,
+            CivilianTravel = settings.Capsuleers.CivilianTravel,
+            MiningRoutine = settings.Capsuleers.MiningRoutine,
+            Pve = settings.Capsuleers.Pve,
             SituationalAwareness = settings.Capsuleers.SituationalAwareness,
             BeltRatting = settings.Capsuleers.BeltRatting,
             RatDamageReductionPercent = settings.Capsuleers.RatDamageReductionPercent,
@@ -508,6 +511,9 @@ public sealed class SettingsForm
                 CampPercent = CampPercent,
                 CampSeconds = CampSeconds,
                 InterdictorPercent = InterdictorPercent,
+                CivilianTravel = CivilianTravel,
+                MiningRoutine = MiningRoutine,
+                Pve = Pve,
                 Freight = new(
                     FreightVariedHulls,
                     FreightOrdinaryMinimumIsk,

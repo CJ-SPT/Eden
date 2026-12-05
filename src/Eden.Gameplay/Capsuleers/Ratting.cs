@@ -23,7 +23,10 @@ public sealed record RattingProgress(int StationId, long[] Belts, int BeltIndex,
     public RattingSalvage? Salvage { get; init; }
 }
 
-public sealed record RattingSalvage(long WreckId, long ModuleId, long DueTicks, long CycleReadyAt = 0);
+public sealed record RattingSalvage(long WreckId, long ModuleId, long DueTicks, long CycleReadyAt = 0)
+{
+    public int CompletedCycles { get; init; }
+}
 
 public sealed record SupplyRequirement(int TypeId, int Quantity, bool Drone, double Volume);
 
@@ -77,8 +80,11 @@ public static class RattingRules
     public static double IncomingDamageMultiplier(NpcRole role, bool autonomousPilot, int reductionPercent) =>
         role == NpcRole.Pirate && autonomousPilot ? (100 - reductionPercent) / 100d : 1;
 
-    public static bool Choose(long pilot, long sequence) =>
-        TravelerRoutineRules.Draw(TravelerRoutineRules.Create(pilot), sequence) % DepartureDivisor == 0;
+    public static bool Choose(long pilot, long sequence, int divisor = DepartureDivisor) =>
+        TravelerRoutineRules.Draw(TravelerRoutineRules.Create(pilot), sequence) % (ulong)divisor == 0;
+
+    public static bool ChooseAnomaly(long pilot, long sequence, bool beltRatting, CapsuleerPvePolicy policy) =>
+        (!beltRatting || sequence % policy.AnomalyDepartureInterval == 0) && Choose(pilot, sequence, policy.AnomalyDepartureDivisor);
 
     // Deliberately pessimistic: no credit for future capacitor recharge or player repairs, maximum
     // NPC repairs/recharge, transverse target motion, and every pirate shooting for the entire clear.
@@ -87,7 +93,8 @@ public static class RattingRules
         double capacitor,
         IReadOnlyList<RattingWeapon> weapons,
         IReadOnlyList<RattingOpponent> opponents,
-        double supportCapacitorPerSecond = 0
+        double supportCapacitorPerSecond = 0,
+        int maximumClearSeconds = MaximumClearSeconds
     )
     {
         RattingAssessment Reject(string reason) => new(false, double.PositiveInfinity, 0, reason);
@@ -159,7 +166,7 @@ public static class RattingRules
                 + Layer(enemy.Health.Armor, enemy.Defense.ArmorResonance, enemy.ArmorRepairPerSecond)
                 + Layer(enemy.Health.Structure, enemy.Defense.StructureResonance, 0);
         }
-        if (!double.IsFinite(clear) || clear > MaximumClearSeconds)
+        if (!double.IsFinite(clear) || clear > maximumClearSeconds)
         {
             return Reject("Insufficient applied damage against the pirate group.");
         }
@@ -178,7 +185,7 @@ public static class RattingRules
             reloading = Math.Max(reloading, source.ReadySeconds + reloads * source.ReloadSeconds);
         }
         clear += reloading;
-        if (clear > MaximumClearSeconds)
+        if (clear > maximumClearSeconds)
         {
             return Reject("The pirate group cannot be cleared within the reload budget.");
         }
@@ -200,10 +207,11 @@ public static class RattingRules
         IReadOnlyList<RattingOpponent> opponents,
         double seconds,
         double capacitor,
-        double supportCapacitorPerSecond
+        double supportCapacitorPerSecond,
+        int maximumClearSeconds = MaximumClearSeconds
     ) =>
         seconds > 0
-        && seconds <= MaximumClearSeconds
+        && seconds <= maximumClearSeconds
         && !CapsuleerDefenseRules.Retreat(pilot, true)
         && SurvivalSeconds(pilot, opponents) >= seconds * SurvivalMargin
         && capacitor >= seconds * supportCapacitorPerSecond;

@@ -31,7 +31,10 @@ internal static class CapsuleerPopulationActivation
             {
                 var traffic = CapsuleerTrafficRoutes.Geography(catalog, community.Key);
                 int count = CapsuleerEncounterRules.Haulers(seed, community.Key, traffic.GateCount, traffic.StationCount, policy);
-                return community.Where(agent => CapsuleerPopulationRules.Included(agent.Career, agent.Slot, count, policy));
+                return community.Where(agent =>
+                    CapsuleerPopulationRules.Included(agent.Career, agent.Slot, count, policy)
+                    && (agent.Career != CapsuleerCareer.Mining || agent.Slot < policy.MiningRoutine.CrewSize)
+                );
             });
         if (policy.ActivePilotCap > 0)
         {

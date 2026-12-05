@@ -93,9 +93,8 @@ internal sealed partial class CapsuleerHauler
         long sequence = checked(Work.ActivitySequence + 1);
         return
             policy.AnomalyRatting
-            && (!policy.BeltRatting || sequence % RattingRules.AnomalyDepartureInterval == 0)
             && (Work.Journey is null || Pilot.StationId == Work.Journey.DestinationStationId)
-            && RattingRules.Choose(pilotId, sequence)
+            && RattingRules.ChooseAnomaly(pilotId, sequence, policy.BeltRatting, policy.Pve)
             ? ratting.ScoutAnomaly(Pilot.SystemId, Now, pilotId, sequence, Work.VisitedBelts, Work.ActiveTicks)
             : null;
     }
@@ -118,7 +117,8 @@ internal sealed partial class CapsuleerHauler
                 Pilot.StationId,
                 (HullClass)Pilot.ShipGroupId,
                 supplies,
-                avoided
+                avoided,
+                HasPvpShip ? RattingRules.MaximumShoppingJumps : database.Settings.Capsuleers.Pve.SupplyShoppingJumps
             );
             if (shopping is not null)
             {
@@ -204,7 +204,12 @@ internal sealed partial class CapsuleerHauler
         {
             return true;
         }
-        if (supplies.Requirements.Any(r => !r.Drone) || !RattingRules.Choose(pilotId, sequence))
+        var pve = policy.Pve;
+        if (site is not null && !RattingRules.Choose(pilotId, sequence, pve.AnomalyDepartureDivisor))
+        {
+            site = null;
+        }
+        if (supplies.Requirements.Any(r => !r.Drone) || site is null && !RattingRules.Choose(pilotId, sequence, pve.BeltDepartureDivisor))
         {
             return false;
         }
@@ -219,7 +224,7 @@ internal sealed partial class CapsuleerHauler
                     Work.VisitedBelts,
                     Work.ActiveTicks
                 )
-                .Take(RattingRules.MaximumBelts)
+                .Take(pve.MaximumBelts)
                 .ToArray();
         if (belts.Length == 0)
         {
@@ -232,7 +237,7 @@ internal sealed partial class CapsuleerHauler
         _background = false;
         _work = Work with
         {
-            Ratting = new(Pilot.StationId, belts, 0, TimeSpan.FromMinutes(RattingRules.MaximumMinutes).Ticks)
+            Ratting = new(Pilot.StationId, belts, 0, pve.RattingSortieSeconds * TimeSpan.TicksPerSecond)
             {
                 LastObservedAt = Now,
                 AnomalyPosition = site?.Position,

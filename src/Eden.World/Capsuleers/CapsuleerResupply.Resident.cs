@@ -497,12 +497,13 @@ internal sealed partial class CapsuleerResupply
         int station,
         HullClass hull,
         ResupplyProgress progress,
-        IReadOnlySet<int> avoided
+        IReadOnlySet<int> avoided,
+        int maximumJumps = RattingRules.MaximumShoppingJumps
     )
     {
         long funds = SpendableSupplyFunds(world, pilotId, progress);
         var types = progress.Requirements.Where(r => Limit(r.TypeId) > 0).Select(r => r.TypeId).ToArray();
-        if (types.Length == 0 || funds <= 0)
+        if (maximumJumps == 0 || types.Length == 0 || funds <= 0)
         {
             return null;
         }
@@ -538,10 +539,10 @@ internal sealed partial class CapsuleerResupply
                 target,
                 hull,
                 avoided,
-                RattingRules.MaximumShoppingJumps,
+                maximumJumps,
                 policy: world.Settings.Capsuleers
             );
-            if (route is null || route.Systems.Length - 1 > RattingRules.MaximumShoppingJumps)
+            if (route is null || route.Systems.Length - 1 > maximumJumps)
             {
                 continue;
             }

@@ -18,7 +18,6 @@ public enum CapsuleerMiningHull
 public static class CapsuleerMiningRules
 {
     public const int MaximumCrew = 3;
-    public const int BeltsForLargerCrew = 3;
 
     public static MiningLaserType Laser(CapsuleerMiningHull hull) =>
         hull
@@ -35,19 +34,21 @@ public static class CapsuleerMiningRules
         int belts,
         ulong seed,
         IReadOnlyList<CapsuleerMiningHull> barges,
-        IReadOnlyList<CapsuleerMiningHull> exhumers
+        IReadOnlyList<CapsuleerMiningHull> exhumers,
+        CapsuleerMiningPolicy policy
     )
     {
-        if (barges.Count == 0)
+        if (barges.Count == 0 || policy.CrewSize == 1)
         {
             return [CapsuleerMiningHull.Venture];
         }
         int barge = (int)(seed % (ulong)barges.Count);
-        if (belts < BeltsForLargerCrew)
+        if (policy.CrewSize == 2 || belts < policy.LargerCrewMinimumBelts)
         {
             return [CapsuleerMiningHull.Venture, barges[barge]];
         }
-        var third = exhumers.Count > 0 ? exhumers[(int)(seed % (ulong)exhumers.Count)] : barges[(barge + 1) % barges.Count];
+        var third =
+            policy.UseExhumers && exhumers.Count > 0 ? exhumers[(int)(seed % (ulong)exhumers.Count)] : barges[(barge + 1) % barges.Count];
         return [CapsuleerMiningHull.Venture, barges[barge], third];
     }
 

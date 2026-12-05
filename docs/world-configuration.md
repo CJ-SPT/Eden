@@ -642,15 +642,22 @@ settings, occupied slots, saved/paused totals, individual system access and wait
   set the system to **Transit only**. Bots may still cross it by stargate. Choose **Use region rule** to remove the
   system override. Restricted home communities pause, and saved assignments that require a restricted work
   destination wait with their checkpoints intact.
-- **Mining** controls mining fleets and threat awareness.
+- **Mining** controls mining fleets and threat awareness. Expand **Mining routine settings** to set the number
+  of dedicated miners, the belt and hull requirements for a third crew member, belt preference and cooldowns,
+  and which types of mining trips may start. Lowering the crew cap pauses surplus saved slots after restart.
 - **Hauling & deliveries** controls new trade-good shipments on civilian routes (`settings.capsuleers.tradeGoodsFreight`).
   Disabling shipments preserves existing cargo and normal market supply jobs. The freight settings set regional hull variety,
   ordinary/courier budget ranges in ISK, courier frequency, empty return trips, cargo type IDs and wreck survival.
+  **Shipment limits** caps the number of distinct stacks loaded for new trade-good trips.
   [Shipment defaults and cargo type rules](capsuleer-population.md#hauler-freight)
 - **PvE combat & salvage** controls belt ratting, ordinary anomalies and wreck salvage. Disabling salvage
   stops a pending cycle when the pilot next runs. Ordinary wreck looting can still occur.
+  **Ratting and salvage routine settings** adjusts the separate departure draws, how many belts a sortie includes,
+  the time allowed to hunt and clear targets, ordinary supply range, and the salvage attempts per wreck.
 - **Exploration** (`settings.capsuleers.exploration`) lets eligible bots acquire exploration equipment and scan and hack
   high-security pirate data and relic sites. Disabling it sends active explorers back to their departure stations.
+  **Exploration routine settings** covers eligible roster slots, site preference, sortie length, scan and hack
+  limits, and separate retries for fit preparation and missing probes. The pirate NPC population also has to be enabled.
 - **Independent lowsec and nullsec expeditions** (`settings.capsuleers.nullsecExpeditions`, default on) lets eligible
   pilots leave home through ordinary stargates. Roaming pilots prefer nullsec and can hunt in lowsec when nullsec is
   out of reach. Belt-ratting expeditions require nullsec. [Independent expeditions](capsuleer-population.md#independent-lowsec-and-nullsec-expeditions)
@@ -685,6 +692,9 @@ settings, occupied slots, saved/paused totals, individual system access and wait
 - Expand **Ambient traffic** to adjust the established-world station roster or the gate visitor pool. Station traffic
   accepts **0–10×**, default **1×**, up to 60 travelers per community. Fractional densities use a saved-seed draw.
   Watched-gate visitors accept **0–16**, default **4**. Both ends of a gate share the same saved visitor identities.
+  **Civilian travel routine settings** adjusts local, regional and long-distance trip weights, preferred distances,
+  maximum jumps, layover time, visitor frequency, threat memory and shelter time. Distances and weights affect new
+  trips, and timing edits preserve waits already scheduled.
 
 All edits use the ordinary pending revision, comparison, history, export/import and restart workflow. Lower limits hide excess
 pilots from space, Local, station guests and directional scans and exclude them from scheduled work. No pilot, ship, cargo,
@@ -693,6 +703,7 @@ before missing station-traffic/miner slots are prepared in entered regions. New 
 Activity deadlines shift by the paused interval; suspended pilots earn no catch-up actions, items or rewards.
 Repeated restarts preserve the original pause and never replay a supply or wallet grant.
 Normal startup retains saved pilots and starts eligible background jobs before the first character selection.
+The **Active routine values** list on **Population** shows the values currently in use.
 Turn off **Run bots without players** to pause bot work and preparation whenever nobody has selected a character.
 With **Prepare bots in unvisited systems** enabled, occupied systems get priority. Available slots then rotate between
 nullsec, lowsec and highsec station communities while bot simulation runs. Lowsec and nullsec stations on opposite ends

@@ -52,6 +52,15 @@
             </ul>
         }
         <p>Ambient traffic · Station travelers: @snapshot.Policy.TrafficMultiplier× · Visitors per watched gate: @snapshot.Policy.GateVisitors</p>
+        <details>
+            <summary>Active routine values</summary>
+            <dl class="readings">
+                @foreach (var (label, value) in ConfigurationDisplay.ActiveBotRoutines(snapshot.Policy))
+                {
+                    <div><dt>@label</dt><dd>@value</dd></div>
+                }
+            </dl>
+        </details>
     </section>
     <section class="card">
         <h2>Coverage</h2>

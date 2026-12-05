@@ -140,6 +140,9 @@ public sealed record CapsuleerPopulationPolicy(
     public bool AutomaticAlliances { get; init; } = true;
     public bool NewSovereigntyClaims { get; init; } = true;
     public CapsuleerFreightPolicy Freight { get; init; } = CapsuleerFreightPolicy.Default;
+    public CapsuleerTravelRoutinePolicy CivilianTravel { get; init; } = new();
+    public CapsuleerMiningPolicy MiningRoutine { get; init; } = new();
+    public CapsuleerPvePolicy Pve { get; init; } = new();
 }
 
 public sealed record SimulationPolicy(int CheckpointSeconds = 15, int MarketPollMilliseconds = 1000, int ResourceCheckSeconds = 60)

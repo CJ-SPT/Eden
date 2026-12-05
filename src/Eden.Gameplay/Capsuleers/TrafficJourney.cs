@@ -74,40 +74,56 @@ public static class TrafficJourneyRules
     public const int LongDistanceMinimumJumps = 8;
     private const int BusyGateCount = 4;
     private const int BusyStationCount = 4;
-    private const int LocalLayoverSeconds = 120;
-    private const int VisitorLayoverSeconds = 600;
 
-    public static TrafficJourneyKind Kind(int slot, bool busy) =>
-        (slot % 3) switch
-        {
-            0 => TrafficJourneyKind.Local,
-            1 => busy ? TrafficJourneyKind.Regional : TrafficJourneyKind.Local,
-            _ => busy ? TrafficJourneyKind.LongDistance : TrafficJourneyKind.Regional,
-        };
-
-    public static TrafficJourneyKind HomeKind(int slot, int gates, int stations)
+    public static TrafficJourneyKind Kind(int slot, bool busy, CapsuleerTravelRoutinePolicy? policy = null)
     {
-        var kind = Kind(slot, gates >= BusyGateCount || stations >= BusyStationCount);
+        policy ??= CapsuleerTravelRoutinePolicy.Default;
+        var weights = busy
+            ? (policy.BusyLocalWeight, policy.BusyRegionalWeight, policy.BusyLongDistanceWeight)
+            : (policy.QuietLocalWeight, policy.QuietRegionalWeight, policy.QuietLongDistanceWeight);
+        (int local, int regional, int longDistance) = weights;
+        bool legacyMix = weights == (busy ? (1, 1, 1) : (2, 1, 0));
+        int draw = legacyMix ? slot % 3 : (int)(TravelerRoutineRules.Mix((uint)slot) % (ulong)(local + regional + longDistance));
+        return draw switch
+        {
+            _ when draw < local => TrafficJourneyKind.Local,
+            _ when draw < local + regional => TrafficJourneyKind.Regional,
+            _ => TrafficJourneyKind.LongDistance,
+        };
+    }
+
+    public static TrafficJourneyKind HomeKind(int slot, int gates, int stations, CapsuleerTravelRoutinePolicy? policy = null)
+    {
+        var kind = Kind(slot, gates >= BusyGateCount || stations >= BusyStationCount, policy);
         return kind == TrafficJourneyKind.Local && stations == 0 ? TrafficJourneyKind.Regional : kind;
     }
 
-    public static int MaximumDistance(TrafficJourneyKind kind) =>
+    public static int MaximumDistance(TrafficJourneyKind kind, CapsuleerTravelRoutinePolicy? policy = null) =>
         kind switch
         {
-            TrafficJourneyKind.Local => 2,
-            TrafficJourneyKind.Regional => LongDistanceMinimumJumps - 1,
+            TrafficJourneyKind.Local => policy?.LocalMaximumJumps ?? 2,
+            TrafficJourneyKind.Regional => policy?.RegionalMaximumJumps ?? LongDistanceMinimumJumps - 1,
+            TrafficJourneyKind.LongDistance => policy?.LongDistanceMaximumJumps ?? MaximumJumps,
             _ => MaximumJumps,
         };
 
-    public static int MinimumDistance(TrafficJourneyKind kind) =>
+    public static int MinimumDistance(TrafficJourneyKind kind, CapsuleerTravelRoutinePolicy? policy = null) =>
         kind switch
         {
             TrafficJourneyKind.Local => 0,
-            TrafficJourneyKind.Regional => RegionalMinimumJumps,
+            TrafficJourneyKind.Regional => policy?.RegionalMinimumJumps ?? RegionalMinimumJumps,
+            TrafficJourneyKind.LongDistance => policy?.LongDistanceMinimumJumps ?? LongDistanceMinimumJumps,
             _ => LongDistanceMinimumJumps,
         };
 
-    public static int LayoverSeconds(TrafficJourneyKind kind, long pilotId, long sequence) =>
-        (kind == TrafficJourneyKind.Local ? LocalLayoverSeconds : VisitorLayoverSeconds)
-        + HaulingRules.StationDwellSeconds(pilotId, sequence);
+    public static int LayoverSeconds(TrafficJourneyKind kind, long pilotId, long sequence, CapsuleerTravelRoutinePolicy? policy = null)
+    {
+        if (kind is not (TrafficJourneyKind.Local or TrafficJourneyKind.Regional or TrafficJourneyKind.LongDistance))
+        {
+            policy = null;
+        }
+        policy ??= CapsuleerTravelRoutinePolicy.Default;
+        return (kind == TrafficJourneyKind.Local ? policy.LocalLayoverSeconds : policy.VisitorLayoverSeconds)
+            + HaulingRules.StationDwellSeconds(pilotId, sequence);
+    }
 }

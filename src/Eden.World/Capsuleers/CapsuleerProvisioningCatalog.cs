@@ -38,14 +38,20 @@ internal static class CapsuleerProvisioningCatalog
 
     internal static bool HasMiningFleets(CatalogDbContext catalog) => catalog.Definition(s_miningHulls, 0).Barges.Length > 0;
 
-    internal static CapsuleerMiningHull[] MiningRoster(CatalogDbContext catalog, CapsuleerSite site, long seed)
+    internal static CapsuleerMiningHull[] MiningRoster(
+        CatalogDbContext catalog,
+        CapsuleerSite site,
+        long seed,
+        CapsuleerMiningPolicy policy
+    )
     {
         var hulls = catalog.Definition(s_miningHulls, 0);
         return CapsuleerMiningRules.Roster(
             site.OreBelts,
             CapsuleerProvisioningRules.Seed(seed, site.SystemId, CapsuleerCareer.Mining),
             hulls.Barges,
-            hulls.Exhumers
+            hulls.Exhumers,
+            policy
         );
     }
 

@@ -228,7 +228,15 @@ internal static class CapsuleerFreight
                 .Select(c => c.Freight)
                 .ToArray();
         }
-        var load = FreightRules.Load(seed, sequence, hold.Kind, goods, free, policy);
+        var load = FreightRules.Load(
+            seed,
+            sequence,
+            hold.Kind,
+            goods,
+            free,
+            policy,
+            world.Settings.Capsuleers.CivilianTravel.ShipmentMaximumStacks
+        );
         List<FreightStack> stacks = [];
         if (load.Length > 0)
         {

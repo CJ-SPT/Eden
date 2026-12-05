@@ -7,6 +7,46 @@ namespace Eden.Protocol.Tests.Capsuleers;
 public sealed class TravelerRoutineTests
 {
     [Fact]
+    public void CivilianTravelPolicyChangesNewTripChoicesAndWaits()
+    {
+        var travel = new CapsuleerTravelRoutinePolicy
+        {
+            BusyLocalWeight = 0,
+            BusyRegionalWeight = 0,
+            QuietLocalWeight = 0,
+            QuietRegionalWeight = 0,
+            QuietLongDistanceWeight = 3,
+            LocalLayoverSeconds = 0,
+            VisitorLayoverSeconds = 30,
+            GateVisitorCadencePercent = 200,
+            ThreatMemorySeconds = 5,
+            ShelterMinimumSeconds = 20,
+            ShelterMaximumSeconds = 20,
+        };
+        travel.Validate();
+        foreach (int slot in Enumerable.Range(0, 12))
+        {
+            Assert.Equal(TrafficJourneyKind.LongDistance, TrafficJourneyRules.Kind(slot, busy: true, travel));
+            Assert.Equal(TrafficJourneyKind.LongDistance, TrafficJourneyRules.Kind(slot, busy: false, travel));
+        }
+        long now = TimeSpan.TicksPerMinute;
+        var routine = TravelerRoutineRules.Threatened(TravelerRoutineRules.Create(42), 123, now, travel);
+        Assert.Equal(now + TimeSpan.FromSeconds(5).Ticks, Assert.Single(routine.Threats).ExpiresAt);
+        var nextThreat = TravelerRoutineRules.Threatened(routine, 456, now, travel with { ThreatMemorySeconds = 0 });
+        Assert.Equal(routine.Threats, nextThreat.Threats);
+        Assert.Equal(20, TravelerRoutineRules.ShelterSeconds(routine, 3, travel));
+        Assert.True(
+            TravelerRoutineRules.LayoverSeconds(routine, TrafficJourneyKind.Regional, 42, 3, travel)
+                < TravelerRoutineRules.LayoverSeconds(routine, TrafficJourneyKind.Regional, 42, 3)
+        );
+        Assert.Equal(HaulingRules.StationDwellSeconds(42, 3), TrafficJourneyRules.LayoverSeconds(TrafficJourneyKind.Local, 42, 3, travel));
+        Assert.Equal(HaulingRules.InboundDwellSeconds(2, 3, 42, 7) * 2, HaulingRules.InboundDwellSeconds(2, 3, 42, 7, travel));
+        Assert.Throws<InvalidDataException>(() => (travel with { QuietLongDistanceWeight = 0 }).Validate());
+        Assert.Throws<InvalidDataException>(() => (travel with { RegionalMaximumJumps = 2 }).Validate());
+        Assert.Throws<InvalidDataException>(() => (travel with { ShelterMaximumSeconds = 10 }).Validate());
+    }
+
+    [Fact]
     public void HabitsThreatsAndShelterSurviveCheckpointWithoutChangingLegacyDeadlines()
     {
         var routine = TravelerRoutineRules.Create(90000042);

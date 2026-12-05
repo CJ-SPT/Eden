@@ -1853,6 +1853,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         const int beltSystem = 30000144;
         const int busySystem = 30000142;
         using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
+        UseLocalOrders(fixture, chargeServiceCosts: false);
         CapsuleerCorporationTests.PrepareExistingSave(fixture);
         PassiveCatalogFixture.LoadMining(fixture.Database.CatalogPath);
         PrepareCatalog(fixture);
@@ -1870,7 +1871,6 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 """
             );
         }
-        UseLocalOrders(fixture);
         WorldInitialization.Initialize(fixture.Database, fixture.Clock);
         using var host = ServerServices.Build(fixture.Database, fixture.Clock, liveWorld: true);
         var live = host.GetRequiredService<LiveWorld>();
@@ -2176,7 +2176,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         catalog.Database.ExecuteSqlRaw(
             """
             INSERT OR REPLACE INTO SourceRecord VALUES
-                ('client/stationoperations','99','{{"services":[7]}}'),
+                ('client/stationoperations','99','{{"services":[7,17]}}'),
                 ('client/systems','30000144','{{"securityStatus":-0.8}}'),
                 ('client/solarsystemcontent','30000144','{{"security":-0.8}}'),
                 ('client/types','11396','{{"published":1,"marketGroupID":530,"volume":40,"portionSize":100,"basePrice":17367040}}'),
@@ -2954,7 +2954,8 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         int? freightSurvival = null,
         bool fundRefits = true,
         bool standardMarket = false,
-        bool earnedPatrol = false
+        bool earnedPatrol = false,
+        bool chargeServiceCosts = true
     )
     {
         var configuration = new WorldConfigurationStore(fixture.Database, fixture.Clock);
@@ -2968,7 +2969,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 {
                     Economy = draft.Settings.Economy with
                     {
-                        ChargeServiceCosts = !standardMarket && draft.Settings.Economy.ChargeServiceCosts,
+                        ChargeServiceCosts = chargeServiceCosts && !standardMarket && draft.Settings.Economy.ChargeServiceCosts,
                         ProgressiveMarkets = false,
                         StandardMarket = standardMarket,
                         RegionalHubSupply = !standardMarket && draft.Settings.Economy.RegionalHubSupply,
