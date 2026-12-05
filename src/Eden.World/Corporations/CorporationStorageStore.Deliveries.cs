@@ -127,6 +127,69 @@ internal sealed partial class CorporationStorageStore
         return changes;
     }
 
+    public IReadOnlyList<InventoryChange>? TryWithdrawMarketDeliveries(long actorId, long destination, InventoryMoveRequest request)
+    {
+        var live = LiveWorld.Find(database.Path);
+        if (
+            live is null
+            || !live.Economy.Inspect(world =>
+                request.ItemIds.Any(id =>
+                    world.Set<OwnedItem>().Find(id) is { FlagId: CorporationStorageRules.MarketDeliveriesFlag } item
+                    && item.LocationId == request.SourceId
+                )
+            )
+        )
+        {
+            return null;
+        }
+        CheckDeliverySelection(request.ItemIds, request.Quantity);
+        using var world = live.Economy.Begin(new(pilots: [actorId]));
+        using CatalogDbContext catalog = new(database.CatalogPath);
+        var docked = DockedStorageShip(world, catalog, actorId, Now);
+        var corporation = CorporationRoleStore.Current(world, actorId);
+        var access = CorporationRoleStore.Effective(world, actorId, corporation);
+        if (request.SourceId != docked.DockedLocationId || !CorporationStorageRules.CanTakeMarketDeliveries(access.Roles))
+        {
+            throw new InvalidDataException("Accountant or Trader authority is required to withdraw Market Deliveries.");
+        }
+        if (destination != docked.DockedLocationId || request.FlagId != (int)InventoryFlag.Hangar)
+        {
+            var pilot = world.Pilots.Find(actorId)!;
+            if (
+                PilotInventoryStore.InventoryShip(world, pilot, destination) is null
+                || ShipHoldRules.Definition(request.FlagId) is not { } hold
+            )
+            {
+                throw new InvalidDataException("Take Market Deliveries into your local Item Hangar or a compatible ship hold.");
+            }
+            var items = request.ItemIds.Select(id => ReadDeliveryAsset(world, catalog, id)).ToArray();
+            double amount = items.Sum(item => hold.RequiredCapacity(item, request.Quantity ?? item.Quantity));
+            double used = InventoryPersistence.UsedVolume(world, catalog, actorId, destination, request.FlagId);
+            double capacity = PilotInventoryStore.HoldCapacity(world, catalog, actorId, destination, request.FlagId);
+            if (items.Any(item => !hold.Allows(item) || item.Singleton && item.CategoryId == (int)InventoryCategory.Ship))
+            {
+                throw new InvalidDataException("This ship hold does not accept the selected deliveries.");
+            }
+            if (amount > capacity - used)
+            {
+                throw new CargoCapacityException(Math.Max(0, capacity - used), amount);
+            }
+        }
+        var changes = DeliverAssets(
+            world,
+            catalog,
+            corporation,
+            access,
+            docked,
+            new(request.SourceId, CorporationStorageRules.MarketDeliveriesFlag),
+            new(actorId, destination, request.FlagId),
+            request.ItemIds,
+            request.Quantity
+        );
+        world.Commit();
+        return changes;
+    }
+
     internal static void NotifyCapsuleerDeliveries(
         WorldAction world,
         long actorId,
