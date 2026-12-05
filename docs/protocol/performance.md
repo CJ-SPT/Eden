@@ -58,6 +58,44 @@ before a native checkpoint fell in the measurement window. The separate warmup s
 passed in 2.70 seconds after a 42.27-second feature build. The Release test project built in 22.95 seconds with
 zero warnings or errors. The memory report read .NET tick-precision timestamps on the HostCram Python 3.10 runtime.
 
+The workstation cap sweep used the same 23,150 saved rows for every rung, three observers, four logical processors,
+and a 4.55 GiB managed heap limit. Each rung used 150 timed seconds. These windows measure startup and short-run
+capacity without a timed native checkpoint. The warmup switch was off for this matched workstation sweep.
+
+| Scheduled | Recovery below one second | Median working set | Median live bytes after full GC | Warm frame / market p99 |
+| ---: | ---: | ---: | ---: | ---: |
+| 6,000 | 47.58 s | 4.10 GiB | 2.50 GiB | 72.27 / 46.45 ms |
+| 10,000 | 72.92 s | 4.20 GiB | 2.63 GiB | 318.52 / 88.68 ms |
+| 15,000 | 129.99 s | 4.35 GiB | 2.72 GiB | 64.04 / 59.64 ms |
+| 20,000 | Longer than the window | 4.23 GiB | 2.75 GiB | 72.45 / 136.30 ms |
+
+The first 4,000 additional scheduled pilots increased the median post-GC live set by about 34 MiB per 1,000 pilots.
+This compares active rosters on a fixed saved world. It excludes the separate durable-row growth from provisioning
+more pilots. At 15,000 the queue recovered after the 120-second sustained target. At 20,000, 19,997 pilots advanced
+and three remained future-dated. The oldest due job was still 29.02 seconds late when the test ended.
+
+The separate 20,000-pilot cold admission probe visited one system with one observer. It started with eight scheduled
+pilots and reached 4,175 in 240.20 seconds, with 15,825 still waiting to start. The oldest remaining due job was
+15.16 ms late and the scheduler recorded zero failures. The command took 283.73 seconds and failed the admission target.
+
+### HostCram capacity replay
+
+The isolated warmed run visited all 1,371 saved communities, resumed occupied systems and held 10,000 scheduled
+pilots for 600 seconds. It used four vCPUs, a 7 GiB container limit, a 65% managed heap limit, three observers,
+production catalog warmup and two native checkpoints. It completed 962,927 actions, 35,895 paid mining collections,
+50 freight deliveries and 359 returned sorties. Of 10,000 tracked jobs, 9,996 advanced and four had future deadlines.
+Container memory peaked at 6.77 GiB and anonymous memory at 4.59 GiB. There were zero OOM kills.
+
+The startup backlog fell below one second after 74.16 seconds. The final half had 19 queue samples at or over one
+second and a maximum of 6.50 seconds. The longest SQLite step in the second timed checkpoint held for 1.22 seconds.
+Warm frame and market p99 were 315.53 and 388.96 ms. All warm requests used zero SQL commands, connections,
+and fitting builds. The run failed the queue gate and the recorded player latency was above the target.
+The report and cgroup samples are under ignored `artifacts/bot-capacity-20k/milestone-3-hostcram-10000/`.
+
+### Live acceptance
+
+Not performed; agent client testing is disabled. The public container was restored after the isolated tests.
+
 ## Quiet mining safety check costs
 
 The safety queue stores immutable entries inline. Each new check still uses the original pilot, due tick and
