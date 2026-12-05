@@ -254,6 +254,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Work ship recovery after a remote PvP loss](protocol/capsuleers.md#work-ship-recovery-after-a-remote-pvp-loss)
 - [One forward depot for a bot corporation](protocol/capsuleers.md#one-forward-depot-for-a-bot-corporation)
 - [First paid fits for local gang roles](protocol/capsuleers.md#first-paid-fits-for-local-gang-roles)
+- [Tactical missile reloads from owned cargo](protocol/capsuleers.md#tactical-missile-reloads-from-owned-cargo)
 - [Dynamic paid ship replacement](protocol/capsuleers.md#dynamic-paid-ship-replacement)
 - [Autonomous Miner II production](protocol/capsuleers.md#autonomous-miner-ii-production)
 - [Miner II datacores from R&D agents](protocol/capsuleers.md#miner-ii-datacores-from-rd-agents)

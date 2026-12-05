@@ -56,15 +56,19 @@ internal sealed partial record FittingCalculation
         IReadOnlySet<long>? overloadedModules = null,
         OwnedItem[]? proposedModules = null,
         IReadOnlyDictionary<DogmaAttributeId, double>? ownerItemAttributes = null,
-        bool retainSnapshot = true
+        bool retainSnapshot = true,
+        OwnedItem? proposedCharge = null
     )
     {
         // A paid-cycle owner supplies its explicit overload selection. Neither
         // the module snapshot nor derived ship values may enter the normal cache.
-        string? revision =
-            retainSnapshot && ownerTypeId is null && overloadedModules is null && proposedModules is null
-                ? world.FitRevision(pilot.Id)
-                : null;
+        bool transient =
+            !retainSnapshot
+            || ownerTypeId is not null
+            || overloadedModules is not null
+            || proposedModules is not null
+            || proposedCharge is not null;
+        string? revision = transient ? null : world.FitRevision(pilot.Id);
         SessionPerformance.FittingCalculated();
         ship ??= pilot.ActiveShip;
         if (overloadedModules is not null && ship.OwnerId != pilot.Id)
@@ -118,6 +122,10 @@ internal sealed partial record FittingCalculation
             throw new InvalidDataException("Overload selection must belong to this owned ship's fitted modules.");
         }
         var loaded = proposedModules is null ? world.LoadedFittingItems(pilot.Id, moduleIds) : [];
+        if (proposedCharge is not null)
+        {
+            loaded = [.. loaded.Where(item => item.LocationId != proposedCharge.LocationId), proposedCharge];
+        }
         var chargeAttributes = loaded
             .Select(i => i.TypeId)
             .Distinct()
@@ -875,11 +883,7 @@ internal sealed partial record FittingCalculation
                 FittingSnapshot.Capture(graph, pilot.Id, ship.Id, modules, charges, bonuses)
             );
         }
-        return new(graph, ship.Id, pilot.Id, modules, bonuses, charges, levels)
-        {
-            Transient = !retainSnapshot || ownerTypeId is not null || overloadedModules is not null || proposedModules is not null,
-            OverloadedModules = overloads,
-        };
+        return new(graph, ship.Id, pilot.Id, modules, bonuses, charges, levels) { Transient = transient, OverloadedModules = overloads };
 
         // Build 3662168's Bastion description excludes rapid heavy launchers. The loaded charge also misses the range bonus.
         bool IsNotRapidHeavyCharge(FittingLocation target) =>

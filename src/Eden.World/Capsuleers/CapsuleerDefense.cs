@@ -521,29 +521,41 @@ internal sealed partial class CapsuleerDefense(
             }
             try
             {
+                bool missile = module.Effect == DogmaEffect.UseMissiles;
+                var turret = live?.Turrets.GetValueOrDefault(module.Item.Id);
                 if (
                     !target.Npc
+                    && moduleTarget is { Npc: false }
                     && moduleLocked
                     && budget.AmmoCheckAt <= now
-                    && live?.Turrets.GetValueOrDefault(module.Item.Id) is { Definition.Error: null } turret
-                    && turret.ChargeItemId is not null
-                    && turret.ReadyAt <= now
+                    && (missile || turret is { Definition.Error: null, ChargeItemId: not null } && turret.ReadyAt <= now)
                 )
                 {
                     budgets[module.Item.Id] = budget = budget with { AmmoCheckAt = checked(now + PvpResources.AmmunitionCheckTicks) };
-                    var reloaded = ChooseAmmunition(
-                        pilot,
-                        module,
-                        turret.Definition.Weapon,
-                        turret.Quantity >= turret.Definition.Rounds,
-                        moduleTarget!,
-                        navigation.Velocity,
-                        now
-                    );
+                    var missileBank = missile ? live?.Banks.Values.FirstOrDefault(members => members.Contains(module.Item.Id)) : null;
+                    if (missileBank is not null)
+                    {
+                        foreach (long member in missileBank)
+                        {
+                            var checkedModule = budgets.GetValueOrDefault(member) ?? new CapsuleerModuleBudget(member);
+                            budgets[member] = checkedModule with { AmmoCheckAt = budget.AmmoCheckAt };
+                        }
+                    }
+                    var reloaded = missile
+                        ? ChooseMissileAmmunition(pilot, module, moduleTarget, now)
+                        : ChooseAmmunition(
+                            pilot,
+                            module,
+                            turret!.Definition.Weapon,
+                            turret.Quantity >= turret.Definition.Rounds,
+                            moduleTarget,
+                            navigation.Velocity,
+                            now
+                        );
                     if (reloaded is not null)
                     {
                         SelectHeat(pilot.PilotId, pilot.ShipId, module.Item.Id, module.Item.TypeId, false, now);
-                        foreach (long reloadedModule in reloaded.ModuleIds)
+                        foreach (long reloadedModule in missileBank ?? reloaded.ModuleIds)
                         {
                             var item = profile.Modules.First(item => item.Item.Id == reloadedModule).Item;
                             active[reloadedModule] = new(item.Id, item.TypeId, DogmaEffect.Online, 0, now, reloaded.ReadyAt)

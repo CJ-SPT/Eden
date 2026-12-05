@@ -3384,7 +3384,8 @@ seconds. A saved thirty-second recheck deadline prevents oscillation. The ordina
 skills, bank membership, quantities and paid cycles, transfers the owned rounds and enforces reload time. A rejected
 optional swap preserves the current weapon. The comparison reads the resident magazine quantity rather than a projected
 database quantity and skips synthetic civilian charges. No ammunition is created or bought. Missile reloads retain the ordinary compatible
-loader; tactical missile-type changes, spool-reset tradeoffs and Vorton application remain outside this heuristic.
+loader described in [tactical missile reloads](#tactical-missile-reloads-from-owned-cargo). Spool-reset tradeoffs and
+Vorton application remain outside this turret heuristic.
 
 Earned, supported overheating is limited to three successful cycles per module per defense encounter. Points and
 scrams can heat to catch a target just outside normal reach; weapons can heat during a trapped fighting retreat.
@@ -3437,6 +3438,34 @@ avoiding unrelated priced-material changes to its active configuration.
 
 **Optional maintainer checks:** Observe a range-driven owned-ammo change and a short overheated tackle catch.
 Native reload/heat indicators and combat feel remain unverified.
+
+## Tactical missile reloads from owned cargo
+
+Against a locked pilot, a bot can compare trained, compatible targeted missiles from its own cargo. The fit projection
+evaluates each proposed charge with the launcher's current hull and skill bonuses. The score uses surface distance against
+nominal fitted range, visible target signature and absolute speed, and the number of complete volleys available in the clip.
+The estimate uses a thirty-second horizon and charges the reload delay when a bank could keep firing. Changing a loaded
+bank requires more than 25% estimated improvement over firing the rest of the clip and reloading the original type if it
+has a reserve. The bank shares the existing thirty-second recheck timing across its launchers.
+
+The ordinary ammunition owner loads the chosen type from all its available stacks and pays its existing cooldown. A bank
+needs enough cargo for a complete volley before the bot tries a tactical switch. Fittings and owned ammunition retain their
+normal checkpoint behavior. PvE, auto-targeting missiles, festival launchers and Breacher Pods use their ordinary paths.
+
+Range and application use the pinned 3662168 charge data and existing native launch rules. The formula was cross-checked
+against EVE.js `missileSolver.js` and [EVE University missile mechanics](https://wiki.eveuniversity.org/Missile_damage).
+
+The exact `CapsuleerDefenseModuleTests.DefenseChoosesMissileApplicationAndPaysOnlyOneOwnedReload`,
+`CapsuleerDefenseModuleTests.DefenseChangesOwnedAmmunitionPaysReloadAndDoesNotRepeatIt` and
+`PvpResourceTests.MissileAmmunitionAccountsForRangeReloadTimeAndSameChargeReserve` Release filter passed all seven cases
+in 14.28 seconds. It covers a single launcher and a bank changing to Precision against a fast small target before
+checkpoint, conservation of owned rounds across cargo and magazines, and real post-reopen launches. A large target
+and insufficient reserve preserve the loaded Fury rounds. The Release solution built with zero warnings or errors
+in 16.22 seconds.
+
+The adjacent filter passed 145 cases in 131.06 seconds, covering defense modules and frame budgets, PvP resources, native
+missile combat and heat, ammunition, and gameplay dependencies. The exact Release filter was repeated after the turret
+comparison's lazy evaluation was preserved.
 
 ## Regional bot conflicts — November 17, 2026
 

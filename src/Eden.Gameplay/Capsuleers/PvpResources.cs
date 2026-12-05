@@ -8,6 +8,15 @@ public sealed record CapsuleerModuleBudget(long ModuleId, int HeatedCycles = 0, 
 
 public sealed record PvpAmmunitionOption(long ItemId, int TypeId, int Quantity, CombatWeapon Weapon);
 
+public sealed record PvpMissileAmmunition(
+    long ItemId,
+    int TypeId,
+    int Volleys,
+    double CycleMilliseconds,
+    double Range,
+    MissileWarhead Warhead
+);
+
 public static class PvpResources
 {
     public const int MaximumHeatedCycles = 3;
@@ -42,18 +51,55 @@ public static class PvpResources
                     )
                     / weapon.CycleMilliseconds;
         double remaining = Math.Clamp(1 - reloadMilliseconds / (AmmunitionHorizonSeconds * 1000), 0, 1);
+        return BestAmmunition(
+            choices
+                .Where(choice => choice.Quantity > 0 && (!loaded || choice.TypeId != current.ChargeTypeId))
+                .Select(choice => (choice.ItemId, Score(choice.Weapon) * (loaded ? remaining : 1))),
+            () => loaded ? Score(current) : 0
+        );
+    }
+
+    public static long MissileAmmunition(
+        PvpMissileAmmunition? current,
+        int currentReserveVolleys,
+        IReadOnlyList<PvpMissileAmmunition> choices,
+        double distance,
+        double signature,
+        double speed,
+        double reloadMilliseconds
+    )
+    {
+        if (!double.IsFinite(signature) || signature <= 0 || !double.IsFinite(speed) || speed < 0)
+        {
+            return 0;
+        }
+        double Score(PvpMissileAmmunition charge, double seconds) =>
+            charge.CycleMilliseconds <= 0 || distance > charge.Range
+                ? 0
+                : charge.Warhead.Damage.Total
+                    * MissileRules.Application(charge.Warhead, signature, speed)
+                    * Math.Min(charge.Volleys, seconds * 1000 / charge.CycleMilliseconds);
+
+        if (current is null)
+        {
+            return BestAmmunition(choices.Select(choice => (choice.ItemId, Score(choice, AmmunitionHorizonSeconds))), () => 0);
+        }
+        double remaining = Math.Max(0, AmmunitionHorizonSeconds - reloadMilliseconds / 1000);
+        double afterClip = Math.Max(0, remaining - current.Volleys * current.CycleMilliseconds / 1000);
+        return BestAmmunition(
+            choices.Where(choice => choice.TypeId != current.TypeId).Select(choice => (choice.ItemId, Score(choice, remaining))),
+            () => Score(current, AmmunitionHorizonSeconds) + Score(current with { Volleys = currentReserveVolleys }, afterClip)
+        );
+    }
+
+    private static long BestAmmunition(IEnumerable<(long ItemId, double Score)> choices, Func<double> currentScore)
+    {
         var best = choices
-            .Where(choice => choice.Quantity > 0 && (!loaded || choice.TypeId != current.ChargeTypeId))
-            .Select(choice => new PvpDecision(
-                choice.ItemId,
-                Score(choice.Weapon) * (loaded ? remaining : 1),
-                "Selecting owned ammunition."
-            ))
             .Where(choice => double.IsFinite(choice.Score) && choice.Score > 0)
             .OrderByDescending(choice => choice.Score)
-            .ThenBy(choice => choice.TargetId)
+            .ThenBy(choice => choice.ItemId)
             .FirstOrDefault();
-        return best is not null && (!loaded || best.Score > Score(current) * AmmunitionImprovement) ? best.TargetId : 0;
+        return best.ItemId != 0 && best.Score > currentScore() * AmmunitionImprovement ? best.ItemId : 0;
     }
 
     public static bool Heat(

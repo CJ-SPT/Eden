@@ -24,6 +24,21 @@ public sealed class PvpResourceTests
     }
 
     [Fact]
+    public void MissileAmmunitionAccountsForRangeReloadTimeAndSameChargeReserve()
+    {
+        var heavy = new MissileWarhead(new(0, 0, 100, 0), 50, 100, 1);
+        var light = heavy with { Damage = new(0, 0, 65, 0) };
+        PvpMissileAmmunition loaded = new(0, 1, 1, 5000, 15_000, heavy);
+        PvpMissileAmmunition alternative = new(2, 2, 4, 5000, 10_000, light);
+
+        Assert.Equal(2, PvpResources.MissileAmmunition(loaded, 0, [alternative], 8000, 100, 0, 10_000));
+        Assert.Equal(0, PvpResources.MissileAmmunition(loaded, 4, [alternative], 8000, 100, 0, 10_000));
+        Assert.Equal(0, PvpResources.MissileAmmunition(loaded, 0, [alternative], 12_000, 100, 0, 10_000));
+        Assert.Equal(0, PvpResources.MissileAmmunition(loaded, 0, [alternative], 8000, 100, 0, 25_000));
+        Assert.Equal(2, PvpResources.MissileAmmunition(null, 0, [alternative], 8000, 100, 0, 35_000));
+    }
+
+    [Fact]
     public void HeatStopsAtItsSavedBudgetRackTemperatureAndNeighborDamageLimits()
     {
         var rack = new HeatRackProfile(ModuleRack.Medium, 100, .01, 1, .5);

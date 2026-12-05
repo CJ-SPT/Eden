@@ -98,6 +98,131 @@ public sealed class CapsuleerDefenseModuleTests
         Assert.True(Assert.Single(shooting.State.Budgets, budget => budget.ModuleId == module).AmmoCheckAt > f.Clock.Now);
     }
 
+    [Theory]
+    [InlineData(true, false, 40)]
+    [InlineData(false, false, 40)]
+    [InlineData(true, true, 40)]
+    [InlineData(true, true, 1)]
+    public async Task DefenseChoosesMissileApplicationAndPaysOnlyOneOwnedReload(bool smallMovingTarget, bool bank, int precisionRounds)
+    {
+        // Build 3662168's Tech II light launcher and its high-damage and application warheads.
+        const int launcherType = 2404;
+        const int fury = 24495;
+        const int precision = 24501;
+        using Fixture f = Prepare(launcherType, DogmaEffect.UseMissiles);
+        if (bank)
+        {
+            using var edit = new CatalogDbContext(f.CatalogPath, writable: true);
+            edit.Database.ExecuteSql($"INSERT OR REPLACE INTO TypeAttribute VALUES (601,{(int)DogmaAttributeId.LauncherSlotsLeft},2)");
+        }
+        f.Train((int)MissileSkill.LightMissiles, 5);
+        long module = f.Fit(launcherType);
+        long[] modules = bank ? [module, f.Fit(launcherType)] : [module];
+        long ship = f.ShipId;
+        long furyStock = f.Grant(fury, 200);
+        if (precisionRounds > 1)
+        {
+            f.Grant(precision, precisionRounds / 2, cargo: true);
+        }
+        f.Grant(precision, precisionRounds - precisionRounds / 2, cargo: true);
+        var ammo = f.Db.Services.GetRequiredService<IPilotAmmunition>();
+        ammo.Load(f.PilotId, ship, modules, [furyStock], f.StationId, f.Clock.Now);
+        var original = ammo.Read(f.PilotId, ship).OrderBy(magazine => magazine.ModuleId).ToArray();
+        Assert.Equal(modules.Length, original.Length);
+        f.Clock.Milliseconds += 60_000;
+        if (bank)
+        {
+            f.Db.Services.GetRequiredService<IPilotWeaponBanks>().Change(f.PilotId, ship, WeaponBankOperation.Link, module, modules[1]);
+        }
+        Space(f, DogmaEffect.UseMissiles);
+        var defense = f.Db.Services.GetRequiredService<CapsuleerDefense>();
+        var missiles = f.Db.Services.GetRequiredService<IPilotMissiles>();
+        var locks = f.Db.Services.GetRequiredService<IPilotTargetLocks>();
+        bool switchAmmo = smallMovingTarget && precisionRounds >= modules.Length;
+        long ready;
+        Magazine[] paidMagazines;
+        CapsuleerDefenseState pending;
+        using (LiveWorld live = new(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            var pilot = f.Db.Store.FindPilot(1000001)!;
+            locks.Add(ship, EnemyShip);
+            var state = new CapsuleerDefenseState { ShipId = ship, Locks = [new(EnemyShip, f.Clock.Now)] };
+            var first = defense.Advance(pilot, new(), state, f.Clock.Now, 0, [], proactive: Target(pilot));
+            if (!switchAmmo)
+            {
+                AssertVolley(first, fury, original);
+                Assert.Equal(precisionRounds, CargoRounds(precision));
+                Assert.Equal(0, CargoRounds(fury));
+                return;
+            }
+
+            pending = Assert.IsType<CapsuleerDefenseState>(first.State);
+            ready = f.Clock.Now + TimeSpan.FromSeconds(10).Ticks;
+            var cycles = pending.Cycles.Where(cycle => modules.Contains(cycle.ModuleId)).ToArray();
+            Assert.Equal(modules.Length, cycles.Length);
+            Assert.All(
+                cycles,
+                cycle =>
+                {
+                    Assert.Equal(DogmaEffect.Online, cycle.Effect);
+                    Assert.Equal(ready, cycle.ReadyAt);
+                }
+            );
+            paidMagazines = ammo.Read(f.PilotId, ship).OrderBy(magazine => magazine.ModuleId).ToArray();
+            Assert.Equal(modules.Length, paidMagazines.Length);
+            Assert.All(paidMagazines, magazine => Assert.Equal((precision, ready), (magazine.TypeId, magazine.ReadyAt)));
+            Assert.Equal(precisionRounds, paidMagazines.Sum(magazine => magazine.Quantity));
+            Assert.Equal(0, CargoRounds(precision));
+            Assert.Equal(original.Sum(magazine => magazine.Quantity), CargoRounds(fury));
+            _ = defense.Advance(first.Pilot, new(), pending, f.Clock.Now, 0, [], proactive: Target(first.Pilot));
+            Assert.Equal(paidMagazines, ammo.Read(f.PilotId, ship).OrderBy(magazine => magazine.ModuleId));
+            Assert.Empty(missiles.List(System));
+            await live.FlushAsync();
+        }
+
+        using (LiveWorld reopened = new(new(f.Db.Path), f.Clock, _ => { }))
+        {
+            var pilot = f.Db.Store.FindPilot(1000001)!;
+            locks.Add(ship, EnemyShip);
+            Assert.Equal(paidMagazines, ammo.Read(f.PilotId, ship).OrderBy(magazine => magazine.ModuleId));
+            _ = defense.Advance(pilot, new(), pending, f.Clock.Now, 0, [], proactive: Target(pilot));
+            Assert.Empty(missiles.List(System));
+            f.Clock.Milliseconds += (ready - f.Clock.Now) / TimeSpan.TicksPerMillisecond;
+            var firing = defense.Advance(pilot, new(), pending, f.Clock.Now, 10, [], proactive: Target(pilot));
+            AssertVolley(firing, precision, paidMagazines);
+            Assert.Equal(original.Sum(magazine => magazine.Quantity), CargoRounds(fury));
+        }
+
+        CapsuleerAttacker Target(DockedPilot pilot)
+        {
+            var target = Assert.IsType<CapsuleerAttacker>(defense.PatrolTarget(pilot, EnemyShip, pilot.Position!, f.Clock.Now));
+            return target with
+            {
+                Signature = smallMovingTarget ? 20 : 200,
+                Velocity = smallMovingTarget ? new SpacePosition(0, 900, 0) : SpacePosition.Zero,
+            };
+        }
+
+        int CargoRounds(int type) =>
+            f
+                .Inventory.List(f.PilotId, ship)
+                .Where(item => item.LocationId == ship && item.TypeId == type && item.FlagId == (int)InventoryFlag.Cargo)
+                .Sum(item => item.Quantity);
+
+        void AssertVolley(CapsuleerDefenseResult turn, int charge, Magazine[] before)
+        {
+            var cycles = turn.State!.Cycles.Where(cycle => modules.Contains(cycle.ModuleId)).ToArray();
+            Assert.Equal(modules.Length, cycles.Length);
+            Assert.All(cycles, cycle => Assert.Equal((DogmaEffect.UseMissiles, charge), (cycle.Effect, cycle.ChargeTypeId)));
+            var projectiles = missiles.List(System);
+            Assert.Equal(modules.Length, projectiles.Count);
+            Assert.All(projectiles, projectile => Assert.Equal((charge, EnemyShip), (projectile.TypeId, projectile.TargetId)));
+            var remaining = ammo.Read(f.PilotId, ship).OrderBy(magazine => magazine.ModuleId);
+            Assert.Equal(before.Select(magazine => magazine.Quantity - 1), remaining.Select(magazine => magazine.Quantity));
+            Assert.All(remaining, magazine => Assert.Equal(charge, magazine.TypeId));
+        }
+    }
+
     [Fact]
     public void DefenseHeatsTackleThroughThePaidOwnerAndHonorsItsSavedBudget()
     {
