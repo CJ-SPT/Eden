@@ -258,8 +258,11 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         }
     }
 
-    [Fact]
-    public void UnfundedBotBuysReplacementAtCombinedNpcAskPrice()
+    [Theory]
+    [InlineData(FactoryStation, FactoryStation)]
+    [InlineData(Depot, Depot)]
+    [InlineData(FactoryStation, Depot)]
+    public void UnfundedBotBuysReplacementAtCombinedNpcAskPrice(int refuge, int supplier)
     {
         const int jita = 30000142;
         const int theForge = 10000002;
@@ -268,6 +271,8 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         const int hullPrice = 100;
         const int firstModulePrice = 100;
         const int secondModulePrice = 200;
+        int supplierSystem = supplier == FactoryStation ? jita : Home;
+        int refugeSystem = refuge == FactoryStation ? jita : Home;
         using CapsuleerHaulerTests.Fixture fixture = new(legacyFounders: false, isolateRoute: true);
         CapsuleerCorporationTests.PrepareExistingSave(fixture);
         PrepareCatalog(fixture);
@@ -307,16 +312,41 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
                 }
             );
         }
-        var station = SystemObjects.Geometry(catalog, jita).Single(body => body.Id == FactoryStation);
-        SqliteWorld.SetPosition(world, catalog, lost, station.Position, jita, fixture.Clock.Now);
+        var station = SystemObjects.Geometry(catalog, refugeSystem).Single(body => body.Id == refuge);
+        SqliteWorld.SetPosition(world, catalog, lost, station.Position, refugeSystem, fixture.Clock.Now);
         long capsule = DestroyBotShip(world, catalog, bot, fixture.Clock.Now);
-        var docked = host.GetRequiredService<SqliteWorld>().Dock(world, catalog, bot, capsule, FactoryStation);
+        var ships = host.GetRequiredService<SqliteWorld>();
+        var docked = ships.Dock(world, catalog, bot, capsule, refuge);
         Assert.Null(CapsuleerIndustry.Employer(world, bot, docked.CorpId));
         var wallet = world.Set<PilotWallet>().Find(bot)!;
+        var industry = host.GetRequiredService<CapsuleerIndustry>();
+        wallet.Cents = 0;
+        if (refuge != supplier)
+        {
+            Assert.Null(industry.FindReplacementHub(world, catalog, docked, CapsuleerCareer.Hauling));
+        }
         wallet.Cents = hullPrice + firstModulePrice + secondModulePrice;
-
-        var result = host.GetRequiredService<CapsuleerIndustry>()
-            .ReplaceShip(world, catalog, docked, CapsuleerCareer.Hauling, fixture.Clock.Now, null, null);
+        if (refuge != supplier)
+        {
+            Assert.Null(industry.FindReplacementHub(world, catalog, docked, CapsuleerCareer.Hauling, new HashSet<int> { supplierSystem }));
+            var route = Assert.IsType<CapsuleerTrafficRoute>(industry.FindReplacementHub(world, catalog, docked, CapsuleerCareer.Hauling));
+            Assert.Equal(supplier, route.DestinationStationId);
+            Assert.Equal(new[] { refugeSystem, supplierSystem }, route.Systems);
+            Assert.Equal(hullPrice + firstModulePrice + secondModulePrice, wallet.Cents);
+            var destination = SystemObjects.Geometry(catalog, supplierSystem).Single(body => body.Id == supplier);
+            SqliteWorld.SetPosition(world, catalog, capsule, destination.Position, supplierSystem, fixture.Clock.Now);
+            docked = ships.Dock(world, catalog, bot, capsule, supplier);
+        }
+        var result = industry.ReplaceShip(
+            world,
+            catalog,
+            docked,
+            CapsuleerCareer.Hauling,
+            fixture.Clock.Now,
+            null,
+            null,
+            refuge != supplier
+        );
 
         Assert.True(result.Boarded);
         Assert.Equal(0, wallet.Cents);
@@ -332,6 +362,6 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         world.Commit();
 
         LiveMarketOrder Ask(long id, int type, long price) =>
-            new(id, FactoryStation, jita, theForge, type, false, price, 1, 1, fixture.Clock.Now, 90, MarketDefinitions.StationRange, 1);
+            new(id, supplier, supplierSystem, theForge, type, false, price, 1, 1, fixture.Clock.Now, 90, MarketDefinitions.StationRange, 1);
     }
 }

@@ -1417,6 +1417,23 @@ The focused route and expedition selection passed seven cases in 19.94 seconds a
 128-draw route fixture, the busy system won 83 draws with no committed hunters, compared with 116 on the previous
 scorer. The adjacent traffic route, roaming gang, and patrol hunt selection passed 50 cases in 21 seconds.
 
+## Replacement departure from a refuge
+
+A pilot already docked in a capsule can resume the trip to its parked work ship. The work hull has to remain owned
+by that pilot, available at a usable dock, and reachable through the usual gates and threat memory. On arrival,
+the pilot boards that ship and resumes its career. A finished replacement order review clears the saved deadline
+once the orders have settled or have been canceled.
+
+Pilots can use affordable local stock under their normal refit funding or personal wallet. When no named trade hub
+has a usable kit, they also consider reachable nearby stations with a complete fitted replacement in eligible stock.
+Both the route and final purchase check station access. Pilots without a reachable replacement return to the
+five-minute stock retry.
+
+The exact docked-refuge, regional stock, and named-hub selection passed eight cases in 23.13 seconds after a
+14.38-second build. The docked pilot traveled back to its own parked hull. The replacement cases covered a
+personally funded local purchase, an affordable regional kit, an avoided threatened system, and a hub purchase
+and return through the normal gate and checkpoint paths.
+
 ## The Fulcrum approach and capsule recovery
 
 The HostCram checkpoint at 2026-11-24 09:46:37 UTC on `23a4bca1` held 35 bots in space in Zarzakh. The 25 escape

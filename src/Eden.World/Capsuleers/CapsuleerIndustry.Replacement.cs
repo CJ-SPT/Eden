@@ -14,6 +14,7 @@ using Eden.World.Ammunition;
 using Eden.World.Catalog;
 using Eden.World.Corporations;
 using Eden.World.Docking;
+using Eden.World.FactionWarfare;
 using Eden.World.Fittings;
 using Eden.World.Inventory;
 using Eden.World.Market;
@@ -25,6 +26,9 @@ namespace Eden.World.Capsuleers;
 
 internal sealed partial class CapsuleerIndustry
 {
+    private const int ReplacementSearchJumps = 4;
+    private const int MaximumRegionalReplacementStations = 24;
+
     private sealed record ReplacementPurchase(ReplacementKit Kit, ReplacementPart[] Missing, MarketPurchase[] Purchases);
 
     private static readonly CatalogDefinition<CapsuleerTrafficRoute[]> s_replacementHubRoutes = new(
@@ -99,11 +103,8 @@ internal sealed partial class CapsuleerIndustry
         }
 
         var loss = ReplacementLoss(world, catalog, pilotId, docked.ShipId);
-        bool atTradeHub = CapsuleerEncounterRules.IsTradeHubStation(station) && (hubShopping || corporation is null || loss is null);
-        if (!atTradeHub && (loss is null || !funded && corporation is null))
-        {
-            return new(false, false, orderDeadline, orderIds);
-        }
+        bool buyReadyFit =
+            hubShopping || loss is null || corporation is null && (!funded || CapsuleerEncounterRules.IsTradeHubStation(station));
         var kit = loss is null ? null : LostKit(catalog, loss);
         var parts = kit?.Parts() ?? [];
         // Older recovery checkpoints lack order IDs. Match the saved fit or the previous fixed Merlin kit.
@@ -135,11 +136,19 @@ internal sealed partial class CapsuleerIndustry
                 )
                 .OrderBy(order => order.Id)
                 .ToArray();
+        if (
+            !world.Settings.Capsuleers.CanWorkAtStation(catalog.Definitions, station)
+            || !MilitiaEnlistmentStore.CanUseDocking(world, pilot, docked.SystemId, capsule: false)
+        )
+        {
+            CancelReplacementBids(world, catalog, bids);
+            return new(false, bids.Length > 0, now, []);
+        }
         orderDeadline ??= checked(bids.Select(bid => bid.Issued).DefaultIfEmpty(now).Min() + Rules.BidWindow.Ticks);
         bool usable = kit is not null && CanReplaceKit(world, catalog, pilotId, career, kit, parts);
         var hangar = Hangar(world, pilotId, station).ToLookup(item => item.TypeId);
         var missing = MissingParts(parts, hangar);
-        if (atTradeHub)
+        if (buyReadyFit)
         {
             CancelReplacementBids(world, catalog, bids);
             var result = ShopReplacement(world, catalog, docked, career, now, now, loss, kit, corporation, hangar, funded, true);
@@ -301,13 +310,13 @@ internal sealed partial class CapsuleerIndustry
         var routes = avoided is { Count: > 0 }
             ? CapsuleerTrafficRoutes.AvoidTradeHubThreats(catalog, pilot.StationId, cached, avoided)
             : cached;
-        foreach (var route in routes)
+        var character = world.Pilots.Find(pilot.PilotId)!;
+        bool CanRecoverAt(int station) =>
+            world.Settings.Capsuleers.CanWorkAtStation(catalog.Definitions, station)
+            && MilitiaEnlistmentStore.CanUseDocking(world, character, catalog.RequireStation(station).SolarSystemId, capsule: false);
+        foreach (var route in routes.Where(route => CanRecoverAt(route.DestinationStationId)).Concat(RegionalRoutes()))
         {
             int station = route.DestinationStationId;
-            if (!world.Settings.Capsuleers.CanWorkAtStation(catalog.Definitions, station))
-            {
-                continue;
-            }
             var hangar = Hangar(world, pilot.PilotId, station).ToLookup(item => item.TypeId);
             var depot = ReplacementDepot(world, corporation, station);
             if (QuoteReplacement(world, catalog, pilot.PilotId, station, kits, corporation, hangar, depot, funded) is not null)
@@ -316,6 +325,31 @@ internal sealed partial class CapsuleerIndustry
             }
         }
         return null;
+
+        IEnumerable<CapsuleerTrafficRoute> RegionalRoutes()
+        {
+            var nearby = CapsuleerTrafficRoutes.NearbyCapsuleRoutes(catalog, pilot.SystemId, ReplacementSearchJumps, avoided);
+            var stations = nearby
+                .Systems.SelectMany(system =>
+                    catalog.Definitions.StationsInSystem(system.SystemId).Select(station => (Station: station, system.Jumps))
+                )
+                .Where(stop =>
+                    stop.Station.Id != pilot.StationId
+                    && !CapsuleerEncounterRules.IsTradeHubStation(stop.Station.Id)
+                    && CanRecoverAt(stop.Station.Id)
+                )
+                .OrderByDescending(stop => stop.Station.Id == corporation?.StationId)
+                .ThenBy(stop => stop.Jumps)
+                .ThenBy(stop => TravelerRoutineRules.Mix((ulong)pilot.PilotId ^ (ulong)stop.Station.Id))
+                .Take(MaximumRegionalReplacementStations);
+            foreach (var stop in stations)
+            {
+                if (nearby.PathTo(stop.Station.SolarSystemId, (ulong)pilot.PilotId) is { } systems)
+                {
+                    yield return new(pilot.StationId, stop.Station.Id, systems);
+                }
+            }
+        }
     }
 
     private static IEnumerable<ReplacementKit> ReplacementKits(

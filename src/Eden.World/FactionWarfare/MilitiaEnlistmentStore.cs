@@ -64,12 +64,11 @@ internal sealed class MilitiaEnlistmentStore(WorldDatabase database, TimeProvide
     }
 
     internal static bool CanUseDocking(WorldAction world, Pilot pilot, int systemId, int shipGroupId) =>
+        CanUseDocking(world, pilot, systemId, shipGroupId == Eden.Gameplay.Docking.FleetDefinitions.CapsuleGroup);
+
+    internal static bool CanUseDocking(WorldAction world, Pilot pilot, int systemId, bool capsule) =>
         Effective(world, pilot) is not { } faction
-        || MilitiaRules.CanUseDocking(
-            FactionWarzoneStore.System(world, systemId),
-            faction,
-            shipGroupId == Eden.Gameplay.Docking.FleetDefinitions.CapsuleGroup
-        );
+        || MilitiaRules.CanUseDocking(FactionWarzoneStore.System(world, systemId), faction, capsule);
 
     internal static bool CanUseStructureServices(WorldAction world, CatalogDbContext catalog, Pilot pilot, int systemId) =>
         Effective(world, pilot) is not { } faction

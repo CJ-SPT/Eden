@@ -308,8 +308,7 @@ internal static partial class CapsuleerTrafficRoutes
         ulong draw
     )
     {
-        var graph = catalog.Definitions.GlobalDefinition(s_graph);
-        var nearby = NearbyRoutesFor(catalog, graph, sourceSystem, TrafficJourneyRules.MaximumJumps, avoided, unrestricted: true);
+        var nearby = NearbyCapsuleRoutes(catalog, sourceSystem, TrafficJourneyRules.MaximumJumps, avoided);
         if (nearby.PathTo(stationSystem, draw) is not { } systems)
         {
             return null;
@@ -318,6 +317,9 @@ internal static partial class CapsuleerTrafficRoutes
         Array.Reverse(systems);
         return new(stationId, stationId, systems);
     }
+
+    internal static INearbyRoutes NearbyCapsuleRoutes(CatalogDbContext catalog, int source, int maximumJumps, IReadOnlySet<int>? avoided) =>
+        NearbyRoutesFor(catalog, catalog.Definitions.GlobalDefinition(s_graph), source, maximumJumps, avoided, unrestricted: true);
 
     internal static CapsuleerTrafficRoute? CapsuleToTradeHub(CatalogDbContext catalog, int sourceStation, int hub)
     {

@@ -147,6 +147,7 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
     [InlineData(true, false, PvpGoalBlocker.Price, false, true, false)]
     [InlineData(true, false, PvpGoalBlocker.None, false, false, false, true)]
     [InlineData(true, false, PvpGoalBlocker.None, false, false, false, false, true)]
+    [InlineData(true, false, PvpGoalBlocker.None, false, false, false, true, false, true)]
     public async Task EstablishedPilotBuysItsFirstPvpFitFromBountiesAndKeepsItAfterReopen(
         bool remoteSupplier,
         bool progress,
@@ -155,7 +156,8 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
         bool splitAsks,
         bool withdrawStock,
         bool highsecHome = false,
-        bool sameSystemSupplier = false
+        bool sameSystemSupplier = false,
+        bool recoverFromDockedRefuge = false
     )
     {
         const int incursus = (int)TechOneHullType.Incursus;
@@ -842,6 +844,12 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             Assert.NotEqual(paidShipId, capsuleId);
             Assert.Equal(capsuleId, loss.Pilots.Find(pilotId)!.ActiveShipId);
             Assert.Equal(listingStation.Id, loss.Ships.Find(workShipId)!.StationId);
+            if (recoverFromDockedRefuge)
+            {
+                var refuge = SystemObjects.Geometry(catalog, lowsecObjective).Single(body => body.Id == lowsecRefuge);
+                SqliteWorld.SetPosition(loss, catalog, capsuleId, refuge.Position, lowsecObjective, fixture.Clock.Now);
+                reopened.GetRequiredService<SqliteWorld>().Dock(loss, catalog, pilotId, capsuleId, lowsecRefuge);
+            }
             loss.Commit();
         }
 
@@ -852,9 +860,9 @@ public sealed partial class CapsuleerAmmunitionSupplyTests
             fixture.Clock.Seconds++;
             maintenance.Tick();
             if (
-                restored.HaulerCheckpoints.GetValueOrDefault(pilotId)?.Work
-                    is { ShipId: var ship, Journey: { Kind: TrafficJourneyKind.CapsuleEscape } journey }
+                restored.HaulerCheckpoints.GetValueOrDefault(pilotId)?.Work is { ShipId: var ship, Journey: { } journey }
                 && ship == capsuleId
+                && journey.Kind == (recoverFromDockedRefuge ? TrafficJourneyKind.ReplacementShopping : TrafficJourneyKind.CapsuleEscape)
                 && journey.DestinationStationId == listingStation.Id
             )
             {

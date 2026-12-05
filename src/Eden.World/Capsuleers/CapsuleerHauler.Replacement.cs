@@ -3,6 +3,7 @@ using Eden.Gameplay.Capsuleers;
 using Eden.Gameplay.Flight;
 using Eden.Gameplay.Ships;
 using Eden.Infrastructure.Diagnostics;
+using Eden.World.FactionWarfare;
 using Eden.World.Runtime.Economy;
 
 namespace Eden.World.Capsuleers;
@@ -38,12 +39,16 @@ internal sealed partial class CapsuleerHauler
                 ResetTradeHull();
                 return;
             }
-            if (!(result.OrderDeadline > now) && TryTravelToReplacementHub(world))
+            if (result.OrderDeadline is not long deadline || deadline <= now)
             {
-                return;
-            }
-            if (result.OrderDeadline <= now)
-            {
+                if (result.OrderIds is not { Length: > 0 })
+                {
+                    _work = Work with { ReplacementOrderDeadline = null };
+                    if (TryResumeWorkAfterPvpLoss(world, now) || TryTravelToReplacementHub(world))
+                    {
+                        return;
+                    }
+                }
                 Wait("Waiting for an affordable replacement in stock.", CapsuleerReplacementRules.StockRetrySeconds);
                 return;
             }
@@ -61,6 +66,12 @@ internal sealed partial class CapsuleerHauler
         {
             return false;
         }
+        StartReplacementTravel(route);
+        return true;
+    }
+
+    private void StartReplacementTravel(CapsuleerTrafficRoute route)
+    {
         _route = route;
         _work = Work with
         {
@@ -78,10 +89,10 @@ internal sealed partial class CapsuleerHauler
             TrafficLane = null,
             ReplacementOrderDeadline = null,
             ReplacementOrderIds = null,
+            WaitingReason = null,
         };
         LaunchActivity();
         BeginTravel();
-        return true;
     }
 
     private bool TryResumeWorkAfterPvpLoss(EconomyTransaction world, long now)
@@ -90,9 +101,18 @@ internal sealed partial class CapsuleerHauler
         {
             return false;
         }
-        if (ParkedWorkShipAfterPvpLoss(world) is not { } owned || owned.StationId != Pilot.StationId)
+        if (ParkedWorkShipAfterPvpLoss(world) is not { } owned)
         {
             return false;
+        }
+        if (owned.StationId != Pilot.StationId)
+        {
+            if (PvpLossRefuge() is not { } refuge)
+            {
+                return false;
+            }
+            StartReplacementTravel(new(Pilot.StationId, refuge.SourceStationId, refuge.Systems.Reverse().ToArray()));
+            return true;
         }
         var previous = Pilot;
         var catalog = _operation.Catalog;
@@ -116,6 +136,12 @@ internal sealed partial class CapsuleerHauler
             || ParkedWorkShipAfterPvpLoss(_operation.World) is not { } owned
             || catalog.FindStation(owned.StationId) is not { } station
             || !database.Settings.Capsuleers.CanWork(catalog.Definitions, station.SolarSystemId)
+            || !MilitiaEnlistmentStore.CanUseDocking(
+                _operation.World,
+                _operation.World.Pilots.Find(pilotId)!,
+                station.SolarSystemId,
+                Pilot.ShipGroupId
+            )
         )
         {
             return null;
