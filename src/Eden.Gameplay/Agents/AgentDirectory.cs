@@ -67,4 +67,9 @@ public interface INpcDirectory
     CatalogAgent? Agent(long id);
     NpcCharacter? Character(long id);
     IReadOnlyList<NpcCharacter> Characters(IReadOnlyList<long> ids);
+    /// <summary>
+    /// Returns the names of all NPC characters in the catalog, compared case-insensitively.
+    /// Used to ensure suggested player names do not collide with any NPC entity.
+    /// </summary>
+    IReadOnlySet<string> CharacterNames();
 }

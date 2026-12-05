@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using Eden.Gameplay.Agents;
@@ -14,7 +15,8 @@ internal sealed class NpcDirectory(WorldDatabase database) : INpcDirectory
     private sealed record Snapshot(
         IReadOnlyList<CatalogAgent> Agents,
         IReadOnlyDictionary<long, CatalogAgent> AgentById,
-        IReadOnlyDictionary<long, NpcCharacter> Characters
+        IReadOnlyDictionary<long, NpcCharacter> Characters,
+        IReadOnlySet<string> CharacterNames
     );
 
     private static readonly CatalogDefinition<Snapshot> s_snapshot = new(
@@ -43,6 +45,8 @@ internal sealed class NpcDirectory(WorldDatabase database) : INpcDirectory
     public IReadOnlyList<NpcCharacter> Characters(IReadOnlyList<long> ids) =>
         ids.Where(NpcCharacterIds.Contains).Distinct().Order().Select(Character).OfType<NpcCharacter>().ToArray();
 
+    public IReadOnlySet<string> CharacterNames() => Read().CharacterNames;
+
     private static Snapshot Load(CatalogDbContext catalog)
     {
         var raw = catalog
@@ -67,6 +71,7 @@ internal sealed class NpcDirectory(WorldDatabase database) : INpcDirectory
             .ToDictionary(record => record.Key, record => checked((int?)record.Value.SolarSystemID));
         List<CatalogAgent> agents = [];
         Dictionary<long, NpcCharacter> characters = [];
+        HashSet<string> characterNames = [];
         foreach (var (id, data) in raw)
         {
             string name = names.GetValueOrDefault(data.NameID ?? 0, "");
@@ -78,6 +83,7 @@ internal sealed class NpcDirectory(WorldDatabase database) : INpcDirectory
             {
                 throw new InvalidDataException($"NPC {id} has no pinned name.");
             }
+            characterNames.Add(name);
             int corporation = checked((int)(data.CorporationID ?? throw new InvalidDataException($"NPC {id} has no corporation.")));
             long? created = DateTime.TryParse(
                 data.StartDate,
@@ -130,6 +136,6 @@ internal sealed class NpcDirectory(WorldDatabase database) : INpcDirectory
                 }
             );
         }
-        return new(agents.ToImmutableArray(), agents.ToFrozenDictionary(agent => agent.Id), characters.ToFrozenDictionary());
+        return new(agents.ToImmutableArray(), agents.ToFrozenDictionary(agent => agent.Id), characters.ToFrozenDictionary(), characterNames);
     }
 }
