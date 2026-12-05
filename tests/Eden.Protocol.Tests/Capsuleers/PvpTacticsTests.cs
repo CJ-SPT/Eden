@@ -189,6 +189,44 @@ public sealed class PvpTacticsTests
     }
 
     [Fact]
+    public void AppliedDamageQualifiesBeforeHullThreatAndReportPriorityRankTheTarget()
+    {
+        RattingWeapon[] guns = [new(new(1, 561, 215, new(0, 0, 10, 0), 1_000, 10_000, 5_000, 1, 40, 0), 100)];
+        PilotSighting battleship = new(1, 10, 0, HullClass.Battleship, 1, null, new(17_500, 0, 0), SpacePosition.Zero, 40);
+        var frigate = battleship with { PilotId = 2, ShipId = 20, Hull = HullClass.Frigate };
+        PvpDecision Choose(PilotSighting[] opponents, long report = 0) =>
+            PvpTactics.Select(SpacePosition.Zero, SpacePosition.Zero, guns, opponents, 8, 0, 0, 0, report);
+
+        // At 1.5 falloffs the gun applies about 21%. Both targets qualify, then the frigate ranks higher.
+        Assert.Equal(battleship.ShipId, Choose([battleship]).TargetId);
+        Assert.Equal(frigate.ShipId, Choose([battleship, frigate]).TargetId);
+        Assert.Equal(battleship.ShipId, Choose([battleship, frigate], battleship.ShipId).TargetId);
+        var distant = frigate with { Position = new(21_000, 0, 0) };
+        Assert.Equal(0, Choose([distant], distant.ShipId).TargetId);
+    }
+
+    [Fact]
+    public void GangCountsTheTargetsFormationAndVisibleAttackersOnceWhenDecidingToWithdraw()
+    {
+        PilotSighting target = new(1, 10, 0, HullClass.Destroyer, 1, 1, SpacePosition.Zero, SpacePosition.Zero, 40);
+        var wing = target with { PilotId = 2, ShipId = 20 };
+        var passerby = target with { PilotId = 3, ShipId = 30, Hull = HullClass.Battleship, AllianceId = 2 };
+        PilotSighting[] candidates = [target, wing, passerby];
+        double withdrawal = 3 * PvpTactics.GangWithdrawalRatio;
+
+        var quiet = PvpTactics.AssessOpposition(candidates, []);
+        Assert.Equal(0, quiet.Against(0));
+        Assert.Equal(4, quiet.Against(target.ShipId));
+        Assert.True(quiet.Against(target.ShipId) <= withdrawal);
+        Assert.True(quiet.Against(passerby.ShipId) > withdrawal);
+        var attacked = PvpTactics.AssessOpposition(candidates, [wing, passerby]);
+        Assert.Equal(10, attacked.Against(0));
+        Assert.Equal(12, attacked.Against(target.ShipId));
+        Assert.True(attacked.Against(target.ShipId) > withdrawal);
+        Assert.Equal(10, PvpTactics.AssessOpposition([], [wing, passerby]).Against(0));
+    }
+
+    [Fact]
     public void GangReplacesItsLeaderWithdrawsAfterLossesAndExpiresReports()
     {
         var gang = new RoamingGang(

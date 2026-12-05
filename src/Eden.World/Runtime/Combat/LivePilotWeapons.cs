@@ -182,6 +182,31 @@ internal sealed partial class LiveCombatRuntime
         return Execute(() => DefenseAttackersOwned(pilot, presence, now), nameof(DefenseAttackers));
     }
 
+    internal HashSet<long> RecentPatrolAttackers(long[] wingShips, long now) =>
+        Execute(
+            () =>
+            {
+                using var ownership = owner.Enter();
+                HashSet<long> attackers = [];
+                long since = now - PvpTactics.AggressionMemoryTicks;
+                foreach (long ship in wingShips)
+                {
+                    if (HasPlayerDefenseAttack(ship, now))
+                    {
+                        foreach (var attack in PlayerAttacks(ship, now))
+                        {
+                            if (attack.LastAttackAt > since && attack.LastAttackAt > 0 && attack.ExpiresAt > now)
+                            {
+                                attackers.Add(attack.SourceShipId);
+                            }
+                        }
+                    }
+                }
+                return attackers;
+            },
+            nameof(RecentPatrolAttackers)
+        );
+
     private CapsuleerAttacker[] DefenseAttackersOwned(DockedPilot pilot, IPilotCombatPresence presence, long now)
     {
         using var ownership = owner.Enter();

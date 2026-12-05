@@ -24,6 +24,7 @@ using Eden.Gameplay.Targeting;
 using Eden.Gameplay.Thermal;
 using Eden.Infrastructure.Diagnostics;
 using Eden.Protocol.Flight;
+using Eden.Protocol.Tests.Combat;
 using Eden.Protocol.Tests.PilotSessions;
 using Eden.Protocol.Tests.Sovereignty;
 using Eden.World.Capsuleers;
@@ -1376,6 +1377,7 @@ public sealed class RegionalConflictWorldTests
             Assert.Contains(raid.Members.Concat(response.Members), member => identities.Contains(member.PilotId));
         }
         defenderObserver?.Dispose();
+        using var damageEngagements = new ReplayBotEngagements(fixture.Host, fixture.Live);
         var combat = fixture.Live.Combat!;
         long Ammo(long pilot) => combat.DefenseShip(pilot, fixture.Clock.Now)!.Turrets.Values.Sum(turret => (long)turret.Quantity);
         var magazines = raid.Members.Concat(response.Members).ToDictionary(member => member.PilotId, member => Ammo(member.PilotId));
@@ -1404,6 +1406,13 @@ public sealed class RegionalConflictWorldTests
             Assert.True(encounters.GridScansWithRivals >= encounters.GridScansWithLegalRivals);
             Assert.True(encounters.GridScansWithLegalRivals > 0);
             Assert.True(encounters.RivalSelections > 0);
+            var fights = damageEngagements.Read();
+            Assert.True(fights.Offscreen > 0);
+            Assert.Equal(fights.Confirmed, fights.Offscreen);
+            var wingShips = raid.Members.Select(member => member.ShipId).ToArray();
+            var recent = combat.RecentPatrolAttackers(wingShips, fixture.Clock.Now);
+            Assert.Contains(response.Members, member => recent.Contains(member.ShipId));
+            Assert.Empty(combat.RecentPatrolAttackers(wingShips, fixture.Clock.Now + PvpTactics.AggressionMemoryTicks));
         }
         Assert.Contains(
             fixture

@@ -1,10 +1,13 @@
 using System.Globalization;
+using Eden.Data.World.Capsuleers;
 using Eden.Data.World.Characters;
 using Eden.Data.World.Docking;
 using Eden.Data.World.Inventory;
 using Eden.Data.World.Skills;
+using Eden.Gameplay.Capsuleers;
 using Eden.World.Capsuleers;
 using Eden.World.Configuration;
+using Eden.World.Runtime;
 using Eden.World.Storage;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,6 +17,57 @@ namespace Eden.Protocol.Tests.Combat;
 public sealed partial class ServerPerformanceReplayTests
 {
     private sealed record ThroughputObserver(long PilotId, long AccountId);
+
+    private sealed class ThroughputRoaming
+    {
+        private static readonly long SampleInterval = TimeSpan.FromSeconds(5).Ticks;
+        private readonly HashSet<int> _systems = [];
+        private long? _sampledAt;
+        private long _pilotTicks;
+        private long _totalTicks;
+        private int _pilots;
+
+        public int DistinctNullsecSystems => _systems.Count;
+        public double NullsecRoamingPilotHours => _pilotTicks / (double)TimeSpan.TicksPerHour;
+        public double SampleHours => _totalTicks / (double)TimeSpan.TicksPerHour;
+
+        internal void Sample(LiveWorld live, WorldDatabase database, long elapsed, bool force = false)
+        {
+            long interval = elapsed - (_sampledAt ?? elapsed);
+            if (_sampledAt.HasValue && !force && interval < SampleInterval)
+            {
+                return;
+            }
+            _pilotTicks += interval * _pilots;
+            _totalTicks += interval;
+            _sampledAt = elapsed;
+            _pilots = 0;
+            using var owner = live.EnterPersistence("replay roaming coverage");
+            var checkpoints = live.HaulerCheckpoints.Values.Concat(
+                live.ProjectedHaulers.Values.Where(row => !live.HaulerCheckpoints.ContainsKey(row.PilotId))
+            );
+            foreach (var row in checkpoints)
+            {
+                var work = row.Work;
+                if (
+                    !work.Retreating
+                    && (
+                        work is { RouteDirection: > 0, Journey.NullsecWork: NullsecExpeditionWork.Roaming }
+                        || work.Gang is { Phase: RoamingGangPhase.Hunting }
+                        || work.Ratting?.Patrol is { Kind: PatrolKind.Roam or PatrolKind.Transit }
+                    )
+                    && (live.CapsuleerJobs.ContainsKey(row.PilotId) || live.ProjectedCapsuleerJobs.ContainsKey(row.PilotId))
+                    && live.Economy.Peek<SavedCapsuleerSuspension>(row.PilotId) is null
+                    && live.Economy.Peek<FlightPosition>(work.ShipId) is { SystemId: int system }
+                    && database.Catalog.SystemContentSecurity(system) is <= 0
+                )
+                {
+                    _systems.Add(system);
+                    _pilots++;
+                }
+            }
+        }
+    }
 
     private static void ConfigureThroughputWorld(WorldDatabase database, TimeProvider clock, string progress)
     {

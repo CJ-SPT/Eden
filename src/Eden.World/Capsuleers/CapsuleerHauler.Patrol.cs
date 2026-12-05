@@ -147,17 +147,15 @@ internal sealed partial class CapsuleerHauler
                 ? RegionalConflictStore.GroupForPilot(live, database.Catalog, pilotId)
                 : null;
         bool Member(long other) => gang?.Members.Any(member => member.PilotId == other) == true;
-        var visibleRivals = PatrolRules
+        var rivals = PatrolRules
             .Candidates(Pilot, _target.Position, seen)
-            .Where(contact =>
-                !Member(contact.PilotId)
-                && !PatrolRules.Friendly(Pilot, contact, regionalGroup)
-                && (
-                    order is null
-                    || screenOpponents.Contains(contact.ShipId)
-                    || RegionalConflictStore.CanTarget(database, order, contact, Work.ActiveTicks)
-                )
-            );
+            .Where(contact => !Member(contact.PilotId) && !PatrolRules.Friendly(Pilot, contact, regionalGroup))
+            .ToArray();
+        var visibleRivals = rivals.Where(contact =>
+            order is null
+            || screenOpponents.Contains(contact.ShipId)
+            || RegionalConflictStore.CanTarget(database, order, contact, Work.ActiveTicks)
+        );
         var replay = Live is { MeasureBotReplay: true } measured ? measured : null;
         if (replay is not null && visibleRivals.Any(contact => replay.Economy.Peek<SavedCapsuleerAgent>(contact.PilotId) is not null))
         {
@@ -179,7 +177,23 @@ internal sealed partial class CapsuleerHauler
                 )
                 .Sum(contact => PvpTactics.Threat(contact.Hull));
         long reported = gang is null ? 0 : RoamingGangRules.Reported(gang, Pilot.SystemId, _target.Id, Work.ActiveTicks);
-        double opposition = candidates.Sum(contact => PvpTactics.Threat(contact.Hull));
+        PilotSighting[] attackers = [];
+        if (gang is not null && rivals.Length > 0 && Live?.Combat is { } combatRuntime)
+        {
+            var wingShips = gang
+                .Members.Where(member => member.Status == RoamingGangMemberStatus.Active)
+                .Where(member =>
+                    member.ShipId == Pilot.ShipId
+                    || seen.Any(contact =>
+                        contact.ShipId == member.ShipId && contact.Position.DistanceTo(_target.Position) <= PatrolRules.PursuitMeters
+                    )
+                )
+                .Select(member => member.ShipId)
+                .ToArray();
+            var attackingShips = combatRuntime.RecentPatrolAttackers(wingShips, Now);
+            attackers = rivals.Where(contact => attackingShips.Contains(contact.ShipId)).ToArray();
+        }
+        var opposition = PvpTactics.AssessOpposition(candidates, attackers);
         bool reportingOnly = false;
         var member = gang is null ? null : GangMember;
         bool scout = member?.Role == PvpRole.Scout;
@@ -187,7 +201,7 @@ internal sealed partial class CapsuleerHauler
         if (scout && candidates.Length > 0)
         {
             var inbound = ScoutBackup(gang!, _target.Id);
-            double holdSeconds = inbound.Length == 0 ? 0 : ScoutHold(member!, profile, opposition);
+            var endurance = inbound.Length == 0 ? default : ScoutEndurance(profile);
             var contacts = candidates
                 .OrderByDescending(contact => contact.ShipId == reported)
                 .ThenByDescending(contact => PvpTactics.Threat(contact.Hull))
@@ -203,12 +217,17 @@ internal sealed partial class CapsuleerHauler
                     Math.Min(profile.TackleRange, profile.TargetRange),
                     contact,
                     seen,
-                    opposition,
+                    opposition.Against(contact.ShipId),
                     inbound
                         .Where(wing => wing.Destination.DistanceTo(contact.Position) <= RoamingGangRules.ScoutBackupMeters)
                         .Select(wing => new GangBackup(wing.ShipId, wing.ArrivalSeconds))
                         .ToArray(),
-                    holdSeconds
+                    RoamingGangRules.ScoutHoldSeconds(
+                        endurance.HealthFraction,
+                        opposition.Against(contact.ShipId),
+                        PvpTactics.Threat(member!.Hull),
+                        endurance.CapacitorSeconds
+                    )
                 )
             );
             reportingOnly = engage is null;
@@ -233,7 +252,8 @@ internal sealed partial class CapsuleerHauler
                 PilotAwareness.Cautious(pilotId),
                 Pilot.Flight.MaxSpeed,
                 Pilot.Flight.ShipRadius,
-                profile.HasSupport ? profile.SupportRange : 0
+                profile.HasSupport ? profile.SupportRange : 0,
+                opposition
             );
         }
         var target = decision.TargetId == 0 ? null : defense.PatrolTarget(Pilot, decision.TargetId, _target.Position, Now);
@@ -266,9 +286,11 @@ internal sealed partial class CapsuleerHauler
         double gangStrength =
             gang?.Members.Where(member => member.Status == RoamingGangMemberStatus.Active).Sum(member => PvpTactics.Threat(member.Hull))
             ?? friendly;
-        if (gang is not null && opposition > gangStrength * 2)
+        // A scout's report identifies a contact without committing the gang. A previously engaged formation can gain reinforcements.
+        long committedTarget = target?.ShipId ?? activity.TargetId;
+        if (gang is not null && opposition.Against(committedTarget) > gangStrength * PvpTactics.GangWithdrawalRatio)
         {
-            _work = Work with { Gang = ReturnGang(Work.Gang!, decision.Reason) };
+            _work = Work with { Gang = ReturnGang(Work.Gang!, "Withdrawing from a stronger opposing force.") };
         }
         _work = Work with
         {

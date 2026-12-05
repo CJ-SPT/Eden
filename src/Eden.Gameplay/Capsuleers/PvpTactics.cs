@@ -7,6 +7,11 @@ namespace Eden.Gameplay.Capsuleers;
 
 public sealed record PvpDecision(long TargetId, double Score, string Reason);
 
+public sealed record PvpOpposition(IReadOnlyDictionary<long, double> ByTarget, double AttackingStrength)
+{
+    public double Against(long target) => ByTarget.GetValueOrDefault(target, AttackingStrength);
+}
+
 public sealed record PvpRangeBand(double Minimum, double Desired, double Maximum);
 
 public enum PvpMovementKind
@@ -36,6 +41,7 @@ public static class PvpTactics
     public const double TackleRangeMargin = .8;
     private const double TargetRetention = .75;
     private const double MaximumThreatRatio = 1.5;
+    public const double GangWithdrawalRatio = 2;
     private const double MinimumApplication = .05;
     private const double EmergencyCapacitorFraction = .1;
     private const double PropulsionReserveFraction = .25;
@@ -51,6 +57,7 @@ public static class PvpTactics
     private const double FalloffRangeFraction = .4;
     private const double RangeDamageFraction = .5;
     public static readonly long CommitmentTicks = TimeSpan.FromSeconds(8).Ticks;
+    public static readonly long AggressionMemoryTicks = TimeSpan.FromMinutes(1).Ticks;
 
     public const double UnratedHullThreat = .5;
 
@@ -239,6 +246,25 @@ public static class PvpTactics
             source.Weapon.SignatureResolution
         );
 
+    public static PvpOpposition AssessOpposition(IReadOnlyList<PilotSighting> candidates, IReadOnlyList<PilotSighting> attackers)
+    {
+        double attackingStrength = attackers.Sum(contact => Threat(contact.Hull));
+        var attackingShips = attackers.Select(contact => contact.ShipId).ToHashSet();
+        Dictionary<long, double> strengths = [];
+        foreach (var formation in candidates.GroupBy(Formation))
+        {
+            // Assume the target's visible wing will assist and count each ship already attacking our wing once.
+            double strength =
+                attackingStrength
+                + formation.Where(contact => !attackingShips.Contains(contact.ShipId)).Sum(contact => Threat(contact.Hull));
+            foreach (var contact in formation)
+            {
+                strengths[contact.ShipId] = strength;
+            }
+        }
+        return new(strengths, attackingStrength);
+    }
+
     public static PvpDecision Select(
         SpacePosition position,
         SpacePosition velocity,
@@ -252,7 +278,8 @@ public static class PvpTactics
         bool cautious = true,
         double approachSpeed = 0,
         double sourceRadius = 0,
-        double supportRange = 0
+        double supportRange = 0,
+        PvpOpposition? opposition = null
     )
     {
         if (!double.IsFinite(friendlyStrength) || friendlyStrength <= 0)
@@ -260,7 +287,7 @@ public static class PvpTactics
             return new(0, 0, "Visible opposition exceeds the patrol's strength.");
         }
         // Nearby neutrals are not automatically one hostile fleet. Use only visible affiliations.
-        var threats = opponents.GroupBy(Formation).ToDictionary(group => group.Key, group => group.Sum(contact => Threat(contact.Hull)));
+        opposition ??= AssessOpposition(opponents, []);
         double maximumThreat = friendlyStrength * (cautious ? MaximumThreatRatio : MaximumThreatRatio * 1.5);
         double fullDamage = weapons
             .Where(source => source.AvailableShots > 0 && source.Weapon.CycleMilliseconds > 0)
@@ -272,7 +299,7 @@ public static class PvpTactics
         }
         PvpDecision Score(PilotSighting contact)
         {
-            if (threats[Formation(contact)] > maximumThreat)
+            if (opposition.Against(contact.ShipId) > maximumThreat)
             {
                 return new(contact.ShipId, 0, "The target's visible group exceeds the patrol's strength.");
             }
@@ -302,6 +329,10 @@ public static class PvpTactics
                 * 1000
                 / Math.Max(1, source.Weapon.CycleMilliseconds)
             );
+            if (damage < fullDamage * MinimumApplication)
+            {
+                return new(contact.ShipId, 0, "The patrol cannot apply enough damage to this target.");
+            }
             return new(
                 contact.ShipId,
                 damage / Math.Max(1, Threat(contact.Hull)) * (contact.ShipId == reported ? 2 : 1),
@@ -310,13 +341,21 @@ public static class PvpTactics
         }
         var scored = opponents
             .Select(Score)
-            .Where(choice => choice.Score > 0 && choice.Score >= fullDamage * MinimumApplication)
+            .Where(choice => choice.Score > 0)
             .OrderByDescending(choice => choice.Score)
             .ThenBy(choice => choice.TargetId)
             .ToArray();
         var best = scored.FirstOrDefault();
         if (best is null)
         {
+            if (opponents.Count == 0)
+            {
+                return new(0, 0, "No eligible target is visible.");
+            }
+            if (opponents.All(contact => opposition.Against(contact.ShipId) > maximumThreat))
+            {
+                return new(0, 0, "Visible opposition exceeds the patrol's strength.");
+            }
             return new(0, 0, "No visible target has useful damage application.");
         }
         var primary = scored.FirstOrDefault(choice => choice.TargetId == reported);

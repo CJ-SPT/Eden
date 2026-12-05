@@ -97,6 +97,18 @@ public sealed partial class ServerPerformanceReplayTests
         Assert.Equal(99, ThroughputPercentile(arrivals, 0.99));
     }
 
+    [Fact]
+    public void EngagementCountsReciprocalDamageOnceUntilThePairGoesQuiet()
+    {
+        ReplayEngagementPairs pairs = new();
+        Assert.True(pairs.Begins(10, 101, 102, 0));
+        Assert.False(pairs.Begins(10, 102, 101, TimeSpan.FromSeconds(45).Ticks));
+        Assert.True(pairs.Begins(20, 101, 102, TimeSpan.FromSeconds(46).Ticks));
+        Assert.True(pairs.Begins(10, 101, 103, TimeSpan.FromSeconds(46).Ticks));
+        Assert.False(pairs.Begins(10, 101, 102, TimeSpan.FromSeconds(90).Ticks));
+        Assert.True(pairs.Begins(10, 102, 101, TimeSpan.FromSeconds(150).Ticks));
+    }
+
     private sealed class ThroughputClock(DateTimeOffset startTime) : TimeProvider
     {
         private readonly long _started = Stopwatch.GetTimestamp();
@@ -447,6 +459,10 @@ public sealed partial class ServerPerformanceReplayTests
             }
             long completedAtStart = diagnostics.Read().CompletedActions;
             long paidAtStart = scheduler.PaidCollections;
+            var roaming = ThroughputSwitch("EDEN_BOT_REPLAY_ROAM_METRICS") == true ? new ThroughputRoaming() : null;
+            using var damageEngagements = roaming is null ? null : new ReplayBotEngagements(host, live);
+            var replayPresence = host.GetRequiredService<IHumanPresence>();
+            roaming?.Sample(live, database, replayPresence.Read().ElapsedTicks);
             var workAtStart = live.CapsuleerReplayWork;
             var encountersAtStart = live.CapsuleerReplayEncounters;
             long parallelBatchesAtStart = scheduler.ParallelSubwarpBatches;
@@ -518,6 +534,7 @@ public sealed partial class ServerPerformanceReplayTests
             while (elapsed.Elapsed.TotalSeconds < seconds)
             {
                 await Task.Delay(TimeSpan.FromSeconds(1));
+                roaming?.Sample(live, database, replayPresence.Read().ElapsedTicks);
                 var state = diagnostics.Read();
                 minimumScheduled = Math.Min(minimumScheduled, state.ScheduledAgents);
                 var blockingCollection = GC.GetGCMemoryInfo(GCKind.FullBlocking);
@@ -595,6 +612,7 @@ public sealed partial class ServerPerformanceReplayTests
                 );
                 Assert.Equal(0, state.Failures);
             }
+            roaming?.Sample(live, database, replayPresence.Read().ElapsedTicks, force: true);
             DateTimeOffset measurementEndedAt = clock.GetUtcNow();
             double cpuMilliseconds = (process.TotalProcessorTime - startedCpu).TotalMilliseconds;
             long completedDuringReplay = previousCompleted - completedAtStart;
@@ -607,6 +625,7 @@ public sealed partial class ServerPerformanceReplayTests
                 BotHullLosses = workAtEnd.BotHullLosses - workAtStart.BotHullLosses,
             };
             var encountersAtEnd = live.CapsuleerReplayEncounters;
+            var confirmedEngagements = damageEngagements?.Read();
             await arrivals;
             foreach (var session in sessions)
             {
@@ -648,8 +667,15 @@ public sealed partial class ServerPerformanceReplayTests
                         CompletedDuringReplay = completedDuringReplay,
                         PaidCollectionsDuringReplay = paidDuringReplay,
                         ProductiveWork = productiveWork,
+                        NullsecRoaming = roaming,
                         BotEncounters = new
                         {
+                            ConfirmedDamagingEngagements = confirmedEngagements?.Confirmed,
+                            OffscreenDamagingEngagements = confirmedEngagements?.Offscreen,
+                            NullsecDamagingEngagements = confirmedEngagements?.Nullsec,
+                            NullsecDamagingEngagementsPer100RoamingPilotHours = roaming is { NullsecRoamingPilotHours: > 0 }
+                                ? confirmedEngagements?.Nullsec * 100 / roaming.NullsecRoamingPilotHours
+                                : null,
                             GridScansWithRivals = encountersAtEnd.GridScansWithRivals - encountersAtStart.GridScansWithRivals,
                             GridScansWithLegalRivals = encountersAtEnd.GridScansWithLegalRivals
                                 - encountersAtStart.GridScansWithLegalRivals,

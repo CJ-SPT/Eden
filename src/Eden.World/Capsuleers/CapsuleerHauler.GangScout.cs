@@ -42,14 +42,14 @@ internal sealed partial class CapsuleerHauler
         return inbound.ToArray();
     }
 
-    private double ScoutHold(RoamingGangMember scout, CapsuleerDefenseProfile profile, double opposition)
+    private (double HealthFraction, double CapacitorSeconds) ScoutEndurance(CapsuleerDefenseProfile profile)
     {
         var current = health.Read(pilotId, Now);
         double tank = (current.Remaining.Shield + current.Remaining.Armor) / Math.Max(1, current.Defense.Shield + current.Defense.Armor);
         var ship = LiveCombatRuntime.Find(database.Path)?.DefenseShip(pilotId, Now);
         if (ship is null)
         {
-            return 0;
+            return default;
         }
         double capacitor = ChargedResource.Recharged(
             ship.Capacitor,
@@ -67,6 +67,6 @@ internal sealed partial class CapsuleerHauler
             )
             .DefaultIfEmpty(0)
             .Max();
-        return RoamingGangRules.ScoutHoldSeconds(tank, opposition, PvpTactics.Threat(scout.Hull), duration);
+        return (tank, duration);
     }
 }

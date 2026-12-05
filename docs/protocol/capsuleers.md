@@ -1359,6 +1359,26 @@ Not performed; agent client testing is disabled.
 In administration, turn off one activity under Player bots, save for restart, and verify its active value on Population
 after restart.
 
+## Patrol target application and withdrawal
+
+A patrol checks whether its weapons can apply at least five percent of their full damage before ranking the target.
+Hull threat and scout priority then rank eligible targets. A report can improve priority after the target passes
+the weapons and strength checks.
+
+Gangs and scouts assess visible formations and ships that recently attacked the wing. A ship contributes to that
+estimate once when it belongs to both groups. A scout report can name a stronger neutral formation while the wing
+stays on its route. An engaged wing can withdraw when its opponent's formation and other active attackers outweigh it.
+
+The opt-in `EDEN_BOT_REPLAY_ROAM_METRICS` switch records systems sampled with active nullsec hunters and estimates
+roaming pilot-hours at five-second intervals. The same replay counts applied combat damage to a bot by another
+bot once per system and pilot pair until the pair has gone a minute without a hit. It contributes separate counts
+for all engagements, offscreen engagements, and nullsec engagements. Fleet fights can contain several pilot pairs.
+
+The exact application, withdrawal, engagement counting, and independently launched offscreen raid cases passed
+all four tests in 12.97 seconds after a 17.44-second integrated build. The offscreen fixture verifies applied damage
+and the expiry of the attackers considered by the wing. The adjacent tactics, scout commitment, and rival raid
+selection passed all 21 cases in 23 seconds.
+
 ## Regional crews and alternate work sites
 
 Background provisioning still prepares complete station crews and rotates the security bands. Within a band it takes

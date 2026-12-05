@@ -283,6 +283,7 @@ scope tested at the time. Add new findings to the owning topic page and link the
 - [Bot traffic distribution](protocol/capsuleers.md#bot-traffic-distribution)
 - [Roam dispatch and nullsec coverage](protocol/capsuleers.md#roam-dispatch-and-nullsec-coverage)
 - [Regional crews and alternate work sites](protocol/capsuleers.md#regional-crews-and-alternate-work-sites)
+- [Patrol target application and withdrawal](protocol/capsuleers.md#patrol-target-application-and-withdrawal)
 - [The Fulcrum approach and capsule recovery](protocol/capsuleers.md#the-fulcrum-approach-and-capsule-recovery)
 - [Traffic through unobserved systems](protocol/capsuleers.md#traffic-through-unobserved-systems)
 - [Paced offscreen starts](protocol/capsuleers.md#paced-offscreen-starts)
