@@ -25,6 +25,8 @@ interval. To cover all saved home systems, set `EDEN_BOT_REPLAY_SYSTEMS` at or a
 latency and native checkpoints. The report includes due-job progress. Cold admission uses a separate run with one visited system
 and `EDEN_BOT_REPLAY_ADMISSION_ONLY=1`. Compare caps on the same frozen roster to measure active worker cost.
 When comparing different saved rosters, include the dormant saved population and career mix.
+Set `EDEN_BOT_REPLAY_WARM_CATALOGS=1` to match production startup catalog warmup and gameplay SQL guarding.
+The worker trace setting still controls per-phase replay tracing.
 
 `tools/Measure-BotCapacityMemory.py` can sample a Linux replay container's cgroup while running outside that
 cgroup. Its `report` command combines the samples with the replay's wall-clock timestamps, process working set,
@@ -50,6 +52,12 @@ and the complete test took 398.47 seconds. The reopened fixture held 20,000 admi
 one, including 1,871 miners and 18,129 haulers across 1,371 saved communities. The density override makes this a
 hauling-heavy workload. The published save is under ignored `artifacts/bot-capacity-20k/fixture-20000/`.
 
+A 150-second workstation replay of that fixture held 6,000 scheduled pilots. It recorded 8,701 paid collections,
+245 returned sorties, and no unchanged due jobs. Warm frame and market p99 were 72.27 and 46.45 ms. The run ended
+before a native checkpoint fell in the measurement window. The separate warmup switch's exact percentile smoke
+passed in 2.70 seconds after a 42.27-second feature build. The Release test project built in 22.95 seconds with
+zero warnings or errors. The memory report read .NET tick-precision timestamps on the HostCram Python 3.10 runtime.
+
 ## Quiet mining safety check costs
 
 The safety queue stores immutable entries inline. Each new check still uses the original pilot, due tick and
@@ -73,6 +81,11 @@ changed-file CSharpier checks passed.
 A synthetic Release queue probe scheduled 6,000 pilots for 200 rounds. After ten warmup rounds, the control
 allocated 110.30 MB for 1.14 million checks and the candidate allocated 82.94 MB. Both processed the same
 check sequence without reaching a payment deadline. This probe isolates queue allocations.
+
+Two 150-second Windows replays held 6,000 bots and completed one native checkpoint each. The control and candidate
+recorded 12,017 and 12,001 paid collections, 107.31 and 100.48 process CPU seconds, and 39.20 and 38.67 GB of
+allocations. The candidate completed 116,133 quiet checks. The workloads began from the same frozen save, but
+different portions overlapped with other workstation preparation jobs. The queue probe provides the isolated result.
 
 ### Live acceptance
 

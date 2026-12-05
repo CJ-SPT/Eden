@@ -21,7 +21,8 @@ from pathlib import Path
 
 
 def utc(text):
-    value = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    # .NET writes fractional ticks. Python datetime stores whole microseconds.
+    value = datetime.fromisoformat(re.sub(r"(\.\d{6})\d+", r"\1", text).replace("Z", "+00:00"))
     if value.tzinfo is None:
         raise ValueError(f"UTC offset missing in {text!r}")
     return value.astimezone(timezone.utc)

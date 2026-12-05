@@ -138,6 +138,7 @@ public sealed partial class ServerPerformanceReplayTests
             return;
         }
         bool verifyGameplaySql = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_VERIFY_ZERO_SQL") == "1";
+        bool warmCatalogs = verifyGameplaySql || Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_WARM_CATALOGS") == "1";
         bool measurePvpPacing = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_PVP_PACING") == "1";
         bool admissionOnly = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_ADMISSION_ONLY") == "1";
         bool requireCapacity = Environment.GetEnvironmentVariable("EDEN_BOT_REPLAY_REQUIRE_CAPACITY") == "1";
@@ -269,7 +270,7 @@ public sealed partial class ServerPerformanceReplayTests
             }
             var seededObservers = PrepareThroughputObservers(database, observerPilot, observerAccount, observers - 1, populatedSystems);
             using var host = ServerServices.Build(database, clock, liveWorld: true);
-            if (verifyGameplaySql)
+            if (warmCatalogs)
             {
                 File.AppendAllText(progress, "Preparing production gameplay catalogs.\n");
                 ServerStartup.WarmCatalogs(host, database);
@@ -307,6 +308,7 @@ public sealed partial class ServerPerformanceReplayTests
                 PrepareUnvisited = prepare,
                 ResumeOccupied = resumeOccupied,
                 VerifyGameplaySql = verifyGameplaySql,
+                WarmProductionCatalogs = warmCatalogs,
                 WorkerTracing = traceWorker,
                 MeasurePvpPacing = measurePvpPacing,
                 ImmutableCatalogLinks = immutableCatalogs is not null,
