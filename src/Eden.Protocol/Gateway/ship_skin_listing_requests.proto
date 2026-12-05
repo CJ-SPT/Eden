@@ -1,0 +1,63 @@
+syntax = "proto3";
+package eve_public.cosmetic.market.skin.listing.api;
+option csharp_namespace = "Eden.Protocol.Gateway.ShipSkinListing.Api";
+
+import "google/protobuf/timestamp.proto";
+
+// Build 3662168 eve_public/cosmetic/market/skin/listing/api/requests.proto.
+message GetAllRequest {
+  int32 page_size = 1;
+  string page_token = 2;
+}
+
+message SkinListing {
+  int32 listing_id = 1;
+  int32 skin_id = 2;
+  int64 seller_id = 3;
+  int64 price = 4;
+  int32 quantity = 5;
+  google.protobuf.Timestamp created_at = 6;
+  google.protobuf.Timestamp expires_at = 7;
+}
+
+message GetAllResponse {
+  repeated SkinListing listings = 1;
+  string next_page_token = 2;
+}
+
+message GetAllOwnedRequest {}
+
+message GetAllOwnedResponse {
+  repeated SkinListing listings = 1;
+}
+
+message GetRequest {
+  int32 listing_id = 1;
+}
+
+message GetResponse {
+  SkinListing listing = 1;
+}
+
+message CancelListingRequest {
+  int32 listing_id = 1;
+}
+
+message CancelListingResponse {}
+
+message InitiateCreateListingRequest {
+  int32 skin_id = 2;
+  int64 price = 3;
+  int32 quantity = 4;
+}
+
+message InitiateCreateListingResponse {
+  int32 listing_id = 1;
+}
+
+message InitiatePurchaseListingRequest {
+  int32 listing_id = 1;
+  int32 quantity = 2;
+}
+
+message InitiatePurchaseListingResponse {}

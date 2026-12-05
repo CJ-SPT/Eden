@@ -48,7 +48,7 @@
     <Protobuf Include="Gateway/structure_paintwork*.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/achievement_score.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/corporation_palette.proto" ProtoRoot="Gateway" GrpcServices="None" />
-    <Protobuf Include="Gateway/ship_skin_*.proto;Gateway/ship_skin_license_requests.proto" ProtoRoot="Gateway" GrpcServices="None" />
+    <Protobuf Include="Gateway/ship_skin_*.proto;Gateway/ship_skin_license_requests.proto;Gateway/ship_skin_listing_requests.proto;Gateway/ship_skin_listing_admin_requests.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf Include="Gateway/semanticversion.proto;Gateway/celestial_resource_values.proto" ProtoRoot="Gateway" GrpcServices="None" />
     <Protobuf
       Include="Gateway/celestial_planet_requests.proto;Gateway/celestial_star_requests.proto"
